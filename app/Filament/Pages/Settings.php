@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Models\Setting;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -16,7 +17,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
-/** Super-admin site settings: overall points awarded per round rank. */
+/** Super-admin site settings: overall points per round rank and the Rules page text. */
 class Settings extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
@@ -38,6 +39,7 @@ class Settings extends Page
         $this->form->fill([
             'rank_points' => implode(', ', Setting::rankPoints()),
             'rank_points_other' => Setting::rankPointsOther(),
+            'rules' => (string) Setting::get('rules', ''),
         ]);
     }
 
@@ -60,6 +62,15 @@ class Settings extends Page
                             ->minValue(0)
                             ->required(),
                     ]),
+                Section::make('Rules page')
+                    ->description('Text shown on the public Rules page.')
+                    ->schema([
+                        Textarea::make('rules')
+                            ->label('Rules text')
+                            ->helperText('Separate paragraphs with a blank line. Leave empty to show the default rules.')
+                            ->rows(12)
+                            ->maxLength(20000),
+                    ]),
             ]);
     }
 
@@ -81,10 +92,32 @@ class Settings extends Page
     {
         $data = $this->form->getState();
 
-        $points = array_map('intval', array_map('trim', explode(',', $data['rank_points'])));
+        $new = [
+            'rank_points' => array_values(array_map('intval', array_map('trim', explode(',', $data['rank_points'])))),
+            'rank_points_other' => (int) $data['rank_points_other'],
+            'rules' => trim((string) ($data['rules'] ?? '')),
+        ];
+        $old = [
+            'rank_points' => Setting::rankPoints(),
+            'rank_points_other' => Setting::rankPointsOther(),
+            'rules' => trim((string) Setting::get('rules', '')),
+        ];
 
-        Setting::set('rank_points', array_values($points));
-        Setting::set('rank_points_other', (int) $data['rank_points_other']);
+        foreach ($new as $key => $value) {
+            Setting::set($key, $value);
+        }
+
+        $changed = array_keys(array_filter($new, fn ($value, $key) => $value !== $old[$key], ARRAY_FILTER_USE_BOTH));
+
+        if ($changed !== []) {
+            activity('settings')
+                ->causedBy(auth()->user())
+                ->withProperties([
+                    'old' => array_intersect_key($old, array_flip($changed)),
+                    'attributes' => array_intersect_key($new, array_flip($changed)),
+                ])
+                ->log('Updated site settings');
+        }
 
         Notification::make()->success()->title('Settings saved')->send();
     }

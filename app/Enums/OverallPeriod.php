@@ -21,4 +21,13 @@ enum OverallPeriod: string
             self::All => 'all',
         };
     }
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Week => 'This week',
+            self::Month => 'This month',
+            self::All => 'All time',
+        };
+    }
 }

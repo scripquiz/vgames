@@ -69,6 +69,16 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->hasMany(GameAdmin::class);
     }
 
+    public function scores(): HasMany
+    {
+        return $this->hasMany(Score::class);
+    }
+
+    public function roundResults(): HasMany
+    {
+        return $this->hasMany(RoundResult::class);
+    }
+
     /** Super admins may do anything; admins only what their game_admins row allows for that game. */
     public function canForGame(Game|int $game, GamePermission $permission): bool
     {

@@ -233,4 +233,77 @@ class RoundRanker
             ])
             ->all());
     }
+
+    /**
+     * Overall standings for a period (the current one unless a key is given).
+     * Every period shares the 'leaderboard:overall' cache entry, so the
+     * forgets in finalize() and forgetLeaderboardsFor() clear them all.
+     *
+     * @return list<array{rank: int, name: string, points: int, rounds: int}>
+     */
+    public function overall(OverallPeriod $period, ?string $key = null, int $limit = 50): array
+    {
+        $key ??= $period->keyFor(now());
+        $slot = "{$period->value}|{$key}|{$limit}";
+
+        $cached = Cache::get('leaderboard:overall', []);
+        if (is_array($cached) && array_key_exists($slot, $cached)) {
+            return $cached[$slot];
+        }
+
+        $rows = OverallArchive::query()
+            ->where('overall_archive.period_type', $period->value)
+            ->where('overall_archive.period_key', $key)
+            ->where('overall_archive.points', '>', 0)
+            ->join('users', 'users.id', '=', 'overall_archive.user_id')
+            ->whereIn('users.id', User::query()->approved()->select('id'))
+            ->orderByDesc('overall_archive.points')
+            ->orderByDesc('overall_archive.rounds_played')
+            ->orderBy('users.leaderboard_name')
+            ->limit($limit)
+            ->get(['users.leaderboard_name', 'overall_archive.points', 'overall_archive.rounds_played'])
+            ->values()
+            ->map(fn ($r, int $i) => [
+                'rank' => $i + 1,
+                'name' => (string) $r->leaderboard_name,
+                'points' => (int) $r->points,
+                'rounds' => (int) $r->rounds_played,
+            ])
+            ->all();
+
+        $cached = is_array($cached) ? $cached : [];
+        $cached[$slot] = $rows;
+        Cache::forever('leaderboard:overall', $cached);
+
+        return $rows;
+    }
+
+    /**
+     * Winners of the most recent finalized rounds, newest first.
+     *
+     * @return list<array{game: string, slug: string, play_date: string, name: string, score: int, duration_ms: int}>
+     */
+    public function pastWinners(int $limit = 20): array
+    {
+        return RoundResult::query()
+            ->where('rank', 1)
+            ->join('rounds', 'rounds.id', '=', 'round_results.round_id')
+            ->join('games', 'games.id', '=', 'rounds.game_id')
+            ->join('users', 'users.id', '=', 'round_results.user_id')
+            ->whereNotNull('rounds.finalized_at')
+            ->where('rounds.ends_at', '<=', now()->utc())
+            ->orderByDesc('rounds.ends_at')
+            ->orderBy('games.name')
+            ->limit($limit)
+            ->get(['games.name as game_name', 'games.slug', 'rounds.play_date', 'users.leaderboard_name', 'round_results.score', 'round_results.duration_ms'])
+            ->map(fn ($r) => [
+                'game' => (string) $r->game_name,
+                'slug' => (string) $r->slug,
+                'play_date' => Carbon::parse($r->play_date)->toDateString(),
+                'name' => (string) $r->leaderboard_name,
+                'score' => (int) $r->score,
+                'duration_ms' => (int) $r->duration_ms,
+            ])
+            ->all();
+    }
 }

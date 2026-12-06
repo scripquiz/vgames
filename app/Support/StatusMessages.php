@@ -12,6 +12,7 @@ class StatusMessages
         'verification-link-sent' => 'A new verification link has been sent to your email address.',
         'profile-information-updated' => 'Your profile has been updated.',
         'password-updated' => 'Your password has been updated.',
+        'account-deleted' => 'Your account has been deleted.',
     ];
 
     public static function for(string $status): string

@@ -21,15 +21,22 @@ Last session: 2026-12-06. The full plan is in `PLAN.md`.
   - `php artisan vgames:make-super-admin {email}` — promotes/restores an existing user, or prompts to create one.
   - `LeaderboardName` rule: `/^[\pL\pM\pN _.\-]{3,30}$/u`, profanity check, case-insensitive unique.
 
-- **Phase 2** (PLAN §7 steps 11–16) is **written but not committed**. All green: 97 tests, 264 assertions.
-  - Tables: games, game_admins, schedule_slots, schedule_overrides, rounds, play_sessions, scores, round_results, overall_archives, settings.
+- **Phase 2** (PLAN §7 steps 11–16, commit 4e8e5cd):
+  - Tables: games, game_admins, schedule_slots, schedule_overrides, rounds, play_sessions, scores, round_results, `overall_archive` (singular; model `OverallArchive`), settings.
   - Per-game admin rights through `App\Enums\GamePermission` (entries / reports …) and the `game_admins` table, with policies for Game, Round, Score, ScheduleSlot and ScheduleOverride.
   - `App\Services\RoundScheduler` + `rounds:generate`, which runs hourly. Slots are local IST times and are stored as UTC (18:00 IST = 12:30 UTC). It never changes a round that has started or has play sessions.
   - `App\Services\RoundRanker` + `rounds:finalize`, which runs every minute. Ranking order: score (asc/desc per game), then duration, then first submitted. Only approved, unflagged players are ranked, and the best or first attempt counts according to the game. Points come from the Settings page. The leaderboard is cached until re-ranked.
   - Play API in `PlayController`: start and submit, one-time tokens, attempt limits, rate limits, a grace period, a duration sanity flag, and a payload cap.
   - Moderation in Filament: flag/edit a score re-ranks the round; the round list has finalize and recalculate. `UserObserver` re-ranks a player's rounds when their approval changes.
   - The test-only `phpunit.xml` now forces the Turnstile keys to empty, so the real keys in a local `.env` don't break the registration tests.
+- **Phase 3** (PLAN §7 steps 17–21, the public site) is **written but not committed**. All green: 121 tests, 329 assertions; `npm run build` OK.
+  - Controllers: `HomeController` (live games with a countdown, latest finished leaderboards), `GameController` (play mode is guest / ranked / practice; practice when no round is live or attempts are used up; next round shown; inactive game → 404), `LeaderboardController` (per game, visible until `leaderboard_until`; overall week / month / all), `ProfileController` (stats, personal bests, streaks by IST day, account delete with password → soft delete), `PageController` (rules from the `rules` setting, which falls back to default text; privacy; terms).
+  - Settings page: a new `rules` textarea, trimmed and activity-logged under `settings`.
+  - Helpers: `App\Support\Format`, `App\Support\PlayAttempts`.
+  - PWA: `public/manifest.webmanifest`, `public/sw.js` (network-first; caches only `/build/` and `/icons/`, with an offline page), `public/offline.html`, `public/icons/`.
+  - Tests: `tests/Feature/PublicSiteTest.php`, plus the rules test in `AdminGamesTest`.
 - Gotchas:
+  - In Blade, import a class with `@use('App\Support\Format')`. `@php(use …)` compiles to invalid PHP.
   - `status`, `approved_at` and `leaderboard_name` on User are not mass assignable. Use `forceFill()->save()`, as the admin panel does.
   - Query bindings don't convert timezones, so normalise any non-UTC Carbon to UTC before you query (see `Round::scopeLiveAt`).
 
@@ -37,8 +44,9 @@ Last session: 2026-12-06. The full plan is in `PLAN.md`.
 - Super admins pass every ability **except** `create`, `delete`, `forceDelete` on a User target (model or `User::class`) — those run UserPolicy, so nobody can create users from the panel, delete themselves, or delete another super admin.
 
 ## Next step
-1. Owner: review and commit Phase 2. The server needs a cron for `php artisan schedule:run`.
-2. Phase 3 per `PLAN.md` §7.
+1. Owner: review and commit Phase 3. The server needs a cron for `php artisan schedule:run`.
+2. Check on a real phone: the home page, a game page, the leaderboards, the profile, and PWA install.
+3. Phase 4 per `PLAN.md` §7.
 
 ## Open items
 See `PLAN.md` §9: first 2–3 games, profanity list, logo and colours.

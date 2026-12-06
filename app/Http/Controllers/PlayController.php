@@ -7,6 +7,7 @@ use App\Models\PlaySession;
 use App\Models\Round;
 use App\Models\Score;
 use App\Services\RoundRanker;
+use App\Support\PlayAttempts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,14 +36,14 @@ class PlayController extends Controller
             return response()->json(['message' => 'This game is not live right now.'], 404);
         }
 
-        [$ipHash, $uaHash] = $this->fingerprint($request);
+        [$ipHash, $uaHash] = PlayAttempts::fingerprint($request);
         $token = Str::random(40);
 
         $session = DB::transaction(function () use ($round, $game, $user, $ipHash, $uaHash, $token) {
             // Serialise starts for this round so parallel requests can't beat the attempt limit.
             Round::query()->whereKey($round->id)->lockForUpdate()->first();
 
-            if ($this->attemptsQuery($round, $user?->id, $ipHash, $uaHash)->count() >= $game->attempts_per_round) {
+            if (PlayAttempts::query($round, $user?->id, $ipHash, $uaHash)->count() >=$game->attempts_per_round) {
                 return null;
             }
 
@@ -60,7 +61,7 @@ class PlayController extends Controller
             return response()->json(['message' => 'No attempts left for today\'s round.', 'attempts_left' => 0], 429);
         }
 
-        $used = $this->attemptsQuery($round, $user?->id, $ipHash, $uaHash)->count();
+        $used = PlayAttempts::query($round, $user?->id, $ipHash, $uaHash)->count();
 
         return response()->json([
             'session_id' => $session->id,
@@ -163,28 +164,5 @@ class PlayController extends Controller
             // Approved players see their place; everyone else sees where they would be.
             'rank' => $saved->flagged ? null : $ranker->provisionalRank($round, $saved),
         ], 201);
-    }
-
-    /** Attempts already used in this round: by account, or by device for guests. */
-    private function attemptsQuery(Round $round, ?int $userId, string $ipHash, string $uaHash)
-    {
-        return PlaySession::query()
-            ->where('round_id', $round->id)
-            ->when(
-                $userId,
-                fn ($q) => $q->where('user_id', $userId),
-                fn ($q) => $q->whereNull('user_id')->where('ip_hash', $ipHash)->where('user_agent_hash', $uaHash),
-            );
-    }
-
-    /** @return array{0: string, 1: string} salted hashes; raw IPs are never stored */
-    private function fingerprint(Request $request): array
-    {
-        $salt = (string) config('app.key');
-
-        return [
-            hash('sha256', $salt.'|ip|'.$request->ip()),
-            hash('sha256', $salt.'|ua|'.(string) $request->userAgent()),
-        ];
     }
 }

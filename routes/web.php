@@ -1,12 +1,27 @@
 <?php
 
+use App\Http\Controllers\GameController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LeaderboardController;
+use App\Http\Controllers\PageController;
 use App\Http\Controllers\PlayController;
+use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'home')->name('home');
+Route::get('/', HomeController::class)->name('home');
+
+Route::get('/play/{game:slug}', [GameController::class, 'show'])->name('games.show');
+
+Route::get('/leaderboards', [LeaderboardController::class, 'index'])->name('leaderboards.index');
+Route::get('/leaderboards/{game:slug}', [LeaderboardController::class, 'show'])->name('leaderboards.show');
+
+Route::get('/rules', [PageController::class, 'rules'])->name('pages.rules');
+Route::view('/privacy', 'pages.privacy')->name('pages.privacy');
+Route::view('/terms', 'pages.terms')->name('pages.terms');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('/profile', fn () => view('profile', ['user' => auth()->user()]))->name('profile');
+    Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
 // Play API (PLAN.md §5). Guests may play too; CSRF stays on (send X-CSRF-TOKEN).

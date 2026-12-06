@@ -1,11 +1,12 @@
-@props(['name', 'label', 'type' => 'text', 'value' => null, 'bag' => 'default', 'hint' => null])
+@props(['name', 'label', 'type' => 'text', 'value' => null, 'bag' => 'default', 'hint' => null, 'id' => null])
 
 @php($error = $errors->getBag($bag)->first($name))
+@php($id ??= $name)
 
 <div>
-    <label for="{{ $name }}" class="block text-sm font-medium text-slate-700">{{ $label }}</label>
+    <label for="{{ $id }}" class="block text-sm font-medium text-slate-700">{{ $label }}</label>
     <input
-        id="{{ $name }}"
+        id="{{ $id }}"
         name="{{ $name }}"
         type="{{ $type }}"
         @if ($type !== 'password') value="{{ old($name, $value) }}" @endif

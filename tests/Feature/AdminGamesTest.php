@@ -159,3 +159,19 @@ it('rejects badly formatted rank points', function () {
         ->call('save')
         ->assertHasFormErrors(['rank_points' => 'regex']);
 });
+
+it('saves the rules text and logs the settings change', function () {
+    $admin = adminUser(Role::SuperAdmin);
+    $this->actingAs($admin);
+
+    Livewire::test(Settings::class)
+        ->fillForm(['rules' => "  Play fair.\n\nHave fun.  "])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(Setting::get('rules'))->toBe("Play fair.\n\nHave fun.");
+
+    $log = \Spatie\Activitylog\Models\Activity::query()->where('log_name', 'settings')->sole();
+    expect($log->causer_id)->toBe($admin->id)
+        ->and($log->properties['attributes'])->toBe(['rules' => "Play fair.\n\nHave fun."]);
+});

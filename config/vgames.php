@@ -14,6 +14,28 @@ return [
     // How many days ahead rounds:generate creates rounds.
     'generate_days_ahead' => 14,
 
+    /*
+    | Default overall rank points (1st, 2nd, ...). Anyone ranked below the
+    | list gets rank_points_other. Super admins can override both in the
+    | Settings page (stored in the settings table).
+    */
+    'rank_points' => [100, 80, 65, 55, 50, 45, 40, 35, 30, 25],
+    'rank_points_other' => 10,
+
+    'play' => [
+        // A submission is still accepted this long after the round ends
+        // (the player started before the end and was mid-game).
+        'submit_grace_seconds' => 120,
+        // Reported duration may exceed server-measured time by this much
+        // before the score is flagged (clock skew, network latency).
+        'duration_tolerance_ms' => 5000,
+        // Largest accepted submit body (moves payload), in bytes.
+        'max_payload_bytes' => 65536,
+        // Per-minute rate limits, per user (or per IP for guests).
+        'start_per_minute' => 20,
+        'submit_per_minute' => 20,
+    ],
+
     'turnstile' => [
         'site_key' => env('TURNSTILE_SITE_KEY'),
         'secret_key' => env('TURNSTILE_SECRET_KEY'),

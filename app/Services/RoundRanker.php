@@ -1,0 +1,236 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\OverallPeriod;
+use App\Enums\ScoreRule;
+use App\Enums\SortDirection;
+use App\Models\OverallArchive;
+use App\Models\Round;
+use App\Models\RoundResult;
+use App\Models\Score;
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Ranks a round (PLAN.md §7 step 14). Only approved players are ranked and
+ * flagged scores never count. Tie-breaks: score (by the game's direction),
+ * then shorter duration, then whoever submitted first.
+ */
+class RoundRanker
+{
+    /**
+     * Each approved player's counting score, best first.
+     *
+     * @return Collection<int, Score>
+     */
+    public function standings(Round $round): Collection
+    {
+        $game = $round->game;
+        $direction = $game->sort_direction;
+
+        $scores = Score::query()
+            ->where('round_id', $round->id)
+            ->counting()
+            ->whereIn('user_id', User::query()->approved()->select('id'))
+            ->get();
+
+        return $scores
+            ->groupBy('user_id')
+            ->map(fn (Collection $mine) => $game->score_rule === ScoreRule::First
+                ? $mine->sort(fn (Score $a, Score $b) => [$a->created_at, $a->id] <=> [$b->created_at, $b->id])->first()
+                : $mine->sort(fn (Score $a, Score $b) => $this->compare($direction, $a, $b))->first())
+            ->sort(fn (Score $a, Score $b) => $this->compare($direction, $a, $b))
+            ->values();
+    }
+
+    /** Negative when $a ranks ahead of $b. */
+    public function compare(SortDirection $direction, Score $a, Score $b): int
+    {
+        if ($a->score !== $b->score) {
+            return $direction->better($a->score, $b->score) ? -1 : 1;
+        }
+
+        return [$a->duration_ms, $a->created_at, $a->id] <=> [$b->duration_ms, $b->created_at, $b->id];
+    }
+
+    /**
+     * Where a score would place among approved players right now ("You'd be #N").
+     * A tie on score and duration goes to the earlier submission, so a new
+     * score is placed after everyone it ties with.
+     */
+    public function provisionalRank(Round $round, Score $score): int
+    {
+        $direction = $round->game->sort_direction;
+        $ahead = $this->standings($round)
+            ->reject(fn (Score $s) => $s->user_id !== null && $s->user_id === $score->user_id)
+            ->filter(fn (Score $s) => $s->score === $score->score
+                ? $s->duration_ms <= $score->duration_ms
+                : $direction->better($s->score, $score->score))
+            ->count();
+
+        return $ahead + 1;
+    }
+
+    /** Points for a final rank, from the admin-editable rank points table. */
+    public function pointsFor(int $rank): int
+    {
+        return Setting::rankPoints()[$rank - 1] ?? Setting::rankPointsOther();
+    }
+
+    /**
+     * Write round_results, refresh the overall points of everyone affected and
+     * mark the round finalized. Safe to re-run: this is also "recalculate".
+     */
+    public function finalize(Round $round): void
+    {
+        DB::transaction(function () use ($round) {
+            $before = RoundResult::query()->where('round_id', $round->id)->pluck('user_id');
+
+            RoundResult::query()->where('round_id', $round->id)->delete();
+
+            $now = now();
+            $rows = $this->standings($round)->values()->map(fn (Score $s, int $i) => [
+                'round_id' => $round->id,
+                'user_id' => $s->user_id,
+                'score_id' => $s->id,
+                'rank' => $i + 1,
+                'score' => $s->score,
+                'duration_ms' => $s->duration_ms,
+                'overall_points' => $this->pointsFor($i + 1),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            if ($rows->isNotEmpty()) {
+                RoundResult::query()->insert($rows->all());
+            }
+
+            $round->forceFill(['finalized_at' => $round->finalized_at ?? $now])->saveQuietly();
+
+            $this->rebuildOverall($before->merge($rows->pluck('user_id'))->unique()->values());
+        });
+
+        Cache::forget($round->leaderboardCacheKey());
+        Cache::forget('leaderboard:overall');
+    }
+
+    /**
+     * Re-rank a round after an admin changed its scores. Rounds that are still
+     * running are ranked when they end, so nothing is written for them yet.
+     */
+    public function recalculate(Round $round): bool
+    {
+        if ($round->finalized_at === null) {
+            return false;
+        }
+
+        $this->finalize($round);
+
+        return true;
+    }
+
+    /**
+     * Re-rank every finalized round a user has scores in: used when they are
+     * approved, unapproved or removed, which changes who is ranked.
+     */
+    public function recalculateForUser(User $user): int
+    {
+        $rounds = Round::query()
+            ->whereNotNull('finalized_at')
+            ->whereIn('id', Score::query()->where('user_id', $user->id)->select('round_id'))
+            ->get();
+
+        $rounds->each(fn (Round $round) => $this->finalize($round));
+
+        return $rounds->count();
+    }
+
+    /** Forget the cached leaderboards a user appears on, e.g. after a rename. */
+    public function forgetLeaderboardsFor(User $user): void
+    {
+        Round::query()
+            ->whereIn('id', RoundResult::query()->where('user_id', $user->id)->select('round_id'))
+            ->get()
+            ->each(fn (Round $round) => Cache::forget($round->leaderboardCacheKey()));
+
+        Cache::forget('leaderboard:overall');
+    }
+
+    /** Rounds that have ended but are not finalized yet. */
+    public function finalizeDue(): int
+    {
+        $due = Round::query()->whereNull('finalized_at')->where('ends_at', '<=', now())->get();
+        $due->each(fn (Round $round) => $this->finalize($round));
+
+        return $due->count();
+    }
+
+    /**
+     * Recompute each user's week/month/all-time totals from their round results.
+     *
+     * @param  Collection<int, int>  $userIds
+     */
+    public function rebuildOverall(Collection $userIds): void
+    {
+        if ($userIds->isEmpty()) {
+            return;
+        }
+
+        $results = RoundResult::query()
+            ->whereIn('user_id', $userIds)
+            ->join('rounds', 'rounds.id', '=', 'round_results.round_id')
+            ->get(['round_results.user_id', 'round_results.overall_points', 'rounds.starts_at']);
+
+        $now = now();
+        $rows = [];
+        foreach ($results as $r) {
+            $startsAt = Carbon::parse($r->starts_at, 'UTC');
+            foreach (OverallPeriod::cases() as $period) {
+                $key = "{$r->user_id}|{$period->value}|{$period->keyFor($startsAt)}";
+                $rows[$key] ??= [
+                    'user_id' => $r->user_id,
+                    'period_type' => $period->value,
+                    'period_key' => $period->keyFor($startsAt),
+                    'points' => 0,
+                    'rounds_played' => 0,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+                $rows[$key]['points'] += $r->overall_points;
+                $rows[$key]['rounds_played']++;
+            }
+        }
+
+        OverallArchive::query()->whereIn('user_id', $userIds)->delete();
+        foreach (array_chunk(array_values($rows), 500) as $chunk) {
+            OverallArchive::query()->insert($chunk);
+        }
+    }
+
+    /**
+     * The public leaderboard of a finalized round, cached until it changes.
+     *
+     * @return list<array{rank: int, name: string, score: int, duration_ms: int, points: int}>
+     */
+    public function leaderboard(Round $round): array
+    {
+        return Cache::rememberForever($round->leaderboardCacheKey(), fn () => RoundResult::query()
+            ->where('round_id', $round->id)
+            ->join('users', 'users.id', '=', 'round_results.user_id')
+            ->orderBy('rank')
+            ->get(['rank', 'users.leaderboard_name', 'round_results.score', 'round_results.duration_ms', 'overall_points'])
+            ->map(fn ($r) => [
+                'rank' => (int) $r->rank,
+                'name' => (string) $r->leaderboard_name,
+                'score' => (int) $r->score,
+                'duration_ms' => (int) $r->duration_ms,
+                'points' => (int) $r->overall_points,
+            ])
+            ->all());
+    }
+}

@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ScoreRule;
+use App\Enums\SortDirection;
+use App\Games\Contracts\Verifier;
+use Database\Factories\GameFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
+
+#[Fillable(['slug', 'name', 'description', 'active', 'sort_direction', 'attempts_per_round', 'score_rule', 'config', 'verifier'])]
+class Game extends Model
+{
+    /** @use HasFactory<GameFactory> */
+    use HasFactory, LogsActivity;
+
+    protected $attributes = [
+        'active' => true,
+        'sort_direction' => 'desc',
+        'attempts_per_round' => 3,
+        'score_rule' => 'best',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'active' => 'boolean',
+            'sort_direction' => SortDirection::class,
+            'score_rule' => ScoreRule::class,
+            'attempts_per_round' => 'integer',
+            'config' => 'array',
+        ];
+    }
+
+    public function rounds(): HasMany
+    {
+        return $this->hasMany(Round::class);
+    }
+
+    public function gameAdmins(): HasMany
+    {
+        return $this->hasMany(GameAdmin::class);
+    }
+
+    public function admins(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'game_admins')->withPivot('permissions')->withTimestamps();
+    }
+
+    public function scheduleSlots(): HasMany
+    {
+        return $this->hasMany(ScheduleSlot::class);
+    }
+
+    /** The game's verifier, or null if none is configured / the class is invalid. */
+    public function verifierInstance(): ?Verifier
+    {
+        $class = $this->verifier;
+
+        if (! $class || ! class_exists($class) || ! is_subclass_of($class, Verifier::class)) {
+            return null;
+        }
+
+        return app($class);
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('games')
+            ->logFillable()
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
+    }
+}

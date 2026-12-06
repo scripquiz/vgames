@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\GamePermission;
 use App\Enums\Role;
 use App\Enums\UserStatus;
 use Database\Factories\UserFactory;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -60,6 +62,58 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function gameAdmins(): HasMany
+    {
+        return $this->hasMany(GameAdmin::class);
+    }
+
+    /** Super admins may do anything; admins only what their game_admins row allows for that game. */
+    public function canForGame(Game|int $game, GamePermission $permission): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        if (! $this->isAdmin()) {
+            return false;
+        }
+
+        $gameId = $game instanceof Game ? $game->id : $game;
+
+        return (bool) $this->gameAdmins->firstWhere('game_id', $gameId)?->allows($permission);
+    }
+
+    /**
+     * Game ids this user may act on with the given permission; null means all games.
+     *
+     * @return list<int>|null
+     */
+    public function managedGameIds(GamePermission $permission): ?array
+    {
+        if ($this->isSuperAdmin()) {
+            return null;
+        }
+
+        if (! $this->isAdmin()) {
+            return [];
+        }
+
+        return $this->gameAdmins
+            ->filter(fn (GameAdmin $row) => $row->allows($permission))
+            ->pluck('game_id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    /** True if the user can act with this permission on at least one game. */
+    public function canForAnyGame(GamePermission $permission): bool
+    {
+        $ids = $this->managedGameIds($permission);
+
+        return $ids === null || $ids !== [];
     }
 
     public function isSuperAdmin(): bool

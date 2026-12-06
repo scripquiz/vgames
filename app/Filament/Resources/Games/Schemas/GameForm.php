@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Filament\Resources\Games\Schemas;
+
+use App\Enums\GamePermission;
+use App\Enums\Role;
+use App\Enums\ScoreRule;
+use App\Enums\SortDirection;
+use App\Games\Contracts\Verifier;
+use App\Models\User;
+use Closure;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+
+class GameForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Game')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('name')
+                            ->required()
+                            ->maxLength(100),
+                        TextInput::make('slug')
+                            ->required()
+                            ->maxLength(60)
+                            ->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')
+                            ->helperText('Lowercase letters, digits and dashes. Used in URLs.')
+                            ->unique(ignoreRecord: true),
+                        Textarea::make('description')
+                            ->rows(3)
+                            ->columnSpanFull(),
+                        Toggle::make('active')
+                            ->helperText('Inactive games get no new rounds.')
+                            ->default(true),
+                    ]),
+                Section::make('Scoring')
+                    ->columns(3)
+                    ->schema([
+                        Select::make('sort_direction')
+                            ->label('Better score is')
+                            ->options(SortDirection::options())
+                            ->default(SortDirection::Desc->value)
+                            ->required(),
+                        Select::make('score_rule')
+                            ->label('Score that counts')
+                            ->options(ScoreRule::options())
+                            ->default(ScoreRule::Best->value)
+                            ->required(),
+                        TextInput::make('attempts_per_round')
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(50)
+                            ->default(3)
+                            ->required(),
+                        TextInput::make('verifier')
+                            ->label('Verifier class')
+                            ->placeholder('App\\Games\\Verifiers\\ExampleVerifier')
+                            ->helperText('Optional. Without one, scores are stored as unverified.')
+                            ->maxLength(255)
+                            ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                if (filled($value) && (! class_exists($value) || ! is_subclass_of($value, Verifier::class))) {
+                                    $fail('This class does not exist or does not implement the Verifier contract.');
+                                }
+                            })
+                            ->columnSpanFull(),
+                    ]),
+                Section::make('Game admins')
+                    ->description('Admins who manage this game, and what they may do.')
+                    ->visible(fn (): bool => (bool) auth()->user()?->isSuperAdmin())
+                    ->schema([
+                        Repeater::make('gameAdmins')
+                            ->relationship()
+                            ->hiddenLabel()
+                            ->columns(2)
+                            ->defaultItems(0)
+                            ->addActionLabel('Add admin')
+                            ->schema([
+                                Select::make('user_id')
+                                    ->label('Admin')
+                                    ->options(fn (): array => User::role(Role::Admin->value)
+                                        ->orderBy('full_name')
+                                        ->pluck('full_name', 'id')
+                                        ->all())
+                                    ->searchable()
+                                    ->required()
+                                    ->distinct()
+                                    ->disableOptionsWhenSelectedInSiblingRepeaterItems(),
+                                CheckboxList::make('permissions')
+                                    ->options(GamePermission::options())
+                                    ->required(),
+                            ]),
+                    ]),
+            ]);
+    }
+}

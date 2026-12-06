@@ -1,0 +1,161 @@
+<?php
+
+use App\Enums\GamePermission;
+use App\Enums\Role;
+use App\Filament\Pages\Settings;
+use App\Filament\Resources\Games\Pages\ListGames;
+use App\Filament\Resources\Rounds\Pages\ListRounds;
+use App\Filament\Resources\ScheduleOverrides\Pages\ListScheduleOverrides;
+use App\Filament\Resources\ScheduleSlots\Pages\ListScheduleSlots;
+use App\Filament\Resources\Scores\Pages\ListScores;
+use App\Models\Game;
+use App\Models\GameAdmin;
+use App\Models\Round;
+use App\Models\RoundResult;
+use App\Models\Score;
+use App\Models\Setting;
+use App\Models\User;
+use App\Services\RoundRanker;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
+use Livewire\Livewire;
+
+beforeEach(fn () => Filament::setCurrentPanel(Filament::getPanel('admin')));
+
+function grantGame(User $user, Game $game, GamePermission ...$permissions): void
+{
+    GameAdmin::query()->create([
+        'user_id' => $user->id,
+        'game_id' => $game->id,
+        'permissions' => array_map(fn (GamePermission $p) => $p->value, $permissions),
+    ]);
+}
+
+it('renders the game screens for a super admin', function (string $page) {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    Livewire::test($page)->assertOk();
+})->with([
+    ListGames::class,
+    ListScheduleSlots::class,
+    ListScheduleOverrides::class,
+    ListRounds::class,
+    ListScores::class,
+]);
+
+it('shows a game admin only the scores of their own games', function () {
+    $admin = adminUser();
+    $mine = Game::factory()->create();
+    $theirs = Game::factory()->create();
+    grantGame($admin, $mine, GamePermission::Entries);
+
+    $myScore = Score::factory()->for(Round::factory()->for($mine))->create();
+    $otherScore = Score::factory()->for(Round::factory()->for($theirs))->create();
+
+    $this->actingAs($admin);
+
+    Livewire::test(ListScores::class)
+        ->assertCanSeeTableRecords([$myScore])
+        ->assertCanNotSeeTableRecords([$otherScore]);
+});
+
+it('hides moderation from an admin with reports-only rights', function () {
+    $admin = adminUser();
+    $game = Game::factory()->create();
+    grantGame($admin, $game, GamePermission::Reports);
+    $round = Round::factory()->for($game)->ended()->create();
+
+    $this->actingAs($admin);
+
+    Livewire::test(ListRounds::class)
+        ->assertCanSeeTableRecords([$round])
+        ->assertActionHidden(TestAction::make('finalize')->table($round));
+
+    expect($admin->can('update', Score::factory()->for($round)->create()))->toBeFalse();
+});
+
+it('re-ranks a finalized round when a score is flagged', function () {
+    $admin = adminUser();
+    $game = Game::factory()->create();
+    grantGame($admin, $game, GamePermission::Entries);
+
+    $round = Round::factory()->for($game)->ended()->create();
+    $cheat = Score::factory()->for($round)->create(['score' => 999]);
+    $honest = Score::factory()->for($round)->create(['score' => 10]);
+    app(RoundRanker::class)->finalize($round);
+
+    $this->actingAs($admin);
+
+    Livewire::test(ListScores::class)
+        ->callAction(TestAction::make('flag')->table($cheat), data: ['flag_reason' => 'Impossible score'])
+        ->assertHasNoFormErrors();
+
+    expect($cheat->fresh()->flagged)->toBeTrue()
+        ->and(RoundResult::query()->where('round_id', $round->id)->pluck('user_id')->all())->toBe([$honest->user_id]);
+});
+
+it('re-ranks a finalized round when a score is edited', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    $round = Round::factory()->ended()->create();
+    $a = Score::factory()->for($round)->create(['score' => 50]);
+    $b = Score::factory()->for($round)->create(['score' => 10]);
+    app(RoundRanker::class)->finalize($round);
+
+    Livewire::test(ListScores::class)
+        ->callAction(TestAction::make('edit')->table($b), data: ['score' => 100, 'duration_ms' => 1000])
+        ->assertHasNoFormErrors();
+
+    expect(RoundResult::query()->where('round_id', $round->id)->orderBy('rank')->pluck('user_id')->all())
+        ->toBe([$b->user_id, $a->user_id]);
+});
+
+it('finalizes and recalculates rounds from the round list', function () {
+    $admin = adminUser();
+    $game = Game::factory()->create();
+    grantGame($admin, $game, GamePermission::Entries);
+    $round = Round::factory()->for($game)->ended()->create();
+    Score::factory()->for($round)->create();
+
+    $this->actingAs($admin);
+
+    Livewire::test(ListRounds::class)
+        ->assertActionHidden(TestAction::make('recalculate')->table($round))
+        ->callAction(TestAction::make('finalize')->table($round));
+
+    expect($round->fresh()->finalized_at)->not->toBeNull()
+        ->and(RoundResult::query()->where('round_id', $round->id)->count())->toBe(1);
+
+    Livewire::test(ListRounds::class)
+        ->assertActionHidden(TestAction::make('finalize')->table($round->fresh()))
+        ->callAction(TestAction::make('recalculate')->table($round->fresh()));
+});
+
+it('lets only a super admin open the settings page', function () {
+    $this->actingAs(adminUser());
+    expect(Settings::canAccess())->toBeFalse();
+
+    $this->actingAs(User::factory()->approved()->create()->assignRole(Role::SuperAdmin->value));
+    expect(Settings::canAccess())->toBeTrue();
+});
+
+it('saves the rank points', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    Livewire::test(Settings::class)
+        ->fillForm(['rank_points' => '50, 30 ,10', 'rank_points_other' => 2])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(Setting::rankPoints())->toBe([50, 30, 10])
+        ->and(Setting::rankPointsOther())->toBe(2);
+});
+
+it('rejects badly formatted rank points', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    Livewire::test(Settings::class)
+        ->fillForm(['rank_points' => '50, abc', 'rank_points_other' => 2])
+        ->call('save')
+        ->assertHasFormErrors(['rank_points' => 'regex']);
+});

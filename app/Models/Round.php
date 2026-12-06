@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\RoundStatus;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Database\Factories\RoundFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+#[Fillable(['game_id', 'play_date', 'seed', 'starts_at', 'ends_at', 'leaderboard_until', 'finalized_at'])]
+class Round extends Model
+{
+    /** @use HasFactory<RoundFactory> */
+    use HasFactory;
+
+    protected function casts(): array
+    {
+        return [
+            'play_date' => 'date:Y-m-d',
+            'starts_at' => 'datetime',
+            'ends_at' => 'datetime',
+            'leaderboard_until' => 'datetime',
+            'finalized_at' => 'datetime',
+        ];
+    }
+
+    public function game(): BelongsTo
+    {
+        return $this->belongsTo(Game::class);
+    }
+
+    public function playSessions(): HasMany
+    {
+        return $this->hasMany(PlaySession::class);
+    }
+
+    public function scores(): HasMany
+    {
+        return $this->hasMany(Score::class);
+    }
+
+    public function results(): HasMany
+    {
+        return $this->hasMany(RoundResult::class);
+    }
+
+    /** State derived from the clock, so a late cron never opens or closes a round. */
+    public function state(?CarbonInterface $at = null): RoundStatus
+    {
+        $at ??= now();
+
+        return match (true) {
+            $at->lt($this->starts_at) => RoundStatus::Scheduled,
+            $at->lt($this->ends_at) => RoundStatus::Live,
+            $this->finalized_at !== null => RoundStatus::Finalized,
+            default => RoundStatus::Ended,
+        };
+    }
+
+    public function isLive(?CarbonInterface $at = null): bool
+    {
+        return $this->state($at) === RoundStatus::Live;
+    }
+
+    /** Leaderboard is public from the round's end until the game's next round starts. */
+    public function leaderboardVisible(?CarbonInterface $at = null): bool
+    {
+        $at ??= now();
+
+        return $at->gte($this->ends_at)
+            && ($this->leaderboard_until === null || $at->lt($this->leaderboard_until));
+    }
+
+    /** @param Builder<Round> $query */
+    public function scopeLiveAt(Builder $query, ?CarbonInterface $at = null): void
+    {
+        // Query bindings are formatted without converting the zone, and the columns hold UTC.
+        $at = CarbonImmutable::instance($at ?? now())->utc();
+        $query->where('starts_at', '<=', $at)->where('ends_at', '>', $at);
+    }
+
+    public function leaderboardCacheKey(): string
+    {
+        return "leaderboard:round:{$this->id}";
+    }
+}

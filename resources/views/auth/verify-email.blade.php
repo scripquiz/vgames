@@ -2,7 +2,7 @@
 
 @section('content')
     <x-auth-card title="Verify your email">
-        <p class="text-sm text-slate-600">
+        <p class="text-sm leading-relaxed text-slate-600">
             We sent a verification link to <strong>{{ auth()->user()->email }}</strong>.
             Click the link in that email to continue. If it hasn't arrived, check your spam folder or send a new one.
         </p>

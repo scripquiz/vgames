@@ -6,4 +6,91 @@
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+    }
+
+    body {
+        background-color: #f8f7f4;
+        background-image:
+            radial-gradient(60rem 30rem at 85% -10%, rgb(99 102 241 / 0.10), transparent 70%),
+            radial-gradient(50rem 28rem at -10% 10%, rgb(244 114 182 / 0.07), transparent 70%);
+        background-repeat: no-repeat;
+    }
+
+    h1,
+    h2,
+    h3,
+    .font-display {
+        font-family: var(--font-display);
+        font-optical-sizing: auto;
+        letter-spacing: -0.02em;
+    }
+
+    h1 {
+        letter-spacing: -0.035em;
+    }
+
+    ::selection {
+        background: rgb(99 102 241 / 0.2);
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-indigo-500);
+        outline-offset: 2px;
+    }
+}
+
+@layer components {
+    .card {
+        @apply rounded-2xl border border-slate-200/80 bg-white/90 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.10)] backdrop-blur-sm;
+    }
+
+    .eyebrow {
+        @apply text-xs font-semibold uppercase tracking-[0.14em] text-indigo-600;
+    }
+
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2;
+    }
+
+    .btn-primary {
+        @apply bg-slate-900 text-white shadow-sm hover:-translate-y-px hover:bg-indigo-600 hover:shadow-md;
+    }
+
+    .btn-secondary {
+        @apply border border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50;
+    }
+
+    .link {
+        @apply font-medium text-indigo-700 underline decoration-indigo-300 underline-offset-4 transition hover:text-indigo-900 hover:decoration-indigo-600;
+    }
+
+    .nav-link {
+        @apply rounded-full px-3 py-1.5 text-slate-600 transition hover:bg-slate-900/5 hover:text-slate-900;
+    }
+
+    .notice {
+        @apply rounded-xl border px-4 py-3 text-sm leading-relaxed;
+    }
+
+    .input {
+        @apply mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-2.5 text-slate-900 shadow-xs transition placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/15;
+    }
+
+    .checkbox {
+        @apply size-4 rounded border-slate-300 text-indigo-600 accent-indigo-600;
+    }
+
+    .rank-badge {
+        @apply inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums;
+    }
+
+    .table-head {
+        @apply text-left text-xs font-semibold uppercase tracking-wider text-slate-500;
+    }
 }

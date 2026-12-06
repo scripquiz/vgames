@@ -1,9 +1,9 @@
 @props(['variant' => 'primary'])
 
 @php($colors = $variant === 'danger'
-    ? 'bg-red-600 hover:bg-red-700 focus:ring-red-500'
-    : 'bg-indigo-600 hover:bg-indigo-700 focus:ring-indigo-500')
+    ? 'bg-red-600 text-white shadow-sm hover:bg-red-700 focus-visible:ring-red-500'
+    : 'bg-slate-900 text-white shadow-sm hover:-translate-y-px hover:bg-indigo-600 hover:shadow-md')
 
-<button {{ $attributes->merge(['type' => 'submit', 'class' => 'inline-flex w-full justify-center rounded-md px-4 py-2 font-medium text-white shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 '.$colors]) }}>
+<button {{ $attributes->merge(['type' => 'submit', 'class' => 'btn w-full cursor-pointer '.$colors]) }}>
     {{ $slot }}
 </button>

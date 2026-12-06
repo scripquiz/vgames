@@ -1,8 +1,8 @@
 @extends('layouts.app', ['title' => 'Rules'])
 
 @section('content')
-    <article class="mx-auto max-w-2xl space-y-4 rounded-lg border border-slate-200 bg-white p-6 text-sm leading-relaxed shadow-sm sm:text-base">
-        <h1 class="text-2xl font-bold tracking-tight">Rules</h1>
+    <article class="card mx-auto max-w-2xl space-y-4 p-6 text-sm leading-relaxed text-slate-700 sm:p-10 sm:text-base">
+        <h1 class="text-3xl font-extrabold text-slate-900 sm:text-4xl">Rules</h1>
 
         @if ($paragraphs !== [])
             @foreach ($paragraphs as $paragraph)

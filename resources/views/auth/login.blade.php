@@ -8,11 +8,11 @@
             <x-field name="password" label="Password" type="password" autocomplete="current-password" required />
 
             <div class="flex items-center justify-between text-sm">
-                <label class="inline-flex items-center gap-2">
-                    <input type="checkbox" name="remember" class="rounded border-slate-300">
+                <label class="inline-flex items-center gap-2 text-slate-700">
+                    <input type="checkbox" name="remember" class="checkbox">
                     Remember me
                 </label>
-                <a href="{{ route('password.request') }}" class="text-indigo-700 hover:underline">Forgot password?</a>
+                <a href="{{ route('password.request') }}" class="link">Forgot password?</a>
             </div>
 
             @include('partials.turnstile')
@@ -20,8 +20,8 @@
             <x-button>Log in</x-button>
         </form>
 
-        <p class="mt-6 text-center text-sm text-slate-600">
-            New here? <a href="{{ route('register') }}" class="text-indigo-700 hover:underline">Create an account</a>
+        <p class="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-600">
+            New here? <a href="{{ route('register') }}" class="link">Create an account</a>
         </p>
     </x-auth-card>
 @endsection

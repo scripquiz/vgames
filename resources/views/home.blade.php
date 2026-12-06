@@ -3,43 +3,58 @@
 @section('content')
     @use('App\Support\Format')
 
-    <section class="py-8 text-center sm:py-12">
-        <h1 class="text-3xl font-bold tracking-tight sm:text-5xl">Viviliam Games</h1>
-        <p class="mx-auto mt-4 max-w-xl text-base text-slate-600 sm:text-lg">
+    <section class="relative py-10 text-center sm:py-16">
+        <p class="eyebrow">A new puzzle every day</p>
+        <h1 class="mt-4 text-4xl font-extrabold text-slate-900 sm:text-6xl">
+            Viviliam <span class="bg-gradient-to-r from-indigo-600 via-violet-600 to-pink-500 bg-clip-text text-transparent">Games</span>
+        </h1>
+        <p class="mx-auto mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
             A new puzzle every day. Play each round from 6 PM to 6 PM IST and climb the leaderboard.
         </p>
 
-        <div class="mt-6 flex flex-wrap justify-center gap-3">
+        <div class="mt-8 flex flex-wrap justify-center gap-3">
             @auth
-                <a href="{{ route('profile') }}" class="rounded-md bg-indigo-600 px-5 py-2.5 font-medium text-white hover:bg-indigo-700">Go to your profile</a>
+                <a href="{{ route('profile') }}" class="btn btn-primary">Go to your profile</a>
             @else
-                <a href="{{ route('register') }}" class="rounded-md bg-indigo-600 px-5 py-2.5 font-medium text-white hover:bg-indigo-700">Create an account</a>
-                <a href="{{ route('login') }}" class="rounded-md border border-slate-300 bg-white px-5 py-2.5 font-medium hover:bg-slate-50">Log in</a>
+                <a href="{{ route('register') }}" class="btn btn-primary">Create an account</a>
+                <a href="{{ route('login') }}" class="btn btn-secondary">Log in</a>
             @endauth
         </div>
     </section>
 
     <section aria-labelledby="today-heading">
-        <h2 id="today-heading" class="mb-4 text-xl font-semibold">Today's games</h2>
+        <div class="mb-5 flex items-end justify-between gap-4">
+            <h2 id="today-heading" class="text-2xl font-bold text-slate-900">Today's games</h2>
+        </div>
 
         @if ($live->isEmpty())
-            <p class="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+            <p class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center text-sm text-slate-500">
                 No games are running right now. The next round starts at 6 PM IST.
             </p>
         @else
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($live as $round)
                     <a href="{{ route('games.show', $round->game) }}"
-                        class="group flex flex-col rounded-lg border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300 hover:shadow">
-                        <h3 class="text-lg font-semibold group-hover:text-indigo-700">{{ $round->game->name }}</h3>
+                        class="card group relative flex flex-col overflow-hidden p-6 transition duration-200 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-[0_20px_40px_-20px_rgb(79_70_229/0.35)]">
+                        <span class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-pink-400 opacity-80" aria-hidden="true"></span>
+                        <span class="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
+                            <span class="size-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
+                            Live
+                        </span>
+                        <h3 class="mt-4 text-xl font-bold text-slate-900 transition group-hover:text-indigo-700">{{ $round->game->name }}</h3>
                         @if ($round->game->description)
-                            <p class="mt-1 line-clamp-2 text-sm text-slate-600">{{ $round->game->description }}</p>
+                            <p class="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600">{{ $round->game->description }}</p>
                         @endif
-                        <p class="mt-4 text-sm text-slate-500">
-                            Ends in
-                            <span class="font-mono font-medium text-slate-900" data-countdown="{{ $round->ends_at->toIso8601String() }}">{{ Format::local($round->ends_at) }}</span>
-                        </p>
-                        <span class="mt-4 inline-flex w-fit rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white group-hover:bg-indigo-700">Play</span>
+                        <div class="mt-auto flex items-end justify-between gap-3 pt-6">
+                            <p class="text-xs text-slate-500">
+                                Ends in
+                                <span class="mt-0.5 block font-mono text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $round->ends_at->toIso8601String() }}">{{ Format::local($round->ends_at) }}</span>
+                            </p>
+                            <span class="btn btn-primary px-4 py-2 group-hover:bg-indigo-600">
+                                Play
+                                <svg class="size-3.5 transition group-hover:translate-x-0.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.2 4.2a1 1 0 0 1 1.4 0l5 5a1 1 0 0 1 0 1.4l-5 5a1 1 0 0 1-1.4-1.4L11.5 10 7.2 5.7a1 1 0 0 1 0-1.5Z" clip-rule="evenodd"/></svg>
+                            </span>
+                        </div>
                     </a>
                 @endforeach
             </div>
@@ -47,28 +62,37 @@
     </section>
 
     @if ($boards->isNotEmpty())
-        <section aria-labelledby="boards-heading" class="mt-10">
-            <div class="mb-4 flex items-baseline justify-between">
-                <h2 id="boards-heading" class="text-xl font-semibold">Latest results</h2>
-                <a href="{{ route('leaderboards.index') }}" class="text-sm text-indigo-700 hover:underline">All leaderboards</a>
+        <section aria-labelledby="boards-heading" class="mt-14">
+            <div class="mb-5 flex items-end justify-between gap-4">
+                <h2 id="boards-heading" class="text-2xl font-bold text-slate-900">Latest results</h2>
+                <a href="{{ route('leaderboards.index') }}" class="link text-sm">All leaderboards</a>
             </div>
 
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($boards as $board)
-                    <div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-                        <h3 class="font-semibold">
-                            <a href="{{ route('leaderboards.show', $board['round']->game) }}" class="hover:text-indigo-700">{{ $board['round']->game->name }}</a>
+                    <div class="card p-6">
+                        <h3 class="text-lg font-bold">
+                            <a href="{{ route('leaderboards.show', $board['round']->game) }}" class="transition hover:text-indigo-700">{{ $board['round']->game->name }}</a>
                         </h3>
-                        <p class="text-xs text-slate-500">Round of {{ $board['round']->play_date->format('j M Y') }}</p>
+                        <p class="mt-0.5 text-xs text-slate-500">Round of {{ $board['round']->play_date->format('j M Y') }}</p>
 
                         @if ($board['rows'] === [])
-                            <p class="mt-3 text-sm text-slate-500">Nobody was ranked in this round.</p>
+                            <p class="mt-4 text-sm text-slate-500">Nobody was ranked in this round.</p>
                         @else
-                            <ol class="mt-3 space-y-1 text-sm">
+                            <ol class="mt-4 divide-y divide-slate-100 text-sm">
                                 @foreach ($board['rows'] as $row)
-                                    <li class="flex justify-between gap-2">
-                                        <span class="truncate"><span class="inline-block w-6 text-slate-500">{{ $row['rank'] }}.</span>{{ $row['name'] }}</span>
-                                        <span class="shrink-0 font-mono">{{ $row['score'] }}</span>
+                                    <li class="flex items-center justify-between gap-3 py-2">
+                                        <span class="flex min-w-0 items-center gap-2.5">
+                                            <span @class([
+                                                'rank-badge',
+                                                'bg-amber-100 text-amber-800 ring-1 ring-amber-200' => $row['rank'] === 1,
+                                                'bg-slate-100 text-slate-700 ring-1 ring-slate-200' => $row['rank'] === 2,
+                                                'bg-orange-100 text-orange-800 ring-1 ring-orange-200' => $row['rank'] === 3,
+                                                'text-slate-400' => $row['rank'] > 3,
+                                            ])>{{ $row['rank'] }}.</span>
+                                            <span class="truncate font-medium text-slate-800">{{ $row['name'] }}</span>
+                                        </span>
+                                        <span class="shrink-0 font-mono font-semibold tabular-nums text-slate-900">{{ $row['score'] }}</span>
                                     </li>
                                 @endforeach
                             </ol>

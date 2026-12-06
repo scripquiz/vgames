@@ -9,49 +9,58 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
-    <header class="border-b border-slate-200 bg-white">
-        <nav class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-            <a href="{{ route('home') }}" class="text-lg font-bold tracking-tight text-indigo-700">Viviliam Games</a>
-            <div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm sm:gap-x-4">
-                <a href="{{ route('leaderboards.index') }}" class="hover:text-indigo-700">Leaderboards</a>
+<body class="flex min-h-screen flex-col text-slate-900 antialiased">
+    <header class="sticky top-0 z-30 border-b border-slate-900/5 bg-[#f8f7f4]/80 backdrop-blur-lg">
+        <nav class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
+            <a href="{{ route('home') }}" class="group flex items-center gap-2.5">
+                <img src="/images/vlogo-favicon.png" alt="" class="size-8 rounded-lg shadow-sm transition group-hover:rotate-[-6deg]">
+                <span class="font-display text-lg font-bold text-slate-900">Viviliam Games</span>
+            </a>
+            <div class="flex flex-wrap items-center justify-end gap-x-1 gap-y-1 text-sm font-medium">
+                <a href="{{ route('leaderboards.index') }}" @class(['nav-link', 'bg-slate-900/5 text-slate-900' => request()->routeIs('leaderboards.*')])>Leaderboards</a>
                 @auth
-                    <a href="{{ route('profile') }}" class="hover:text-indigo-700">Profile</a>
+                    <a href="{{ route('profile') }}" @class(['nav-link', 'bg-slate-900/5 text-slate-900' => request()->routeIs('profile')])>Profile</a>
                     @if (auth()->user()->isAdmin())
-                        <a href="{{ url('/admin') }}" class="hover:text-indigo-700">Admin</a>
+                        <a href="{{ url('/admin') }}" class="nav-link">Admin</a>
                     @endif
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
-                        <button type="submit" class="hover:text-indigo-700">Log out</button>
+                        <button type="submit" class="nav-link cursor-pointer">Log out</button>
                     </form>
                 @else
-                    <a href="{{ route('login') }}" class="hover:text-indigo-700">Log in</a>
-                    <a href="{{ route('register') }}" class="rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700">Register</a>
+                    <a href="{{ route('login') }}" class="nav-link">Log in</a>
+                    <a href="{{ route('register') }}" class="btn btn-primary ml-1 px-4 py-1.5">Register</a>
                 @endauth
             </div>
         </nav>
     </header>
 
-    <main class="mx-auto max-w-5xl px-4 py-8">
+    <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:py-10">
         @if (session('status'))
-            <div class="mb-6 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
-                {{ \App\Support\StatusMessages::for(session('status')) }}
+            <div class="notice mb-6 flex items-center gap-2 border-emerald-200 bg-emerald-50/90 text-emerald-800" role="status">
+                <svg class="size-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg>
+                <span>{{ \App\Support\StatusMessages::for(session('status')) }}</span>
             </div>
         @endif
 
         @yield('content')
     </main>
 
-    <footer class="mx-auto max-w-5xl space-y-2 px-4 py-8 text-center text-xs text-slate-500">
-        <nav class="flex justify-center gap-4">
-            <a href="{{ route('pages.rules') }}" class="hover:text-indigo-700">Rules</a>
-            <a href="{{ route('pages.privacy') }}" class="hover:text-indigo-700">Privacy</a>
-            <a href="{{ route('pages.terms') }}" class="hover:text-indigo-700">Terms</a>
-        </nav>
-        <p>&copy; {{ now()->year }} Viviliam Games</p>
+    <footer class="border-t border-slate-900/5">
+        <div class="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 py-8 text-xs text-slate-500 sm:flex-row">
+            <p>&copy; {{ now()->year }} Viviliam Games</p>
+            <nav class="flex gap-5">
+                <a href="{{ route('pages.rules') }}" class="transition hover:text-slate-900">Rules</a>
+                <a href="{{ route('pages.privacy') }}" class="transition hover:text-slate-900">Privacy</a>
+                <a href="{{ route('pages.terms') }}" class="transition hover:text-slate-900">Terms</a>
+            </nav>
+        </div>
     </footer>
 
     @stack('scripts')

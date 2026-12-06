@@ -8,6 +8,7 @@ Last session: 2026-12-06. The full plan is in `PLAN.md`.
   - Composer: `C:\laragon\bin\composer`
   - MySQL 8.4.3: `C:\laragon\bin\mysql\mysql-8.4.3-winx64`
 - Local DB: MySQL `vgames`, user `root`, empty password. Tests use in-memory SQLite (phpunit.xml).
+- How to run the site locally and create the super admin: see `LOCAL-SETUP.md`.
 - Secrets (Turnstile keys, Brevo MAIL_USERNAME/MAIL_PASSWORD, prod DB_*) are added to `.env` by the owner only. Only edit `.env.example`.
 
 ## Done
@@ -43,8 +44,16 @@ Last session: 2026-12-06. The full plan is in `PLAN.md`.
 ## Gate::before rules (AppServiceProvider)
 - Super admins pass every ability **except** `create`, `delete`, `forceDelete` on a User target (model or `User::class`) — those run UserPolicy, so nobody can create users from the panel, delete themselves, or delete another super admin.
 
+## Word Search (first game, uncommitted)
+- Client: `resources/games/word-search/` (`index.js` implements the game contract; `generator.js` builds a seeded puzzle; `puzzles.json` holds 36 puzzles; plus CSS and `sounds/`).
+- Server: `app/Games/Verifiers/WordSearchVerifier.php` is a PHP port of `generator.js`. It replays the moves `{w, c:[r1,c1,r2,c2], t}` against the seeded grid and flags fake or impossible scores.
+- **Keep the two in step:** any change to `generator.js` or `puzzles.json` must be mirrored in the PHP port, or genuine scores get flagged. Tested across 304 seeds with 0 mismatches.
+- Seeder: `GamesSeeder` (called from `DatabaseSeeder`) is safe to re-run. Locally run `php artisan db:seed --class=GamesSeeder`.
+- Tests: `tests/Feature/WordSearchVerifierTest.php`.
+- The logos from the old folder are in `public/images/` (`vlogo.png`, `vlogo-dark.png`, `vlogo-favicon.png`) and are not wired in yet. The word-list helper is `docs/word-search/words.html`; it could later become a Filament admin tool.
+
 ## Next step
-1. Owner: review and commit Phase 3. The server needs a cron for `php artisan schedule:run`.
+1. Phase 3 is committed (3a3013c). The server needs a cron for `php artisan schedule:run`. Owner: review and commit the Word Search work.
 2. Check on a real phone: the home page, a game page, the leaderboards, the profile, and PWA install.
 3. Phase 4 per `PLAN.md` §7.
 

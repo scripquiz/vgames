@@ -1,0 +1,110 @@
+// Pure, seeded puzzle generation for Word Search.
+// Mirrored in PHP by App\Games\Verifiers\WordSearchVerifier — keep both in step.
+
+export const ORIENTATIONS = [
+    [0, 1], [1, 0], [1, 1], [0, -1],
+    [-1, 0], [-1, -1], [-1, 1], [1, -1],
+    [-1, 0], [-1, -1], [-1, 1], [1, -1],
+];
+
+const MAX_ATTEMPTS = 10000;
+
+/** FNV-1a hash of the seed string, then mulberry32. Returns a function giving the next raw uint32. */
+export function createRng(seed) {
+    let a = 0x811c9dc5;
+    const s = String(seed);
+    for (let i = 0; i < s.length; i++) {
+        a ^= s.charCodeAt(i);
+        a = Math.imul(a, 0x01000193) >>> 0;
+    }
+
+    const nextU32 = () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return (t ^ (t >>> 14)) >>> 0;
+    };
+
+    // floor(r * n) where r = u / 2^32, computed exactly.
+    return { int: (n) => Math.floor((nextU32() / 4294967296) * n) };
+}
+
+export function filterLengthyWords(words, gridSize) {
+    return [...new Set(words)]
+        .map((w) => w.replace(/\|+$/, ''))
+        .filter((w) => w.split('|').length <= gridSize);
+}
+
+function canPlace(grid, size, len, row, col, o) {
+    const [dr, dc] = ORIENTATIONS[o];
+    const endRow = row + dr * (len - 1);
+    const endCol = col + dc * (len - 1);
+    if (endRow < 0 || endRow >= size || endCol < 0 || endCol >= size) return false;
+    for (let i = 0; i < len; i++) {
+        if (grid[row + dr * i][col + dc * i] !== '') return false;
+    }
+    return true;
+}
+
+/**
+ * Places words into the grid. Stops at the first word that cannot be placed;
+ * the words placed before it are the playable set.
+ * Returns [{word, cells: [r1, c1, r2, c2]}] in placement order.
+ */
+export function placeWords(grid, size, words, rng) {
+    const sorted = [...words].sort((a, b) => b.length - a.length);
+    const placed = [];
+
+    for (const word of sorted) {
+        const segments = word.split('|');
+        let ok = false;
+        for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+            const o = rng.int(12);
+            const row = rng.int(size);
+            const col = rng.int(size);
+            if (canPlace(grid, size, segments.length, row, col, o)) {
+                const [dr, dc] = ORIENTATIONS[o];
+                segments.forEach((seg, i) => {
+                    grid[row + dr * i][col + dc * i] = seg;
+                });
+                const n = segments.length - 1;
+                placed.push({ word, cells: [row, col, row + dr * n, col + dc * n] });
+                ok = true;
+                break;
+            }
+        }
+        if (!ok) break;
+    }
+
+    return placed;
+}
+
+/** Builds the full puzzle for a seed: pick, place, fill — one RNG stream in that order. */
+export function generate(puzzles, seed) {
+    const rng = createRng(seed);
+    const puzzle = puzzles[rng.int(puzzles.length)];
+    const size = puzzle.grid;
+    const words = filterLengthyWords(puzzle.words, size);
+
+    const grid = Array.from({ length: size }, () => Array(size).fill(''));
+    const placed = placeWords(grid, size, words, rng);
+
+    const alphabet = [...new Set(words.flatMap((w) => w.split('|')))].map((s) => s.toUpperCase());
+    for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+            if (grid[r][c] === '') grid[r][c] = alphabet[rng.int(alphabet.length)];
+        }
+    }
+
+    return { name: puzzle.name, category: puzzle.category, size, grid, placed, originalWords: puzzle.words };
+}
+
+/** Cells (as [r, c]) on the straight line between two cells, or null if not a straight line. */
+export function lineCells(r1, c1, r2, c2) {
+    const dr = Math.sign(r2 - r1);
+    const dc = Math.sign(c2 - c1);
+    const n = Math.max(Math.abs(r2 - r1), Math.abs(c2 - c1));
+    if (r1 !== r2 && c1 !== c2 && Math.abs(r2 - r1) !== Math.abs(c2 - c1)) return null;
+    return Array.from({ length: n + 1 }, (_, i) => [r1 + dr * i, c1 + dc * i]);
+}

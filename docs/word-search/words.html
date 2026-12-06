@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Game</title>
+    <style type="text/css">
+        body {
+            font-family: "Baloo Thambi 2", system-ui;
+            margin: 0px;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin-top: 50px;
+        }
+
+        .textbox {
+            width: 500px;
+            height: 80px;
+        }
+
+        .button {
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+    </style>
+    <script>
+        function updateTextWithCursor() {
+            const textBox = document.getElementById('textbox');
+            const cursorPosition = textBox.selectionStart;
+            const text = textBox.value;
+
+            if (cursorPosition > 0 && cursorPosition < text.length) {
+                const beforeCursor = text[cursorPosition - 1];
+                const afterCursor = text[cursorPosition];
+
+                if (!['"', "'", ',', ' '].includes(beforeCursor) && !['"', "'", ',', ' '].includes(afterCursor)) {
+                    const textWithCursor = text.slice(0, cursorPosition) + '|' + text.slice(cursorPosition);
+                    textBox.value = textWithCursor;
+                    textBox.setSelectionRange(cursorPosition + 1, cursorPosition + 1);
+                }
+            }
+        }
+
+        function processText() {
+            const textBox = document.getElementById('textbox');
+            let text = textBox.value;
+
+            text = text.replace(/[:;,.!()'"?@#$%^&*]/g, '');
+            text = text.replace(/\|+/g, '|');
+            text = text.replace(/\| /g, ' ');
+            text = text.replace(/ \|/g, ' ');
+            text = text.toUpperCase();
+
+            if (text.endsWith('|')) {
+                text = text.slice(0, -1);
+            }
+            if (text.startsWith("|")) {
+                text = text.substring(1);
+            }
+
+            const words = text.split(/\s+/).filter(word => word.length > 0);
+            const quotedWords = words.map(word => `"${word}"`);
+            const processedText = quotedWords.join(', ');
+
+            textBox.value = processedText;
+
+            textBox.setSelectionRange(0, 0);
+            textBox.focus();
+            alert('Removed Successfully!');
+            maxLength();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const textBox = document.getElementById('textbox');
+            textBox.addEventListener('keyup', updateTextWithCursor);
+        });
+
+        function maxLength() {
+            const textBox = document.getElementById('textbox');
+            const text = textBox.value;
+
+            const words = text.split(/\s+/).filter(word => word.length > 0);
+
+            let maxPipes = 0;
+            words.forEach(word => {
+                const pipeCount = (word.match(/\|/g) || []).length;
+                if (pipeCount > maxPipes) {
+                    maxPipes = pipeCount;
+                }
+            });
+
+            const maxLengthLabel = document.getElementById('maxLength');
+            maxLengthLabel.textContent = `${maxPipes + 1}`;
+            wordsCount.textContent = `${words.length}`;
+
+        }
+
+    </script>
+</head>
+<body>
+    <div class="container">
+        <table>
+            <tr>
+                <td colspan="2" align="center">
+                    <strong>Paste Text, Click Right Arrow Till You Reach End to Add Pipes</strong>
+                </td>
+            </tr>
+            <tr>
+                <td colspan="2">
+                    <textarea id="textbox" class="textbox" rows="3"></textarea>
+                </td>
+            </tr>
+            <tr>
+                <td style="text-align:left">
+                    GridSize >=  <label id="maxLength">0</label>
+                </td>
+                <td style="text-align:right">
+                Words Count: <label id="wordsCount">0</label></td>
+            </tr>
+            <tr>
+                <td > </td>
+                <td style="text-align:right">
+                    <button onclick="processText()" class="button">Fix</button>
+                </td>
+            </tr>
+        </table>
+</div>
+</body>
+</html>

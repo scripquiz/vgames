@@ -1,4 +1,6 @@
 /* Word Search — scoped under .ws-root */
+@import url('https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@400;600;700&display=swap');
+
 .ws-root {
     --ws-cell: 40px;
     --ws-font: 16px;
@@ -14,7 +16,7 @@
     align-items: center;
     gap: 0.5rem;
     color: var(--ws-fg);
-    font-family: "Anek Tamil", "Baloo Thambi 2", system-ui, sans-serif;
+    font-family: "Anek Tamil", system-ui, sans-serif;
     user-select: none;
     -webkit-user-select: none;
 }
@@ -38,6 +40,7 @@
     background: transparent;
     color: inherit;
     padding: 0.25rem 0.6rem;
+    font-family: inherit;
     font-size: 1rem;
     cursor: pointer;
 }

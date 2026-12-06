@@ -49,6 +49,8 @@ class PlayController extends Controller
 
             return PlaySession::query()->create([
                 'round_id' => $round->id,
+                // Per-attempt layout seed: same words for the round, new letter positions each attempt.
+                'seed' => bin2hex(random_bytes(8)),
                 'user_id' => $user?->id,
                 'token_hash' => hash('sha256', $token),
                 'started_at' => now(),
@@ -67,6 +69,7 @@ class PlayController extends Controller
             'session_id' => $session->id,
             'token' => $token,
             'seed' => $round->seed,
+            'layout_seed' => $session->seed,
             'mode' => $user?->isApproved() ? 'ranked' : 'guest',
             'config' => $game->config ?? (object) [],
             'ends_at' => $round->ends_at->toIso8601String(),
@@ -117,7 +120,7 @@ class PlayController extends Controller
         }
 
         if ($verifier = $game->verifierInstance()) {
-            $result = $verifier->verify($round, $score, $duration, $data['moves'] ?? null);
+            $result = $verifier->verify($round, $score, $duration, $data['moves'] ?? null, $session->seed);
             $score = $result->score ?? $score;
             $verified = $result->verified;
             if ($result->flag) {

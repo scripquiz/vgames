@@ -45,6 +45,8 @@ class GameController extends Controller
             'pendingApproval' => $user !== null && ! $user->isApproved(),
             'unverified' => $user !== null && ! $user->hasVerifiedEmail(),
             'leaderboardRound' => $this->visibleRound($game, $now),
+            // Practice plays the live round's puzzle, or the latest one that has started; never a future round's.
+            'practiceSeed' => $round?->seed ?? $game->rounds()->where('starts_at', '<=', $now)->latest('starts_at')->value('seed'),
         ]);
     }
 

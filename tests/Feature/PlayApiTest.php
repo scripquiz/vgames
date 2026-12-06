@@ -28,10 +28,23 @@ it('starts a ranked attempt for an approved player', function () {
     $response->assertCreated()
         ->assertJsonPath('mode', 'ranked')
         ->assertJsonPath('attempts_left', 2)
-        ->assertJsonStructure(['session_id', 'token', 'seed', 'config', 'ends_at']);
+        ->assertJsonStructure(['session_id', 'token', 'seed', 'layout_seed', 'config', 'ends_at']);
 
     expect(strlen($response->json('token')))->toBe(40)
         ->and(PlaySession::query()->where('user_id', $user->id)->count())->toBe(1);
+});
+
+it('gives each attempt the round seed and its own layout seed', function () {
+    $game = liveGame(['attempts_per_round' => 3]);
+    $this->actingAs(User::factory()->approved()->create());
+
+    $first = startPlay($game)->assertCreated();
+    $second = startPlay($game)->assertCreated();
+
+    expect($first->json('seed'))->toBe($second->json('seed'))
+        ->and($first->json('layout_seed'))->not->toBe($second->json('layout_seed'))
+        ->and(PlaySession::query()->pluck('seed')->all())
+        ->toEqualCanonicalizing([$first->json('layout_seed'), $second->json('layout_seed')]);
 });
 
 it('starts a guest attempt for players who are not approved', function () {

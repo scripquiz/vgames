@@ -1,5 +1,6 @@
 // Word Search — game module for the Viviliam Games loader.
-// Contract: init(el, ctx) / destroy(); ctx = {seed, mode, config, onFinish}.
+// Contract: init(el, ctx) / destroy(); ctx = {seed, layoutSeed?, mode, config, onFinish}.
+// seed picks the round's words (one puzzle per event); layoutSeed shuffles the grid per attempt.
 import puzzles from './puzzles.json';
 import foundSoundUrl from './sounds/found.mp3';
 import finishSoundUrl from './sounds/finish.mp3';
@@ -34,7 +35,8 @@ export function init(el, ctx) {
     destroy();
 
     const seed = ctx.seed || randomSeed();
-    const puzzle = generate(puzzles, seed);
+    // Ranked/guest get the layout seed from the server (so it can verify); practice shuffles locally.
+    const puzzle = generate(puzzles, seed, ctx.layoutSeed || randomSeed());
     const timeLimitMs = (Number(ctx.config?.time_limit) || 1200) * 1000;
     const playable = new Map(puzzle.placed.map((p) => [p.word, p]));
 
@@ -66,13 +68,6 @@ export function init(el, ctx) {
     const mute = h('button', 'ws-btn');
     mute.type = 'button';
     tools.appendChild(mute);
-    if (ctx.mode === 'practice') {
-        const restart = h('button', 'ws-btn', '↻');
-        restart.type = 'button';
-        restart.title = restart.ariaLabel = 'New puzzle';
-        on(restart, 'click', () => init(el, { ...ctx, seed: '' }));
-        tools.appendChild(restart);
-    }
     bar.append(count, timer, tools);
 
     const grid = h('div', 'ws-grid');
@@ -245,12 +240,6 @@ export function init(el, ctx) {
         share.type = 'button';
         on(share, 'click', () => shareResult(durationMs));
         actions.appendChild(share);
-        if (ctx.mode === 'practice') {
-            const again = h('button', 'ws-btn', 'New puzzle');
-            again.type = 'button';
-            on(again, 'click', () => init(el, { ...ctx, seed: '' }));
-            actions.appendChild(again);
-        }
         message.appendChild(actions);
 
         if (completed) {

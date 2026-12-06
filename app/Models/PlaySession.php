@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /** One attempt: issued by /api/play/start, consumed once by /api/play/submit. */
-#[Fillable(['round_id', 'user_id', 'token_hash', 'started_at', 'submitted_at', 'ip_hash', 'user_agent_hash'])]
+#[Fillable(['round_id', 'seed','user_id', 'token_hash', 'started_at', 'submitted_at', 'ip_hash', 'user_agent_hash'])]
 #[Hidden(['token_hash'])]
 class PlaySession extends Model
 {

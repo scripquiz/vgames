@@ -14,6 +14,7 @@ interface Verifier
 {
     /**
      * @param  array<mixed>|null  $moves  the client's moves payload
+     * @param  string|null  $layoutSeed  the play session's own seed, for games that vary the layout per attempt
      */
-    public function verify(Round $round, int $score, int $durationMs, ?array $moves): VerificationResult;
+    public function verify(Round $round, int $score, int $durationMs, ?array $moves, ?string $layoutSeed = null): VerificationResult;
 }

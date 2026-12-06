@@ -106,7 +106,8 @@ if (mount) {
         };
 
         const practice = (message) => {
-            play({ seed: '', mode: 'practice', config, onFinish: () => {} });
+            // The page's seed keeps practice on the same puzzle as the round; the game shuffles the layout itself.
+            play({ seed: mount.dataset.seed || '', mode: 'practice', config, onFinish: () => {} });
             if (message) note(`${message} Playing in practice mode — scores are not saved.`, 'error');
         };
 
@@ -142,6 +143,7 @@ if (mount) {
 
             play({
                 seed: session.seed,
+                layoutSeed: session.layout_seed,
                 mode: session.mode,
                 config: { ...config, ...(session.config ?? {}) },
                 onFinish: async ({ score, durationMs, moves }) => {

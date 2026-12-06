@@ -156,6 +156,33 @@ it('flags an implausibly fast game', function () {
     expect($result->flag)->toBeTrue()->and($result->reason)->toContain('fast');
 });
 
+it('keeps the round word set but shuffles the grid for each layout seed', function () {
+    $verifier = new WordSearchVerifier;
+    $words = fn (array $p) => collect($p['placed'])->pluck('word')->sort()->values()->all();
+
+    $base = $verifier->generate(WS_SEED);
+    $a = $verifier->generate(WS_SEED, 'layout-a');
+    $b = $verifier->generate(WS_SEED, 'layout-b');
+
+    expect($words($a))->toBe($words($base))
+        ->and($words($b))->toBe($words($base))
+        ->and($a['grid'])->not->toBe($b['grid'])
+        ->and($verifier->generate(WS_SEED, 'layout-a'))->toBe($a);
+});
+
+it('verifies moves against the attempt layout only', function () {
+    $round = wsRound();
+    $placed = (new WordSearchVerifier)->generate(WS_SEED, 'layout-a')['placed'];
+    $moves = array_map(fn ($p, $i) => ['w' => $p['word'], 'c' => $p['cells'], 't' => ($i + 1) * 5000], $placed, array_keys($placed));
+
+    $ok = (new WordSearchVerifier)->verify($round, count($moves), 600_000, $moves, 'layout-a');
+    $wrong = (new WordSearchVerifier)->verify($round, count($moves), 600_000, $moves, 'layout-b');
+
+    expect($ok->verified)->toBeTrue()
+        ->and($ok->score)->toBe(count($moves))
+        ->and($wrong->flag)->toBeTrue();
+});
+
 it('seeds the word search game and can be re-run', function () {
     $this->seed(GamesSeeder::class);
     $this->seed(GamesSeeder::class);

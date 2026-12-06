@@ -24,13 +24,15 @@ class WordSearchVerifier implements Verifier
 
     private const MAX_ATTEMPTS = 10000;
 
+    private const LAYOUT_TRIES = 20;
+
     private const MASK = 0xFFFFFFFF;
 
     private int $state = 0;
 
-    public function verify(Round $round, int $score, int $durationMs, ?array $moves): VerificationResult
+    public function verify(Round $round, int $score, int $durationMs, ?array $moves, ?string $layoutSeed = null): VerificationResult
     {
-        $puzzle = $this->generate((string) $round->seed);
+        $puzzle = $this->generate((string) $round->seed, $layoutSeed);
         $playable = [];
         foreach ($puzzle['placed'] as $p) {
             $playable[$p['word']] = true;
@@ -109,7 +111,7 @@ class WordSearchVerifier implements Verifier
     /**
      * @return array{name: string, size: int, grid: list<list<string>>, placed: list<array{word: string, cells: array<int>}>}
      */
-    public function generate(string $seed): array
+    public function generate(string $seed, ?string $layoutSeed = null): array
     {
         $puzzles = json_decode((string) file_get_contents(resource_path('games/word-search/puzzles.json')), true, flags: JSON_THROW_ON_ERROR);
 
@@ -118,8 +120,28 @@ class WordSearchVerifier implements Verifier
         $size = (int) $puzzle['grid'];
         $words = $this->filterLengthyWords($puzzle['words'], $size);
 
+        // The round seed picks the words and a base layout. A per-attempt layout seed re-places
+        // exactly those words (trying "<seed>#k" until all fit, else keeping the base) and fills.
         $grid = array_fill(0, $size, array_fill(0, $size, ''));
         $placed = $this->placeWords($grid, $size, $words);
+
+        if ($layoutSeed !== null && $layoutSeed !== '') {
+            $target = array_column($placed, 'word');
+            $baseState = $this->state;
+            $found = false;
+            for ($k = 0; $k < self::LAYOUT_TRIES; $k++) {
+                $this->seedRng($k === 0 ? $layoutSeed : $layoutSeed.'#'.$k);
+                $tryGrid = array_fill(0, $size, array_fill(0, $size, ''));
+                $tryPlaced = $this->placeWords($tryGrid, $size, $target);
+                if (count($tryPlaced) === count($target)) {
+                    [$grid, $placed, $found] = [$tryGrid, $tryPlaced, true];
+                    break;
+                }
+            }
+            if (! $found) {
+                $this->state = $baseState;
+            }
+        }
 
         $alphabet = [];
         foreach ($words as $w) {

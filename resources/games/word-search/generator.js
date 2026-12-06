@@ -80,20 +80,45 @@ export function placeWords(grid, size, words, rng) {
     return placed;
 }
 
-/** Builds the full puzzle for a seed: pick, place, fill — one RNG stream in that order. */
-export function generate(puzzles, seed) {
+const LAYOUT_TRIES = 20;
+
+const emptyGrid = (size) => Array.from({ length: size }, () => Array(size).fill(''));
+
+/**
+ * Builds the full puzzle. The round seed picks the puzzle and its base layout, so every
+ * player in a round gets the same words. The layout seed, if given, re-places those same
+ * words and fills the grid, so each attempt gets its own letter positions; derived seeds
+ * ("<layoutSeed>#k") are tried until one fits every word, else the base layout is kept.
+ * Without a layout seed one RNG stream does pick, place, fill in that order.
+ * Mirrored in app/Games/Verifiers/WordSearchVerifier.php.
+ */
+export function generate(puzzles, seed, layoutSeed) {
     const rng = createRng(seed);
     const puzzle = puzzles[rng.int(puzzles.length)];
     const size = puzzle.grid;
     const words = filterLengthyWords(puzzle.words, size);
 
-    const grid = Array.from({ length: size }, () => Array(size).fill(''));
-    const placed = placeWords(grid, size, words, rng);
+    let grid = emptyGrid(size);
+    let placed = placeWords(grid, size, words, rng);
+    let fillRng = rng;
+
+    if (layoutSeed != null && layoutSeed !== '') {
+        const target = placed.map((p) => p.word);
+        for (let k = 0; k < LAYOUT_TRIES; k++) {
+            const tryRng = createRng(k === 0 ? layoutSeed : `${layoutSeed}#${k}`);
+            const tryGrid = emptyGrid(size);
+            const tryPlaced = placeWords(tryGrid, size, target, tryRng);
+            if (tryPlaced.length === target.length) {
+                [grid, placed, fillRng] = [tryGrid, tryPlaced, tryRng];
+                break;
+            }
+        }
+    }
 
     const alphabet = [...new Set(words.flatMap((w) => w.split('|')))].map((s) => s.toUpperCase());
     for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
-            if (grid[r][c] === '') grid[r][c] = alphabet[rng.int(alphabet.length)];
+            if (grid[r][c] === '') grid[r][c] = alphabet[fillRng.int(alphabet.length)];
         }
     }
 

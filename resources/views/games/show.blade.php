@@ -71,7 +71,7 @@
             data-game-mount
             data-slug="{{ $game->slug }}"
             data-mode="{{ $mode }}"
-            data-seed="{{ $mode === 'practice' ? '' : $round?->seed }}"
+            data-seed="{{ $mode === 'practice' ? $practiceSeed : $round?->seed }}"
             data-config='@json($game->config ?? [])'
             data-start-url="{{ route('play.start') }}"
             data-submit-url="{{ route('play.submit') }}"

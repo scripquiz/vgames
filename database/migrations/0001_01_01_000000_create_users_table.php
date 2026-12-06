@@ -13,12 +13,27 @@ return new class extends Migration
     {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
+            $table->string('full_name');
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+            $table->string('mobile_e164', 20)->nullable()->index();
+            $table->char('country_code', 2)->nullable();
+            $table->boolean('whatsapp_opt_in')->default(false)->index();
+            $table->timestamp('whatsapp_opt_in_at')->nullable();
+            $table->timestamp('privacy_accepted_at')->nullable();
+            // Unique; MySQL's default *_ci collation makes this case-insensitive.
+            $table->string('leaderboard_name', 30)->nullable()->unique();
+            $table->string('status', 16)->default('pending')->index();
+            $table->foreignId('approved_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('approved_at')->nullable();
+            $table->timestamp('last_login_at')->nullable();
+            // Filament MFA (admins only).
+            $table->text('app_authentication_secret')->nullable();
+            $table->text('app_authentication_recovery_codes')->nullable();
             $table->rememberToken();
             $table->timestamps();
+            $table->softDeletes();
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {

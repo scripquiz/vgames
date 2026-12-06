@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Filament\Resources\Users\Tables;
+
+use App\Enums\Permission;
+use App\Enums\UserStatus;
+use App\Models\User;
+use App\Rules\LeaderboardName;
+use App\Support\UserExport;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
+use Illuminate\Support\Collection;
+
+class UsersTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->defaultSort('created_at', 'desc')
+            ->columns([
+                TextColumn::make('full_name')->searchable()->sortable(),
+                TextColumn::make('email')->searchable()->sortable()->copyable(),
+                TextColumn::make('mobile_e164')->label('Mobile')->searchable()->copyable(),
+                TextColumn::make('country_code')->label('Country')->sortable(),
+                TextColumn::make('leaderboard_name')->label('Leaderboard name')->searchable()->sortable()->placeholder('—'),
+                TextColumn::make('status')
+                    ->badge()
+                    ->formatStateUsing(fn (UserStatus $state): string => $state->label())
+                    ->color(fn (UserStatus $state): string => $state->color())
+                    ->sortable(),
+                IconColumn::make('whatsapp_opt_in')->label('WhatsApp')->boolean(),
+                IconColumn::make('email_verified_at')->label('Verified')
+                    ->boolean()
+                    ->getStateUsing(fn (User $record): bool => $record->email_verified_at !== null),
+                TextColumn::make('created_at')->label('Registered')->dateTime()->sortable(),
+                TextColumn::make('last_login_at')->label('Last login')->dateTime()->sortable()->placeholder('Never')
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('status')->options(UserStatus::options()),
+                TernaryFilter::make('whatsapp_opt_in')->label('WhatsApp opt-in'),
+                TernaryFilter::make('email_verified_at')->label('Email verified')->nullable(),
+                TrashedFilter::make(),
+            ])
+            ->recordActions([
+                self::approveAction(),
+                ActionGroup::make([
+                    self::renameAction(),
+                    self::statusAction('reject', 'Reject', UserStatus::Rejected, Heroicon::OutlinedXCircle, 'gray', Permission::UsersApprove),
+                    self::statusAction('ban', 'Ban', UserStatus::Banned, Heroicon::OutlinedNoSymbol, 'danger', Permission::UsersManage),
+                    self::statusAction('reinstate', 'Reinstate', UserStatus::Approved, Heroicon::OutlinedArrowUturnLeft, 'success', Permission::UsersManage)
+                        ->visible(fn (User $record): bool => in_array($record->status, [UserStatus::Rejected, UserStatus::Banned], true)
+                            && filled($record->leaderboard_name)
+                            && auth()->user()?->can(Permission::UsersManage->value)),
+                    EditAction::make(),
+                ]),
+            ])
+            ->headerActions([
+                Action::make('exportCsv')
+                    ->label('Export CSV')
+                    ->icon(Heroicon::OutlinedArrowDownTray)
+                    ->color('gray')
+                    ->visible(fn (): bool => (bool) auth()->user()?->can(Permission::UsersExport->value))
+                    ->action(fn () => UserExport::download(User::query(), 'users')),
+                Action::make('exportWhatsapp')
+                    ->label('WhatsApp opt-in list')
+                    ->icon(Heroicon::OutlinedChatBubbleLeftRight)
+                    ->color('gray')
+                    ->visible(fn (): bool => (bool) auth()->user()?->can(Permission::UsersExport->value))
+                    ->action(fn () => UserExport::download(User::query()->approved()->whatsappOptedIn(), 'whatsapp-opt-in')),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('bulkReject')
+                        ->label('Reject selected')
+                        ->icon(Heroicon::OutlinedXCircle)
+                        ->requiresConfirmation()
+                        ->visible(fn (): bool => (bool) auth()->user()?->can(Permission::UsersApprove->value))
+                        ->action(fn (Collection $records) => self::bulkStatus($records, UserStatus::Rejected))
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('bulkBan')
+                        ->label('Ban selected')
+                        ->icon(Heroicon::OutlinedNoSymbol)
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->visible(fn (): bool => (bool) auth()->user()?->can(Permission::UsersManage->value))
+                        ->action(fn (Collection $records) => self::bulkStatus($records, UserStatus::Banned))
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('bulkExport')
+                        ->label('Export selected')
+                        ->icon(Heroicon::OutlinedArrowDownTray)
+                        ->visible(fn (): bool => (bool) auth()->user()?->can(Permission::UsersExport->value))
+                        ->action(fn (Collection $records) => UserExport::download(
+                            User::query()->whereKey($records->modelKeys()), 'users-selected')),
+                    DeleteBulkAction::make(),
+                    ForceDeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
+                ]),
+            ]);
+    }
+
+    private static function approveAction(): Action
+    {
+        return Action::make('approve')
+            ->label('Approve')
+            ->icon(Heroicon::OutlinedCheckCircle)
+            ->color('success')
+            ->visible(fn (User $record): bool => $record->status !== UserStatus::Approved
+                && ! $record->trashed()
+                && (bool) auth()->user()?->can(Permission::UsersApprove->value))
+            ->modalDescription('Approving lets this player appear on leaderboards under the name below.')
+            ->fillForm(fn (User $record): array => ['leaderboard_name' => $record->leaderboard_name])
+            ->schema(fn (User $record): array => [
+                TextInput::make('leaderboard_name')
+                    ->label('Leaderboard name')
+                    ->required()
+                    ->maxLength(30)
+                    ->rules([new LeaderboardName($record->id)])
+                    ->helperText('3–30 letters, numbers, spaces, dots, dashes or underscores. Must be unique.'),
+            ])
+            ->action(function (User $record, array $data): void {
+                $record->forceFill([
+                    'leaderboard_name' => trim($data['leaderboard_name']),
+                    'status' => UserStatus::Approved,
+                    'approved_by' => auth()->id(),
+                    'approved_at' => now(),
+                ])->save();
+
+                Notification::make()->success()->title("{$record->full_name} approved")->send();
+            });
+    }
+
+    private static function renameAction(): Action
+    {
+        return Action::make('rename')
+            ->label('Rename on leaderboard')
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->visible(fn (User $record): bool => filled($record->leaderboard_name)
+                && (bool) auth()->user()?->can(Permission::UsersManage->value))
+            ->fillForm(fn (User $record): array => ['leaderboard_name' => $record->leaderboard_name])
+            ->schema(fn (User $record): array => [
+                TextInput::make('leaderboard_name')
+                    ->label('Leaderboard name')
+                    ->required()
+                    ->maxLength(30)
+                    ->rules([new LeaderboardName($record->id)]),
+            ])
+            ->action(function (User $record, array $data): void {
+                $record->forceFill(['leaderboard_name' => trim($data['leaderboard_name'])])->save();
+
+                Notification::make()->success()->title('Leaderboard name updated')->send();
+            });
+    }
+
+    private static function statusAction(string $name, string $label, UserStatus $status, Heroicon $icon, string $color, Permission $permission): Action
+    {
+        return Action::make($name)
+            ->label($label)
+            ->icon($icon)
+            ->color($color)
+            ->requiresConfirmation()
+            ->visible(fn (User $record): bool => $record->status !== $status
+                && ! $record->trashed()
+                && $record->id !== auth()->id()
+                && ! $record->isSuperAdmin()
+                && (bool) auth()->user()?->can($permission->value))
+            ->action(function (User $record) use ($status, $label): void {
+                $record->forceFill(['status' => $status])->save();
+
+                Notification::make()->success()->title("{$label}: {$record->full_name}")->send();
+            });
+    }
+
+    /**
+     * @param  Collection<int, User>  $records
+     */
+    private static function bulkStatus(Collection $records, UserStatus $status): void
+    {
+        $count = 0;
+
+        foreach ($records as $record) {
+            // Never let an admin lock themselves (or a super admin) out in bulk.
+            if ($record->id === auth()->id() || $record->isSuperAdmin()) {
+                continue;
+            }
+
+            $record->forceFill(['status' => $status])->save();
+            $count++;
+        }
+
+        Notification::make()->success()->title("{$count} user(s) set to {$status->label()}")->send();
+    }
+}

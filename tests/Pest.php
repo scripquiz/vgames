@@ -1,5 +1,9 @@
 <?php
 
+use App\Enums\Permission;
+use App\Enums\Role;
+use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -15,7 +19,7 @@ use Tests\TestCase;
 */
 
 pest()->extend(TestCase::class)
- // ->use(RefreshDatabase::class)
+    ->use(RefreshDatabase::class)
     ->in('Feature');
 
 /*
@@ -44,7 +48,22 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Seed roles/permissions and return an approved user with the given role and
+ * direct permissions.
+ *
+ * @param  list<Permission>  $permissions
+ */
+function adminUser(Role $role = Role::Admin, array $permissions = []): User
 {
-    // ..
+    (new RolesAndPermissionsSeeder)->run();
+
+    $user = User::factory()->approved()->create();
+    $user->assignRole($role->value);
+
+    foreach ($permissions as $permission) {
+        $user->givePermissionTo($permission->value);
+    }
+
+    return $user;
 }

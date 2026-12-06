@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\ScoreRule;
 use App\Enums\SortDirection;
+use App\Games\Verifiers\NameSearchVerifier;
 use App\Games\Verifiers\WordSearchVerifier;
 use App\Models\Game;
 use Illuminate\Database\Seeder;
@@ -25,6 +26,17 @@ class GamesSeeder extends Seeder
             'attempts_per_round' => 3,
             'config' => ['time_limit' => 300],
             'verifier' => WordSearchVerifier::class,
+        ]);
+
+        Game::updateOrCreate(['slug' => 'name-search'], [
+            'name' => 'Bible Name Search',
+            'description' => 'Find JESUS, CHRIST and ten more Bible names hidden in the grid. Quick finds score double, and a clean sweep earns a bonus.',
+            'active' => true,
+            'sort_direction' => SortDirection::Desc,
+            'score_rule' => ScoreRule::Best,
+            'attempts_per_round' => 3,
+            'config' => ['time_limit' => 300],
+            'verifier' => NameSearchVerifier::class,
         ]);
     }
 }

@@ -1,0 +1,1936 @@
+<?php
+// Error handling
+error_reporting(E_ALL);
+ini_set('display_errors', 0);
+ini_set('log_errors', 1);
+
+require_once 'config.php';
+
+try {
+    $gameStatus = getCurrentGameStatus();
+    $gameData = getGameDataByDay($gameStatus['game_day']);
+    
+    if (!$gameData) {
+        throw new Exception("Game data not found for day " . $gameStatus['game_day']);
+    }
+} catch (Exception $e) {
+    error_log("Index.php error: " . $e->getMessage());
+    die("Error loading game. Please try again later.");
+}
+
+// Get leaderboard data based on status
+$todayLeaderboard = [];
+$weekLeaderboard = [];
+$monthLeaderboard = [];
+$top50Leaderboard = [];
+
+if ($gameStatus['status'] === 'leaderboard') {
+    $gameCycleStart = $gameStatus['game_cycle_start'];
+    $todayLeaderboard = getLeaderboard($gameStatus['game_day'], $gameCycleStart);
+    $weekLeaderboard = getPeriodicLeaderboard('week');
+    $monthLeaderboard = getPeriodicLeaderboard('month');
+    $top50Leaderboard = getTop50UniqueLeaderboard();
+} elseif ($gameStatus['status'] === 'upcoming') {
+    // Keep daily leaderboard behavior unchanged during upcoming state.
+    $todayLeaderboard = getPreviousDayLeaderboard();
+    $weekLeaderboard = getPeriodicLeaderboard('week');
+    $monthLeaderboard = getPeriodicLeaderboard('month');
+    $top50Leaderboard = getTop50UniqueLeaderboard();
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bible Name Search</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #2c3e50 0%, #000000 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 10px;
+        }
+
+        /* Countdown Container */
+        .countdown-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+            color: white;
+            overflow-y: auto;
+            padding: 10px 0;
+        }
+
+        .countdown-logo {
+            width: 120px;
+            height: auto;
+            margin-bottom: 10px;
+            margin-top: 10px;
+        }
+
+        .countdown-game-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        
+        .countdown-title {
+            font-size: 20px;
+            margin-bottom: 5px;
+            text-align: center;
+            padding: 0 20px;
+        }
+        
+        .countdown-timer {
+            font-size: 40px;
+            font-weight: bold;
+            font-family: sans-serif;
+            margin-bottom: 10px;
+        }
+        
+        .leaderboard-section {
+            background: white;
+            max-width: 600px;
+            width: 90%;
+            max-height: 60vh;
+            overflow-y: auto;
+            color: #333;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        
+        .leaderboard-section table {
+            margin-bottom: 120px;
+        }
+
+        .leaderboard-tabs {
+            display: flex;
+            gap: 8px;
+            padding: 0 15px 12px;
+            border-bottom: 1px solid #ececec;
+            justify-content: center;
+        }
+
+        .leaderboard-tab-btn {
+            border: 1px solid #d0d0d0;
+            background: #f4f4f4;
+            color: #333;
+            font-weight: 600;
+            font-size: 13px;
+            border-radius: 8px;
+            padding: 8px 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .leaderboard-tab-btn.active {
+            background: #667eea;
+            border-color: #667eea;
+            color: #fff;
+        }
+
+        .leaderboard-context {
+            padding: 10px 12px 6px;
+            font-size: 11px;
+            color: #5a5a5a;
+            text-align: center;
+        }
+
+        .name-flag {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            margin-left: 6px;
+            border-radius: 50%;
+            background: #d32f2f;
+            color: #fff;
+            font-size: 13px;
+            font-weight: 900;
+            line-height: 1;
+            vertical-align: middle;
+            box-shadow: 0 0 0 2px rgba(211, 47, 47, 0.2);
+        }
+
+        .leaderboard-name-legend {
+            padding: 10px 14px 14px;
+            font-size: 11px;
+            color: #444;
+            border-top: 1px dashed #d7d7d7;
+            line-height: 1.45;
+        }
+
+        .leaderboard-panel {
+            display: none;
+        }
+
+        .leaderboard-panel.active {
+            display: block;
+        }
+
+        .leaderboard-empty {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .leaderboard-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .leaderboard-table th {
+            background: #667eea;
+            color: white;
+            padding: 10px;
+            text-align: left;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        .leaderboard-table td {
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        .rank {
+            width: 20px;
+            text-align: center !important;
+        }
+        
+        .rank-1 { color: #FFD700; font-size: 20px; }
+        .rank-2 { color: #C0C0C0; font-size: 18px; }
+        .rank-3 { color: #CD7F32; font-size: 18px; }
+
+        .score-column {
+            font-weight: 700;
+            color: #667eea;
+            font-size: 16px;
+        }
+        
+        .game-hidden {
+            display: none;
+        }
+
+        .game-container {
+            background: white;
+            border-radius: 20px;
+            padding: 5px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            max-width: 500px;
+            width: 100%;
+            display: none;
+        }
+
+        .game-container.active {
+            display: block;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            color: #000;
+            font-size: 24px;
+            flex-grow: 1;
+        }
+
+        .help-icon {
+            width: 32px;
+            height: 32px;
+            background: #000;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 18px;
+            transition: background 0.3s;
+        }
+
+        .help-icon:hover {
+            background: #333;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 5px;
+            padding: 8px 15px;
+            background: #000;
+            border-radius: 8px;
+            color: white;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 10px;
+            opacity: 0.8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+            margin-top: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 1px;
+            margin-bottom: 10px;
+            background: #e0e0e0;
+            padding: 3px;
+            border-radius: 10px;
+            position: relative;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            background: #fff;
+            border: 1px solid #777;
+            border-radius: 5px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #000;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .cell:active {
+            transform: scale(0.98);
+        }
+
+        .cell.selected {
+            background: #2b8541 !important;
+            color: white;
+            border-color: #2b8541;
+        }
+
+        .cell.found {
+            background: #d4edda;
+            color: #000;
+            border-color: #777;
+        }
+
+        .cell.falling {
+            animation: fall 0.5s ease;
+        }
+
+        @keyframes fall {
+            from {
+                transform: translateY(-100px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .word-line {
+            position: absolute;
+            background: #000;
+            opacity: 0.5;
+            pointer-events: none;
+            z-index: 100;
+            transition: all 0.3s ease;
+        }
+
+        .floating-score {
+            position: absolute;
+            font-size: 28px;
+            font-weight: bold;
+            color: #FFD700;
+            pointer-events: none;
+            z-index: 200;
+            animation: floatUp 1.5s ease-out forwards;
+            text-shadow: 
+                2px 2px 4px rgba(0, 0, 0, 0.8),
+                0 0 10px rgba(255, 215, 0, 0.8),
+                0 0 20px rgba(255, 215, 0, 0.5);
+            font-family: 'Arial Black', sans-serif;
+        }
+
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+            50% {
+                transform: translateY(-40px) scale(1.3);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-80px) scale(0.8);
+            }
+        }
+
+        .multiplier-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            background: linear-gradient(135deg, #ffd700, #ffed4e);
+            color: #000;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: bold;
+            box-shadow: 0 2px 8px rgba(255, 215, 0, 0.4);
+            animation: pulse 1s ease-in-out infinite;
+            white-space: nowrap;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.05);
+            }
+        }
+
+        .info-display {
+            text-align: left;
+            padding: 8px 15px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 16px;
+            color: #333;
+            line-height: 1.5;
+            display: none;
+        }
+
+        .info-display.show {
+            display: block;
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message {
+            text-align: center;
+            padding: 8px 15px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 14px;
+            margin-bottom: 5px;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .message.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 2px solid #155724;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 2px solid #721c24;
+        }
+
+        .message.hint {
+            background: #fff3cd;
+            color: #856404;
+            border: 2px solid #856404;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .controls {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 5px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 4px;
+            border: 2px solid #000;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: white;
+            color: #000;
+        }
+
+        .btn:hover {
+            background: #000;
+            color: white;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .direction-btn {
+            padding: 4px;
+            border: 2px solid #000;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: white;
+            color: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            min-width: 50px;
+        }
+
+        .direction-btn:hover {
+            background: #f0f0f0;
+        }
+
+        .direction-btn.active {
+            background: #000;
+            color: white;
+        }
+
+        .direction-btn:active {
+            transform: scale(0.98);
+        }
+
+        .found-words {
+            padding: 12px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+
+        .found-words h3 {
+            color: #000;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .found-word-item {
+            display: inline-block;
+            padding: 2px 5px;
+            margin: 4px;
+            background: #d4edda;
+            color: #000;
+            border-radius: 5px;
+            font-size: 12px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(-20px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .game-over-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100000;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .game-over-modal.show {
+            display: flex;
+        }
+
+        .game-over-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 400px;
+            border: 4px solid #000;
+        }
+
+        .game-over-content h2 {
+            color: #000;
+            margin-bottom: 20px;
+            font-size: 32px;
+        }
+
+        .game-over-content p {
+            font-size: 16px;
+            margin: 10px 0;
+            color: #333;
+        }
+
+        .game-over-content .final-stat {
+            font-size: 24px;
+            font-weight: bold;
+            color: #000;
+        }
+
+        .player-name-input {
+            width: 100%;
+            padding: 12px;
+            font-size: 18px;
+            border: 2px solid #000;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .player-name-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn-submit,
+        .btn-skip {
+            margin: 10px 5px;
+            padding: 12px 30px;
+            border: 2px solid #000;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-submit {
+            background: #000;
+            color: white;
+        }
+
+        .btn-submit:hover {
+            background: #333;
+        }
+
+        .btn-skip {
+            background: white;
+            color: #000;
+        }
+
+        .btn-skip:hover {
+            background: #f0f0f0;
+        }
+
+        .save-message {
+            margin-top: 15px;
+            font-size: 14px;
+            font-weight: bold;
+            min-height: 20px;
+        }
+
+        .save-message.success {
+            color: #155724;
+        }
+
+        .save-message.error {
+            color: #721c24;
+        }
+        
+        .word-line {
+    position: absolute;
+    height: 4px;
+    background: rgba(43, 133, 65, 0.7);
+    pointer-events: none;
+    z-index: 100;
+    transition: all 0.3s ease;
+}
+
+.word-line-inner {
+    width: 100%;
+    height: 100%;
+    background: rgba(43, 133, 65, 0.9);
+    animation: lineGrow 0.3s ease;
+}
+
+.word-arrow {
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+.hint-highlight {
+    background: #ffd54f !important;
+    color: #000;
+    border-color: #f9a825 !important;
+    animation: hintHighlight 3s ease forwards;
+}
+
+@keyframes hintHighlight {
+    0% {
+        background: #ffd54f;
+        color: #000;
+        border-color: #f9a825;
+    }
+
+    100% {
+        background: transparent;
+        color: inherit;
+        border-color: inherit;
+    }
+}
+
+
+#hint-counter {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 6px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #000;
+    color: #fff;
+    font-size: 12px;
+    line-height: 1;
+}
+
+@keyframes lineGrow {
+    from {
+        width: 0;
+    }
+    to {
+        width: 100%;
+    }
+}
+
+        @media (max-width: 480px) {
+            .countdown-title { font-size: 16px; }
+            .countdown-timer { font-size: 32px; }
+            .countdown-logo { width: 70px; }
+            .countdown-game-title { font-size: 18px; margin-bottom: 10px; }
+            
+            .leaderboard-section {
+                max-height: 50vh;
+            }
+            
+            .leaderboard-section table {
+                margin-bottom: 80px;
+            }
+
+            h1 {
+                font-size: 18px;
+            }
+
+            .stat-value {
+                font-size: 16px;
+            }
+
+            .direction-btn {
+                font-size: 16px;
+            }
+
+            .floating-score {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Countdown/Leaderboard Overlay -->
+    <div id="countdown-overlay" class="countdown-container" style="display: none;">
+        <div class="countdown-game-title">NAME SEARCH</div>
+        <div class="countdown-title" id="countdown-title">Next Game</div>
+        <div class="countdown-timer" id="countdown-timer">00:00:00:00</div>
+        
+        <?php if ($gameStatus['status'] === 'leaderboard' || $gameStatus['status'] === 'upcoming'): ?>
+            <div class="leaderboard-section">
+                <h3 style="padding: 15px; margin: 0; text-align: center;">🏆 Leaderboard 🏆</h3>
+
+                <div class="leaderboard-tabs">
+                    <button type="button" class="leaderboard-tab-btn active" data-tab="today" onclick="switchLeaderboardTab('today')">Today</button>
+                    <button type="button" class="leaderboard-tab-btn" data-tab="week" onclick="switchLeaderboardTab('week')">Week</button>
+                    <button type="button" class="leaderboard-tab-btn" data-tab="month" onclick="switchLeaderboardTab('month')">Month</button>
+                    <button type="button" class="leaderboard-tab-btn" data-tab="top50" onclick="switchLeaderboardTab('top50')">Top 50</button>
+                </div>
+
+                <?php
+                    $leaderboardTabs = [
+                        'today' => $todayLeaderboard,
+                        'week' => $weekLeaderboard,
+                        'month' => $monthLeaderboard,
+                        'top50' => $top50Leaderboard
+                    ];
+
+                    $leaderboardWindowDefinitions = getLeaderboardWindowDefinitions();
+
+                    $leaderboardTabContexts = [
+                        'today' => $leaderboardWindowDefinitions['today'] ?? "Today's Toppers",
+                        'week' => $leaderboardWindowDefinitions['week'] ?? 'Weekly Toppers',
+                        'month' => $leaderboardWindowDefinitions['month'] ?? 'Monthly Toppers',
+                        'top50' => $leaderboardWindowDefinitions['top50'] ?? 'All-Time Best'
+                    ];
+                ?>
+
+                <?php foreach ($leaderboardTabs as $tabKey => $tabRows): ?>
+                    <div class="leaderboard-panel <?php echo $tabKey === 'today' ? 'active' : ''; ?>" id="leaderboard-panel-<?php echo $tabKey; ?>">
+                        <div class="leaderboard-context"><?php echo htmlspecialchars($leaderboardTabContexts[$tabKey] ?? ''); ?></div>
+                        <?php if (!empty($tabRows)): ?>
+                            <table class="leaderboard-table">
+                                <thead>
+                                    <tr>
+                                        <th style="text-align: center;">#</th>
+                                        <th>Name</th>
+                                        <th>Score</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($tabRows as $index => $entry):
+                                        $rank = $index + 1;
+                                        $rankClass = "rank-$rank";
+                                        $medal = '';
+                                        $isNameCompliant = isLeaderboardNameCompliant($entry['player_name']);
+                                        if ($rank === 1) $medal = '🥇';
+                                        elseif ($rank === 2) $medal = '🥈';
+                                        elseif ($rank === 3) $medal = '🥉';
+                                    ?>
+                                        <tr>
+                                            <td class="rank <?php echo $rankClass; ?>">
+                                                <?php echo $medal ?: $rank; ?>
+                                            </td>
+                                            <td>
+                                                <?php echo strtoupper(htmlspecialchars($entry['player_name'])); ?>
+                                                <?php if (!$isNameCompliant): ?>
+                                                    <span class="name-flag" title="Name format issue">!</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td class="score-column"><?php echo $entry['score']; ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        <?php else: ?>
+                            <div class="leaderboard-empty">No data available</div>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+
+                <div class="leaderboard-name-legend">
+                    <span class="name-flag">!</span>
+                    &nbsp;Name format issue. Use letters and spaces only with at least 2 words. Examples: JOHN J, JOHN JOSEPH, JOHN JOSEPH PETER are valid; J JOSEPH and JOHN.J are not valid.
+                </div>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <!-- Game Container -->
+    <div class="game-container" id="game-container">
+        <div class="header">
+            <div style="width: 32px;"></div>
+            <h1>Name Search</h1>
+            <div class="help-icon" onclick="toggleHelp()">?</div>
+        </div>
+
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-label">Score</div>
+                <div class="stat-value" id="score">0</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Time</div>
+                <div class="stat-value">
+                    <span id="timer">0:00</span>
+                    <span class="multiplier-badge" id="multiplier-badge">2x</span>
+                </div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Found</div>
+                <div class="stat-value"><span id="found-count">0</span>/<span id="total-words">12</span></div>
+            </div>
+        </div>
+
+        <div class="info-display" id="info-display">
+            <strong>How to Play:</strong><br>
+            • Select adjacent letters to form Bible names<br>
+            • Use direction buttons to switch between straight and diagonal selection<br>
+            • <strong>Straight:</strong> horizontal & vertical directions<br>
+            • <strong>Diagonal:</strong> diagonal directions only<br>
+            • Words auto-submit when you finish selecting<br>
+            • <strong>Time Bonus:</strong> 0-60s: 2x | 60s+: 1x<br>
+            • <strong>Completion bonus (with no hints used):</strong> +250 for finishing within 4 minutes, +200 within 5 minutes, +150 within 6 minutes, and +100 for taking more than 6 minutes.<br>
+            • Special words have bonus points and their hints unlock after 10 names found<br>
+            • <strong>JESUS and CHRIST Bonus:</strong> 0-30s: 250 points | 30-60s: 150 points | 60s+: 100 points<br>
+            • First hint is free, then hints cost -25 points each (unlimited)<br>
+            • Find all the hidden names quickly to score maximum points<br>
+            • You can play this game as many times as you want<br>
+            • Follow leaderboard name rules
+
+        </div>
+
+        <div class="message" id="message"></div>
+
+        <div class="game-board" id="game-board"></div>
+
+        <div class="controls">
+            <button class="direction-btn active" id="straight-btn" onclick="setDirection('straight')" title="Straight (Horizontal & Vertical)">
+                <i class="fa-solid fa-up-down-left-right"></i>
+            </button>
+            <button class="direction-btn" id="diagonal-btn" onclick="setDirection('diagonal')" title="Diagonal">
+                <i class="fa-solid fa-maximize"></i>
+            </button>
+            <button class="btn btn-clear" onclick="clearSelection()">Clear</button>
+            <button class="btn btn-hint" onclick="showHint()">Hint</button>
+        </div>
+
+        <div class="found-words">
+            <h3>Found Names:</h3>
+            <div id="found-words-list"></div>
+        </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div class="game-over-modal" id="game-over-modal">
+        <div class="game-over-content">
+            <h2>🎉 Congratulations!</h2>
+            <p>You found all the Bible names!</p>
+            <p>Final Score: <span class="final-stat" id="final-score">0</span></p>
+            <p>Time: <span class="final-stat" id="final-time">0:00</span></p>
+            <p>Words Found: <span class="final-stat" id="final-words">0</span></p>
+            
+            <input type="text" id="playerName" placeholder="ENTER YOUR NAME" class="player-name-input">
+            
+            <div>
+                <button class="btn-submit" id="saveScoreBtn">
+                    <i class="fas fa-check-circle"></i> Submit Score
+                </button>
+                <button class="btn-skip" id="skipScoreBtn">
+                    <i class="fas fa-times-circle"></i> Skip
+                </button>
+            </div>
+            
+            <div id="saveMessage" class="save-message"></div>
+        </div>
+    </div>
+<script>
+    // Pass PHP data to JavaScript
+    const GAME_STATUS = <?php 
+        $statusForJS = $gameStatus;
+        if (isset($statusForJS['start_time'])) {
+            $statusForJS['start_time'] = $statusForJS['start_time']->format('Y-m-d H:i:s');
+        }
+        if (isset($statusForJS['end_time'])) {
+            $statusForJS['end_time'] = $statusForJS['end_time']->format('Y-m-d H:i:s');
+        }
+        if (isset($statusForJS['next_game_start'])) {
+            $statusForJS['next_game_start'] = $statusForJS['next_game_start']->format('Y-m-d H:i:s');
+        }
+        echo json_encode($statusForJS); 
+    ?>;
+    const GAME_DATA = <?php echo json_encode($gameData); ?>;
+    
+    // Game variables
+    let gameStartTime;
+    let timerInterval;
+    let foundWords = new Set();
+    let totalScore = 0;
+    let hintsUsed = 0;
+        let hintedWords = new Set();
+    let grid = [];
+    let selectedCells = [];
+    let currentDirection = 'straight';
+    let placedWords = [];
+    
+    const GRID_SIZE = 9;
+    const TOTAL_WORDS = 12;
+    const HINT_PENALTY = 25;
+    const SPECIAL_WORDS = ['JESUS', 'CHRIST'];
+    const SPECIAL_HINT_UNLOCK_COUNT = 10;
+    
+    // Bible names categorized by length
+    const bibleNamesByLength = {
+        3: ['EVE', 'JOB', 'LOT', 'DAN', 'ELI', 'GAD', 'HAM', 'HUR', 'NUN', 'URI', 'ASA'],
+        4: ['ADAM', 'NOAH', 'ABEL', 'CAIN', 'SETH', 'LEVI', 'ANNA', 'SAUL', 'RUTH', 'LEAH', 'MARY', 'PAUL', 'JOHN', 'MARK', 'LUKE', 'AMON', 'AMOS', 'BOAZ', 'CUSH', 'EHUD', 'ELAM', 'ESAU', 'EZRA', 'JOAB', 'JOEL', 'JUDE'],
+        5: ['SARAH', 'ISAAC', 'JACOB', 'MOSES', 'AARON', 'DAVID', 'PETER', 'JAMES', 'SIMON', 'CALEB', 'MICAH', 'ABNER', 'AMNON', 'ASHER', 'BARAK', 'DINAH', 'ENOCH', 'ENOS', 'HAGAR', 'HOSEA', 'JABEZ', 'JARED', 'JESSE', 'JONAH', 'JUDAS', 'JUDAH', 'LABAN', 'LYDIA', 'NAHUM', 'NAOMI', 'RAHAB', 'RHODA', 'SILAS', 'TAMAR', 'TITUS', 'URIAH', 'UZIAH', 'ZADOK'],
+        6: ['THOMAS', 'ANDREW', 'BILDAD', 'DANIEL', 'DORCAS', 'ELIJAH', 'ELISHA', 'ESTHER', 'GIDEON', 'HAGGAI', 'JETHRO', 'JOSEPH', 'JOSHUA', 'JOSIAH', 'MARTHA', 'MIRIAM', 'NATHAN', 'PHOEBE', 'RACHEL', 'REUBEN', 'SALOME', 'SAMSON', 'SAMUEL', 'SIMEON']
+    };
+    
+    // All 8 directions
+    const DIRECTIONS = [
+        { dx: 0, dy: 1, name: 'horizontal', arrow: 'right' },
+        { dx: 0, dy: -1, name: 'horizontal', arrow: 'left' },
+        { dx: 1, dy: 0, name: 'vertical', arrow: 'down' },
+        { dx: -1, dy: 0, name: 'vertical', arrow: 'up' },
+        { dx: 1, dy: 1, name: 'diagonal', arrow: 'down-right' },
+        { dx: 1, dy: -1, name: 'diagonal', arrow: 'down-left' },
+        { dx: -1, dy: 1, name: 'diagonal', arrow: 'up-right' },
+        { dx: -1, dy: -1, name: 'diagonal', arrow: 'up-left' }
+    ];
+
+    // Word Search Puzzle Generator
+    class WordSearchGenerator {
+        constructor(size) {
+            this.size = size;
+            this.grid = Array(size).fill(null).map(() => Array(size).fill(''));
+            this.placedWords = [];
+        }
+
+        canPlaceWord(word, row, col, direction) {
+            const len = word.length;
+            
+            for (let i = 0; i < len; i++) {
+                const newRow = row + (direction.dx * i);
+                const newCol = col + (direction.dy * i);
+                
+                if (newRow < 0 || newRow >= this.size || newCol < 0 || newCol >= this.size) {
+                    return false;
+                }
+                
+                const cell = this.grid[newRow][newCol];
+                if (cell !== '' && cell !== word[i]) {
+                    return false;
+                }
+            }
+            
+            for (let placed of this.placedWords) {
+                if (this.wordsOverlap(word, row, col, direction, placed)) {
+                    return false;
+                }
+            }
+            
+            return true;
+        }
+
+        wordsOverlap(word, row, col, direction, placedWord) {
+            const positions1 = [];
+            for (let i = 0; i < word.length; i++) {
+                positions1.push({
+                    row: row + (direction.dx * i),
+                    col: col + (direction.dy * i)
+                });
+            }
+            
+            const positions2 = placedWord.positions;
+            
+            for (let pos1 of positions1) {
+                for (let pos2 of positions2) {
+                    if (pos1.row === pos2.row && pos1.col === pos2.col) {
+                        const idx1 = positions1.indexOf(pos1);
+                        const idx2 = positions2.indexOf(pos2);
+                        if (word[idx1] !== placedWord.word[idx2]) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            
+            return false;
+        }
+
+        placeWord(word, row, col, direction) {
+            const positions = [];
+            
+            for (let i = 0; i < word.length; i++) {
+                const newRow = row + (direction.dx * i);
+                const newCol = col + (direction.dy * i);
+                this.grid[newRow][newCol] = word[i];
+                positions.push({ row: newRow, col: newCol });
+            }
+            
+            this.placedWords.push({
+                word: word,
+                startRow: row,
+                startCol: col,
+                direction: direction,
+                positions: positions
+            });
+            
+            return true;
+        }
+
+        shuffleArray(array) {
+            const shuffled = [...array];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled;
+        }
+
+        tryPlaceWord(word, directionOrder = DIRECTIONS, attemptsPerDirection = 40) {
+            for (const direction of directionOrder) {
+                for (let attempt = 0; attempt < attemptsPerDirection; attempt++) {
+                    const row = Math.floor(Math.random() * this.size);
+                    const col = Math.floor(Math.random() * this.size);
+
+                    if (this.canPlaceWord(word, row, col, direction)) {
+                        this.placeWord(word, row, col, direction);
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        fillEmptyCells() {
+            const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            for (let i = 0; i < this.size; i++) {
+                for (let j = 0; j < this.size; j++) {
+                    if (this.grid[i][j] === '') {
+                        this.grid[i][j] = letters[Math.floor(Math.random() * letters.length)];
+                    }
+                }
+            }
+        }
+
+        countWordOccurrences(word) {
+            const baseDirections = [
+                { dx: 0, dy: 1 },
+                { dx: 1, dy: 0 },
+                { dx: 1, dy: 1 },
+                { dx: 1, dy: -1 }
+            ];
+
+            const reversedWord = word.split('').reverse().join('');
+            let count = 0;
+
+            for (let row = 0; row < this.size; row++) {
+                for (let col = 0; col < this.size; col++) {
+                    for (const direction of baseDirections) {
+                        let candidate = '';
+
+                        for (let i = 0; i < word.length; i++) {
+                            const newRow = row + (direction.dx * i);
+                            const newCol = col + (direction.dy * i);
+
+                            if (newRow < 0 || newRow >= this.size || newCol < 0 || newCol >= this.size) {
+                                candidate = '';
+                                break;
+                            }
+
+                            candidate += this.grid[newRow][newCol];
+                        }
+
+                        if (candidate === word || (reversedWord !== word && candidate === reversedWord)) {
+                            count++;
+                        }
+                    }
+                }
+            }
+
+            return count;
+        }
+
+        hasOnlyIntendedOccurrences(words) {
+            return words.every(word => this.countWordOccurrences(word) === 1);
+        }
+
+        generate() {
+            const selectedWords = [];
+
+            selectedWords.push(...SPECIAL_WORDS);
+
+            const targetCountByLength = {
+                3: 3,
+                4: 3,
+                5: 3,
+                6: 3
+            };
+
+            for (const length of [3, 4, 5, 6]) {
+                const wordsOfLength = this.shuffleArray([...new Set(bibleNamesByLength[length])]);
+                const targetCount = targetCountByLength[length];
+
+                while (selectedWords.filter(word => word.length === length).length < targetCount && wordsOfLength.length > 0) {
+                    const candidate = wordsOfLength.pop();
+                    if (!SPECIAL_WORDS.includes(candidate) && !selectedWords.includes(candidate)) {
+                        selectedWords.push(candidate);
+                    }
+                }
+            }
+
+            const maxAttempts = 80;
+
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                this.grid = Array(this.size).fill(null).map(() => Array(this.size).fill(''));
+                this.placedWords = [];
+
+                const wordsToPlace = [
+                    ...SPECIAL_WORDS,
+                    ...this.shuffleArray(selectedWords.filter(word => !SPECIAL_WORDS.includes(word)))
+                ];
+                const directionCoverage = this.shuffleArray([...DIRECTIONS]);
+                let success = true;
+
+                for (let i = 0; i < wordsToPlace.length; i++) {
+                    const word = wordsToPlace[i];
+                    const primaryDirection = i < directionCoverage.length ? directionCoverage[i] : null;
+                    const directionOrder = primaryDirection
+                        ? [primaryDirection, ...this.shuffleArray(DIRECTIONS.filter(dir => dir !== primaryDirection))]
+                        : this.shuffleArray([...DIRECTIONS]);
+
+                    if (!this.tryPlaceWord(word, directionOrder, 45)) {
+                        success = false;
+                        break;
+                    }
+                }
+
+                if (!success) {
+                    continue;
+                }
+
+                this.fillEmptyCells();
+
+                if (this.hasOnlyIntendedOccurrences(selectedWords)) {
+                    return {
+                        grid: this.grid,
+                        words: this.placedWords
+                    };
+                }
+            }
+
+            throw new Error('Could not generate puzzle without duplicate word occurrences');
+        }
+    }
+
+    // Play sound function
+    function playSound(filename) {
+        try {
+            const audio = new Audio(filename);
+            audio.volume = 0.5;
+            audio.play().catch(e => {
+                console.log('Audio play failed:', e);
+            });
+        } catch (e) {
+            console.log('Audio error:', e);
+        }
+    }
+
+    // Initialize game
+    function initGame() {
+        if (GAME_STATUS.status === 'live') {
+            document.getElementById('countdown-overlay').style.display = 'none';
+            document.getElementById('game-container').style.display = 'block';
+            startGame();
+        } else {
+            showCountdown();
+        }
+    }
+
+    // Start game
+    function startGame() {
+        gameStartTime = Date.now();
+        foundWords = new Set();
+        hintsUsed = 0;
+        hintedWords = new Set();
+        totalScore = 0;
+        generatePuzzle();
+        renderGrid();
+        startTimer();
+        document.getElementById('total-words').textContent = TOTAL_WORDS;
+        updateScoreDisplay();
+        updateFoundCount();
+        updateHintCounter();
+    }
+
+    // Generate puzzle
+    function generatePuzzle() {
+        let puzzle = null;
+
+        for (let attempt = 0; attempt < 30; attempt++) {
+            const generator = new WordSearchGenerator(GRID_SIZE);
+            try {
+                const candidate = generator.generate();
+                if (candidate.words.length === TOTAL_WORDS) {
+                    puzzle = candidate;
+                    break;
+                }
+            } catch (error) {
+                console.warn('Puzzle generation attempt failed:', error.message);
+            }
+        }
+
+        if (!puzzle) {
+            throw new Error(`Could not generate puzzle with ${TOTAL_WORDS} words`);
+        }
+
+        grid = puzzle.grid;
+        placedWords = puzzle.words;
+        
+        console.log('Puzzle generated with words:', placedWords.map(w => w.word));
+    }
+
+    // Render grid
+    function renderGrid() {
+        const gameBoard = document.getElementById('game-board');
+        gameBoard.innerHTML = '';
+        
+        for (let i = 0; i < GRID_SIZE; i++) {
+            for (let j = 0; j < GRID_SIZE; j++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.textContent = grid[i][j];
+                cell.dataset.row = i;
+                cell.dataset.col = j;
+                
+                cell.addEventListener('mousedown', () => startSelection(i, j));
+                cell.addEventListener('mouseenter', () => continueSelection(i, j));
+                cell.addEventListener('mouseup', endSelection);
+                
+                cell.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    startSelection(i, j);
+                });
+                cell.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    const touch = e.touches[0];
+                    const element = document.elementFromPoint(touch.clientX, touch.clientY);
+                    if (element && element.classList.contains('cell')) {
+                        const row = parseInt(element.dataset.row);
+                        const col = parseInt(element.dataset.col);
+                        continueSelection(row, col);
+                    }
+                });
+                cell.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    endSelection();
+                });
+                
+                gameBoard.appendChild(cell);
+            }
+        }
+    }
+
+    // Selection functions
+    function startSelection(row, col) {
+        selectedCells = [{ row, col }];
+        updateCellHighlights();
+    }
+
+    function continueSelection(row, col) {
+        if (selectedCells.length === 0) return;
+        
+        const lastCell = selectedCells[selectedCells.length - 1];
+        
+        if (selectedCells.some(cell => cell.row === row && cell.col === col)) {
+            return;
+        }
+        
+        if (selectedCells.length === 1) {
+            const dx = row - lastCell.row;
+            const dy = col - lastCell.col;
+            
+            if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx !== 0 || dy !== 0)) {
+                const isDiagonal = dx !== 0 && dy !== 0;
+                const isStraight = dx === 0 || dy === 0;
+                
+                if ((currentDirection === 'diagonal' && isDiagonal) || 
+                    (currentDirection === 'straight' && isStraight)) {
+                    selectedCells.push({ row, col });
+                }
+            }
+        } else {
+            const firstCell = selectedCells[0];
+            const secondCell = selectedCells[1];
+            const dirX = Math.sign(secondCell.row - firstCell.row);
+            const dirY = Math.sign(secondCell.col - firstCell.col);
+            
+            const expectedRow = lastCell.row + dirX;
+            const expectedCol = lastCell.col + dirY;
+            
+            if (row === expectedRow && col === expectedCol) {
+                selectedCells.push({ row, col });
+            }
+        }
+        
+        updateCellHighlights();
+    }
+
+    function endSelection() {
+        if (selectedCells.length >= 3) {
+            checkWord();
+        }
+        selectedCells = [];
+        updateCellHighlights();
+    }
+
+    function updateCellHighlights() {
+        document.querySelectorAll('.cell').forEach(cell => {
+            cell.classList.remove('selected');
+        });
+        
+        selectedCells.forEach(({ row, col }) => {
+            const cell = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+            if (cell) {
+                cell.classList.add('selected');
+            }
+        });
+    }
+
+    function checkWord() {
+        const word = selectedCells.map(({ row, col }) => grid[row][col]).join('');
+        
+        for (let placedWord of placedWords) {
+            if (foundWords.has(placedWord.word)) continue;
+            
+            if (word === placedWord.word) {
+                if (matchesPlacedWord(selectedCells, placedWord)) {
+                    foundWord(placedWord);
+                    return;
+                }
+            }
+            
+            const reversedWord = word.split('').reverse().join('');
+            if (reversedWord === placedWord.word) {
+                const reversedCells = [...selectedCells].reverse();
+                if (matchesPlacedWord(reversedCells, placedWord)) {
+                    foundWord(placedWord);
+                    return;
+                }
+            }
+        }
+        
+        showMessage('Not a valid name in this grid!', 'error');
+    }
+
+    function matchesPlacedWord(cells, placedWord) {
+        if (cells.length !== placedWord.positions.length) return false;
+        
+        for (let i = 0; i < cells.length; i++) {
+            if (cells[i].row !== placedWord.positions[i].row || 
+                cells[i].col !== placedWord.positions[i].col) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function foundWord(placedWord) {
+        foundWords.add(placedWord.word);
+        
+        // Play found sound
+        playSound('found.mp3');
+        
+        const elapsedSeconds = Math.floor((Date.now() - gameStartTime) / 1000);
+        let points = 0;
+
+        if (SPECIAL_WORDS.includes(placedWord.word)) {
+            if (elapsedSeconds < 30) points = 300;
+            else if (elapsedSeconds < 60) points = 150;
+            else points = 100;
+        } else {
+            let multiplier = 1;
+            if (elapsedSeconds < 60) multiplier = 2;
+
+            const basePoints = placedWord.word.length * 10;
+            points = Math.floor(basePoints * multiplier);
+        }
+
+        totalScore += points;
+        
+        placedWord.positions.forEach(({ row, col }) => {
+            const cell = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+            if (cell) {
+                cell.classList.add('found');
+            }
+        });
+        
+        drawWordLine(placedWord);
+        showFloatingScore(points, placedWord.positions[0]);
+        
+        updateScoreDisplay();
+        updateFoundWordsList();
+        updateFoundCount();
+        
+        showMessage(`Found: ${placedWord.word} (+${points} points)`, 'success');
+
+        if (foundWords.size === SPECIAL_HINT_UNLOCK_COUNT) {
+            const remainingSpecialWords = placedWords
+                .filter(wordData => SPECIAL_WORDS.includes(wordData.word) && !foundWords.has(wordData.word))
+                .map(wordData => wordData.word);
+
+            if (remainingSpecialWords.length > 0) {
+                setTimeout(() => {
+                    showMessage(`Special hints unlocked: ${remainingSpecialWords.join(', ')}`, 'hint');
+                }, 1200);
+            }
+        }
+        
+        if (foundWords.size === placedWords.length) {
+            setTimeout(completeGame, 1000);
+        }
+    }
+
+function drawWordLine(placedWord) {
+    const gameBoard = document.getElementById('game-board');
+    const firstPos = placedWord.positions[0];
+    const lastPos = placedWord.positions[placedWord.positions.length - 1];
+    
+    const firstCell = document.querySelector(`[data-row="${firstPos.row}"][data-col="${firstPos.col}"]`);
+    const lastCell = document.querySelector(`[data-row="${lastPos.row}"][data-col="${lastPos.col}"]`);
+    
+    if (!firstCell || !lastCell) return;
+    
+    const boardRect = gameBoard.getBoundingClientRect();
+    const firstRect = firstCell.getBoundingClientRect();
+    const lastRect = lastCell.getBoundingClientRect();
+    
+    const x1 = firstRect.left - boardRect.left + firstRect.width / 2;
+    const y1 = firstRect.top - boardRect.top + firstRect.height / 2;
+    const x2 = lastRect.left - boardRect.left + lastRect.width / 2;
+    const y2 = lastRect.top - boardRect.top + lastRect.height / 2;
+
+    const deltaX = x2 - x1;
+    const deltaY = y2 - y1;
+    const fullLength = Math.sqrt((deltaX * deltaX) + (deltaY * deltaY));
+    if (fullLength === 0) return;
+
+    const unitX = deltaX / fullLength;
+    const unitY = deltaY / fullLength;
+    const edgeGap = 5;
+    const arrowSize = 10;
+    const lineArrowGap = 1;
+
+    const startAdvance = Math.max(0, (Math.min(firstRect.width, firstRect.height) / 2) - edgeGap);
+    const endAdvance = Math.max(0, (Math.min(lastRect.width, lastRect.height) / 2) - edgeGap);
+
+    // Both ends stop 5px before the square edges.
+    const startX = x1 - (unitX * startAdvance);
+    const startY = y1 - (unitY * startAdvance);
+    const arrowTipX = x2 + (unitX * endAdvance);
+    const arrowTipY = y2 + (unitY * endAdvance);
+
+    const startToTip = Math.sqrt(Math.pow(arrowTipX - startX, 2) + Math.pow(arrowTipY - startY, 2));
+    const lineLength = startToTip - arrowSize - lineArrowGap;
+    if (lineLength <= 0) return;
+
+    const angle = Math.atan2(deltaY, deltaX) * 180 / Math.PI;
+    
+    const line = document.createElement('div');
+    line.className = 'word-line';
+    line.style.width = lineLength + 'px';
+    line.style.left = startX + 'px';
+    line.style.top = startY + 'px';
+    line.style.transform = `rotate(${angle}deg)`;
+    line.style.transformOrigin = '0 0';
+    line.style.height = '4px';
+    
+    const lineInner = document.createElement('div');
+    lineInner.className = 'word-line-inner';
+    line.appendChild(lineInner);
+    
+    const arrow = document.createElement('div');
+    arrow.className = 'word-arrow';
+    arrow.style.position = 'absolute';
+
+    arrow.style.borderTop = `${Math.floor(arrowSize / 2)}px solid transparent`;
+    arrow.style.borderBottom = `${Math.floor(arrowSize / 2)}px solid transparent`;
+    arrow.style.borderLeft = `${arrowSize}px solid rgba(12, 58, 26, 1)`;
+    arrow.style.left = (lineLength + lineArrowGap) + 'px';
+    arrow.style.top = '50%';
+    arrow.style.transform = 'translateY(-50%)';
+    
+    line.appendChild(arrow);
+    gameBoard.appendChild(line);
+}
+
+    function showFloatingScore(points, position) {
+        const cell = document.querySelector(`[data-row="${position.row}"][data-col="${position.col}"]`);
+        if (!cell) return;
+        
+        const rect = cell.getBoundingClientRect();
+        const floatingScore = document.createElement('div');
+        floatingScore.className = 'floating-score';
+        floatingScore.textContent = `+${points}`;
+        floatingScore.style.left = rect.left + rect.width / 2 + 'px';
+        floatingScore.style.top = rect.top + 'px';
+        
+        document.body.appendChild(floatingScore);
+        
+        setTimeout(() => {
+            floatingScore.remove();
+        }, 1500);
+    }
+
+    function updateScoreDisplay() {
+        document.getElementById('score').textContent = totalScore;
+    }
+
+    function updateFoundWordsList() {
+        const list = document.getElementById('found-words-list');
+        list.innerHTML = '';
+        
+        foundWords.forEach(word => {
+            const item = document.createElement('span');
+            item.className = 'found-word-item';
+            item.textContent = word;
+            list.appendChild(item);
+        });
+    }
+
+    function updateFoundCount() {
+        document.getElementById('found-count').textContent = foundWords.size;
+    }
+
+    function updateHintCounter() {
+        const hintCounter = document.getElementById('hint-counter');
+        if (!hintCounter) return;
+
+        hintCounter.textContent = '∞';
+        hintCounter.style.background = '#000';
+    }
+
+    function showMessage(text, type) {
+        const message = document.getElementById('message');
+        message.textContent = text;
+        message.className = `message ${type} show`;
+    }
+
+    // Timer functions
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            const elapsed = Math.floor((Date.now() - gameStartTime) / 1000);
+            const minutes = Math.floor(elapsed / 60);
+            const seconds = elapsed % 60;
+            document.getElementById('timer').textContent = 
+                `${minutes}:${String(seconds).padStart(2, '0')}`;
+            
+            const badge = document.getElementById('multiplier-badge');
+            if (elapsed < 60) {
+                badge.textContent = '2x';
+                badge.style.background = 'linear-gradient(135deg, #ffd700, #ffed4e)';
+            } else {
+                badge.textContent = '1x';
+                badge.style.background = 'linear-gradient(135deg, #cd7f32, #e8a87c)';
+            }
+        }, 1000);
+    }
+
+    // Direction control
+    function setDirection(direction) {
+        currentDirection = direction;
+        
+        document.getElementById('straight-btn').classList.remove('active');
+        document.getElementById('diagonal-btn').classList.remove('active');
+        
+        if (direction === 'straight') {
+            document.getElementById('straight-btn').classList.add('active');
+        } else {
+            document.getElementById('diagonal-btn').classList.add('active');
+        }
+    }
+
+    // Clear selection
+    function clearSelection() {
+        selectedCells = [];
+        updateCellHighlights();
+    }
+
+    // Show hint
+    function showHint() {
+        const foundCount = foundWords.size;
+        const unlockedSpecialHints = foundCount >= SPECIAL_HINT_UNLOCK_COUNT;
+
+        let unfoundWord;
+
+        if (!unlockedSpecialHints) {
+            unfoundWord = placedWords.find(w => !foundWords.has(w.word) && !SPECIAL_WORDS.includes(w.word));
+
+            if (!unfoundWord) {
+                showMessage(`Special word hints unlock after ${SPECIAL_HINT_UNLOCK_COUNT} names found`, 'hint');
+                return;
+            }
+        } else {
+            unfoundWord =
+                placedWords.find(w => !foundWords.has(w.word) && SPECIAL_WORDS.includes(w.word)) ||
+                placedWords.find(w => !foundWords.has(w.word));
+        }
+
+        if (!unfoundWord) return;
+
+        const isFirstHintForWord = !hintedWords.has(unfoundWord.word);
+        const hintPenalty = isFirstHintForWord
+            ? (hintedWords.size === 0 ? 0 : HINT_PENALTY)
+            : 0;
+
+        unfoundWord.positions.forEach(({ row, col }) => {
+            const cell = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+            if (cell) {
+                cell.classList.add('hint-highlight');
+                setTimeout(() => {
+                    cell.classList.remove('hint-highlight');
+                }, 2000);
+            }
+        });
+
+        if (isFirstHintForWord) {
+            hintedWords.add(unfoundWord.word);
+            hintsUsed++;
+        }
+
+        totalScore = Math.max(0, totalScore - hintPenalty);
+        updateScoreDisplay();
+        updateHintCounter();
+
+        showMessage(
+            !isFirstHintForWord
+                ? `Hint: "${unfoundWord.word}" (no deduction)`
+                : hintPenalty === 0
+                    ? `Hint: "${unfoundWord.word}" (first hint is free)`
+                    : `Hint: "${unfoundWord.word}" (-${HINT_PENALTY} points)`,
+            'hint'
+        );
+    }
+
+    // Toggle help
+    function toggleHelp() {
+        const infoDisplay = document.getElementById('info-display');
+        infoDisplay.classList.toggle('show');
+    }
+
+    // Complete game
+    function completeGame() {
+        clearInterval(timerInterval);
+        
+        // Play finish sound
+        playSound('finish.mp3');
+        
+        const completionTime = Math.floor((Date.now() - gameStartTime) / 1000);
+        
+        // Completion time bonus applies only when no hint was used (including the free hint)
+        if (hintsUsed === 0) {
+            let completionBonus = 100;
+
+            if (completionTime <= 240) completionBonus = 250;
+            else if (completionTime <= 300) completionBonus = 200;
+            else if (completionTime <= 360) completionBonus = 150;
+
+            totalScore += completionBonus;
+        }
+
+        const minutes = Math.floor(completionTime / 60);
+        const seconds = completionTime % 60;
+        
+        document.getElementById('final-score').textContent = totalScore;
+        document.getElementById('final-time').textContent = 
+            `${minutes}:${String(seconds).padStart(2, '0')}`;
+        document.getElementById('final-words').textContent = foundWords.size;
+        
+        document.getElementById('game-over-modal').classList.add('show');
+        
+        setTimeout(() => {
+            document.getElementById('playerName').focus();
+        }, 500);
+    }
+
+    // Show countdown
+    function showCountdown() {
+        document.getElementById('countdown-overlay').style.display = 'flex';
+        document.getElementById('game-container').style.display = 'none';
+        
+        const titleElement = document.getElementById('countdown-title');
+        
+        if (GAME_STATUS.status === 'leaderboard') {
+            titleElement.textContent = 'Next Game Starts In';
+        } else if (GAME_STATUS.status === 'upcoming') {
+            titleElement.textContent = 'Game Starts In';
+        }
+        
+        updateCountdown();
+        setInterval(updateCountdown, 1000);
+    }
+
+    // Update countdown
+    function updateCountdown() {
+        let targetTime;
+        
+        if (GAME_STATUS.status === 'leaderboard') {
+            targetTime = new Date(GAME_STATUS.next_game_start).getTime();
+        } else if (GAME_STATUS.status === 'upcoming') {
+            targetTime = new Date(GAME_STATUS.next_game_start).getTime();
+        } else {
+            return;
+        }
+        
+        const now = Date.now();
+        const timeLeft = Math.max(0, targetTime - now);
+        
+        const days = Math.floor(timeLeft / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((timeLeft % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((timeLeft % (1000 * 60)) / 1000);
+        
+        document.getElementById('countdown-timer').textContent = 
+            `${String(days).padStart(2, '0')}:${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        
+        if (timeLeft === 0) {
+            setTimeout(() => location.reload(), 1000);
+        }
+    }
+
+    function switchLeaderboardTab(tabKey) {
+        const buttons = document.querySelectorAll('.leaderboard-tab-btn');
+        const panels = document.querySelectorAll('.leaderboard-panel');
+
+        buttons.forEach((button) => {
+            button.classList.toggle('active', button.getAttribute('data-tab') === tabKey);
+        });
+
+        panels.forEach((panel) => {
+            panel.classList.toggle('active', panel.id === `leaderboard-panel-${tabKey}`);
+        });
+    }
+
+    // Event Listeners
+    document.getElementById('saveScoreBtn').addEventListener('click', async () => {
+        const playerName = document.getElementById('playerName').value.trim();
+        const saveMessage = document.getElementById('saveMessage');
+        
+        if (!playerName) {
+            saveMessage.textContent = 'Please enter your name';
+            saveMessage.className = 'save-message error';
+            return;
+        }
+        
+        if (!/^[A-Za-z\s]+$/.test(playerName)) {
+            saveMessage.textContent = 'Please use English letters only';
+            saveMessage.className = 'save-message error';
+            return;
+        }
+        
+        const completionTime = Math.floor((Date.now() - gameStartTime) / 1000);
+        
+        try {
+            const response = await fetch('save_score.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    player_name: playerName,
+                    score: totalScore,
+                    completion_time: completionTime,
+                    game_day: GAME_STATUS.game_day,
+                    game_cycle_start: GAME_STATUS.game_cycle_start
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                saveMessage.textContent = 'Success. Score Submitted.';
+                saveMessage.className = 'save-message success';
+
+                const saveBtn = document.getElementById('saveScoreBtn');
+                const skipBtn = document.getElementById('skipScoreBtn');
+                saveBtn.disabled = true;
+                skipBtn.innerHTML = '<i class="fas fa-times-circle"></i> Close';
+                skipBtn.dataset.action = 'close';
+            } else {
+                saveMessage.textContent = result.message;
+                saveMessage.className = 'save-message error';
+            }
+        } catch (error) {
+            saveMessage.textContent = 'Error saving score. Please try again.';
+            saveMessage.className = 'save-message error';
+        }
+    });
+
+    document.getElementById('skipScoreBtn').addEventListener('click', () => {
+        const skipBtn = document.getElementById('skipScoreBtn');
+        if (skipBtn.dataset.action === 'close') {
+            document.getElementById('game-over-modal').classList.remove('show');
+            return;
+        }
+
+        location.reload();
+    });
+
+    document.getElementById('playerName').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            document.getElementById('saveScoreBtn').click();
+        }
+    });
+
+    // Initialize on page load
+    window.addEventListener('load', initGame);
+</script>
+<!-- Add these audio elements before closing </body> tag -->
+<audio id="found-sound" preload="auto">
+    <source src="found.mp3" type="audio/mpeg">
+</audio>
+<audio id="finish-sound" preload="auto">
+    <source src="finish.mp3" type="audio/mpeg">
+</audio>
+</body>
+</html>

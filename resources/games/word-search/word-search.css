@@ -102,6 +102,7 @@
     background: rgba(76, 175, 80, 0.12);
 }
 .ws-message__title { font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem; }
+.ws-message__points { font-size: 1.5rem; font-weight: 800; margin-bottom: 0.25rem; }
 .ws-message__status { margin-top: 0.5rem; font-size: 0.9rem; }
 .ws-actions { display: flex; justify-content: center; gap: 0.5rem; margin-top: 0.5rem; }
 

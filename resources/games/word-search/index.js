@@ -31,13 +31,32 @@ function h(tag, className, text) {
     return node;
 }
 
+/**
+ * Speed scoring (docs/word-search/scoring-proposal.md, option A). Mirrors
+ * WordSearchVerifier::points() in PHP: keep both in step or genuine scores get flagged.
+ * 50 per word; per word 50 − 2 × seconds since the previous find (never below 0);
+ * if every word was found, half the seconds left when the last one was found.
+ */
+export function scoreFor(moves, timeLimitMs, total) {
+    let points = 0;
+    let prev = 0;
+    for (const { t } of moves) {
+        points += 50 + Math.max(0, 50 - Math.floor((t - prev) / 500));
+        prev = t;
+    }
+    if (moves.length > 0 && moves.length === total) {
+        points += Math.floor(Math.max(0, timeLimitMs - prev) / 2000);
+    }
+    return points;
+}
+
 export function init(el, ctx) {
     destroy();
 
     const seed = ctx.seed || randomSeed();
     // Ranked/guest get the layout seed from the server (so it can verify); practice shuffles locally.
     const puzzle = generate(puzzles, seed, ctx.layoutSeed || randomSeed());
-    const timeLimitMs = (Number(ctx.config?.time_limit) || 1200) * 1000;
+    const timeLimitMs = (Number(ctx.config?.time_limit) || 300) * 1000;
     const playable = new Map(puzzle.placed.map((p) => [p.word, p]));
 
     const s = (state = {
@@ -155,7 +174,7 @@ export function init(el, ctx) {
         if (!playable.has(word) || s.found.has(word)) return false;
 
         s.found.add(word);
-        s.moves.push({ w: word, c: [r1, c1, r2, c2], t: Math.round(performance.now() - s.startedAt) });
+        s.moves.push({ w: word, c: [r1, c1, r2, c2], t: Math.min(timeLimitMs, Math.round(performance.now() - s.startedAt)) });
         const line = h('div', 'ws-line');
         line.style.background = `rgba(${COLORS[(s.found.size - 1) % COLORS.length]},0.3)`;
         grid.appendChild(line);
@@ -229,16 +248,18 @@ export function init(el, ctx) {
         dragLine.hidden = true;
         root.classList.add('ws-root--done');
         const durationMs = Math.min(timeLimitMs, Math.round(performance.now() - s.startedAt));
+        const points = scoreFor(s.moves, timeLimitMs, playable.size);
         timer.textContent = clock(completed ? durationMs : 0);
 
         message.replaceChildren();
         message.hidden = false;
         message.appendChild(h('p', 'ws-message__title', completed ? 'Well done! All words found 🎉' : "Time's up! Game Over!!"));
+        message.appendChild(h('p', 'ws-message__points', `${points.toLocaleString()} points`));
         message.appendChild(h('p', null, `${s.found.size} / ${playable.size} words in ${clock(durationMs)}`));
         const actions = h('div', 'ws-actions');
         const share = h('button', 'ws-btn ws-btn--primary', 'Share');
         share.type = 'button';
-        on(share, 'click', () => shareResult(durationMs));
+        on(share, 'click', () => shareResult(durationMs, points));
         actions.appendChild(share);
         message.appendChild(actions);
 
@@ -247,12 +268,12 @@ export function init(el, ctx) {
             startConfetti();
         }
 
-        ctx.onFinish?.({ score: s.found.size, durationMs, moves: s.moves });
+        ctx.onFinish?.({ score: points, durationMs, moves: s.moves });
     }
 
-    function shareResult(durationMs) {
+    function shareResult(durationMs, points) {
         const boxes = puzzle.placed.map((p) => (s.found.has(p.word) ? '🟩' : '⬜')).join('');
-        const text = `Word Search — ${puzzle.name}\n${boxes}\n✅ ${s.found.size}/${playable.size} in ⏱ ${clock(durationMs)}\n${location.href}`;
+        const text = `Word Search — ${puzzle.name}\n${boxes}\n✅ ${s.found.size}/${playable.size} in ⏱ ${clock(durationMs)} · ${points.toLocaleString()} pts\n${location.href}`;
         if (navigator.share) {
             navigator.share({ text }).catch(() => {});
         } else {

@@ -58,24 +58,67 @@ it('places every word where its cells say it is', function () {
     }
 });
 
+/** Score for $n words found 5 s apart: 90 each, plus the finish bonus when all were found. */
+function wsExpected(int $n, bool $completed): int
+{
+    return $n * 90 + ($completed ? intdiv(300_000 - $n * 5000, 2000) : 0);
+}
+
 it('verifies a genuine game and uses the replayed score', function () {
     $round = wsRound();
     $moves = wsMoves();
 
-    $result = (new WordSearchVerifier)->verify($round, count($moves), 600_000, $moves);
+    $result = (new WordSearchVerifier)->verify($round, 1, 600_000, $moves);
 
     expect($result->verified)->toBeTrue()
         ->and($result->flag)->toBeFalse()
-        ->and($result->score)->toBe(count($moves));
+        ->and($result->score)->toBe(wsExpected(count($moves), true));
 });
 
-it('verifies a partial game', function () {
+it('verifies a partial game without a finish bonus', function () {
     $round = wsRound();
     $moves = wsMoves(count: 2);
 
-    $result = (new WordSearchVerifier)->verify($round, 2, 60_000, $moves);
+    $result = (new WordSearchVerifier)->verify($round, 180, 60_000, $moves);
 
-    expect($result->verified)->toBeTrue()->and($result->score)->toBe(2);
+    expect($result->verified)->toBeTrue()->and($result->score)->toBe(180);
+});
+
+it('flags a claim above the replayed points', function () {
+    $moves = wsMoves(count: 2);
+
+    $result = (new WordSearchVerifier)->verify(wsRound(), 181, 60_000, $moves);
+
+    expect($result->flag)->toBeTrue()->and($result->reason)->toContain('earn 180');
+});
+
+it('flags impossible move times', function (callable $tamper) {
+    $moves = wsMoves(count: 2);
+    $moves = $tamper($moves);
+
+    $result = (new WordSearchVerifier)->verify(wsRound(), 0, 60_000, $moves);
+
+    expect($result->flag)->toBeTrue()->and($result->reason)->toContain('impossible time');
+})->with([
+    'decreasing' => [fn ($m) => [$m[0], [...$m[1], 't' => 1000]]],
+    'after the end' => [fn ($m) => [$m[0], [...$m[1], 't' => 60_001]]],
+    'negative' => [fn ($m) => [[...$m[0], 't' => -1], $m[1]]],
+    'missing' => [fn ($m) => [array_diff_key($m[0], ['t' => 0]), $m[1]]],
+    'not an int' => [fn ($m) => [[...$m[0], 't' => '5000'], $m[1]]],
+]);
+
+it('scores faster finds higher', function () {
+    expect(WordSearchVerifier::points([1000], false, 300_000))->toBe(98)
+        ->and(WordSearchVerifier::points([30_000], false, 300_000))->toBe(50)
+        ->and(WordSearchVerifier::points([2000, 3000], false, 300_000))->toBe(96 + 98)
+        ->and(WordSearchVerifier::points([], true, 300_000))->toBe(0);
+});
+
+it('adds the finish bonus only when every word is found', function () {
+    expect(WordSearchVerifier::points([100_000], true, 300_000))->toBe(50 + 100)
+        ->and(WordSearchVerifier::points([100_000], false, 300_000))->toBe(50)
+        ->and(WordSearchVerifier::points([0], true, 300_000))->toBe(100 + 150)
+        ->and(WordSearchVerifier::points([300_000], true, 300_000))->toBe(50);
 });
 
 it('verifies a zero score with no moves', function () {
@@ -93,7 +136,7 @@ it('flags a score with no moves', function () {
 it('flags a score higher than the words found', function () {
     $moves = wsMoves(count: 2);
 
-    $result = (new WordSearchVerifier)->verify(wsRound(), 3, 60_000, $moves);
+    $result = (new WordSearchVerifier)->verify(wsRound(), 10_000, 60_000, $moves);
 
     expect($result->flag)->toBeTrue();
 });
@@ -149,9 +192,9 @@ it('flags a word claimed at cells that spell something else', function () {
 });
 
 it('flags an implausibly fast game', function () {
-    $moves = wsMoves();
+    $moves = array_map(fn ($m) => [...$m, 't' => 0], wsMoves());
 
-    $result = (new WordSearchVerifier)->verify(wsRound(), count($moves), 500, $moves);
+    $result = (new WordSearchVerifier)->verify(wsRound(), 0, 500, $moves);
 
     expect($result->flag)->toBeTrue()->and($result->reason)->toContain('fast');
 });
@@ -179,7 +222,7 @@ it('verifies moves against the attempt layout only', function () {
     $wrong = (new WordSearchVerifier)->verify($round, count($moves), 600_000, $moves, 'layout-b');
 
     expect($ok->verified)->toBeTrue()
-        ->and($ok->score)->toBe(count($moves))
+        ->and($ok->score)->toBe(wsExpected(count($moves), true))
         ->and($wrong->flag)->toBeTrue();
 });
 
@@ -191,7 +234,7 @@ it('seeds the word search game and can be re-run', function () {
 
     expect($game->name)->toBe('Word Search')
         ->and($game->active)->toBeTrue()
-        ->and($game->config)->toBe(['time_limit' => 1200])
+        ->and($game->config)->toBe(['time_limit' => 300])
         ->and($game->verifierInstance())->toBeInstanceOf(WordSearchVerifier::class);
 });
 

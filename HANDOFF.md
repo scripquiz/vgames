@@ -1,6 +1,6 @@
 # Handoff — Viviliam Games
 
-Last session: 2026-12-06. The full plan is in `PLAN.md`.
+Last session: 2026-12-07. The full plan is in `PLAN.md`.
 
 ## Environment
 - Laragon at `C:\laragon` (not on PATH — prepend in each shell):
@@ -44,23 +44,26 @@ Last session: 2026-12-06. The full plan is in `PLAN.md`.
 ## Gate::before rules (AppServiceProvider)
 - Super admins pass every ability **except** `create`, `delete`, `forceDelete` on a User target (model or `User::class`) — those run UserPolicy, so nobody can create users from the panel, delete themselves, or delete another super admin.
 
-## Word Search (first game, committed in 605555e; layout-seed change uncommitted)
+## Word Search (first game: 605555e; layout seed: 1b874cf; speed scoring + 5-min limit uncommitted)
 - Client: `resources/games/word-search/` (`index.js` implements the game contract; `generator.js` builds a seeded puzzle; `puzzles.json` holds 36 puzzles; plus CSS and `sounds/`).
 - Server: `app/Games/Verifiers/WordSearchVerifier.php` is a PHP port of `generator.js`. It replays the moves `{w, c:[r1,c1,r2,c2], t}` against the seeded grid and flags fake or impossible scores.
 - **Keep the two in step:** any change to `generator.js` or `puzzles.json` must be mirrored in the PHP port, or genuine scores get flagged. Tested across 304 seeds with 0 mismatches.
 - Seeder: `GamesSeeder` (called from `DatabaseSeeder`) is safe to re-run. Locally run `php artisan db:seed --class=GamesSeeder`.
 - Tests: `tests/Feature/WordSearchVerifierTest.php`.
-- **One puzzle per round, shuffled per attempt (uncommitted):**
+- **One puzzle per round, shuffled per attempt (committed in 1b874cf):**
   - The round seed picks the puzzle and the word set. The "New puzzle" buttons are gone.
   - Each play session gets its own `seed` (migration `2026_12_07_000001`). It is returned as `layout_seed` at start and passed to `verify()` at submit.
   - The layout seed re-places exactly the base-placed words. It tries `seed`, then `seed#1`…`seed#19` until every word fits; if none does, it keeps the base layout. That way every attempt has the same word count.
   - Practice uses the live round's seed (or the latest round's) with a random layout seed.
 - The font is Anek Tamil, loaded through an `@import` at the top of `word-search.css`.
-- Scoring is still "1 per word found". A speed-based scheme was suggested to the owner but not built. It is saved in `docs/word-search/scoring-proposal.md`.
+- **Speed scoring, Option A (built 2026-12-07, uncommitted):** 50 per word (lowered from 100), a speed bonus of 0–50 per word, and a finish bonus of 0–150 when every word is found. Details are in `docs/word-search/scoring-proposal.md`.
+  - The client's `scoreFor()` in `index.js` and the server's `WordSearchVerifier::points()` **must stay in step**.
+  - The verifier checks each move's `t`, flags any inflated claim, and stores the recomputed score.
+- The time limit is now **5 minutes** (`time_limit` 300 in `GamesSeeder`; the fallback is 300 in both JS and PHP). Re-run `php artisan db:seed --class=GamesSeeder` locally and on the server so the existing row is updated.
 - The logos from the old folder are in `public/images/` (`vlogo.png`, `vlogo-dark.png`, `vlogo-favicon.png`) and are not wired in yet. The word-list helper is `docs/word-search/words.html`; it could later become a Filament admin tool.
 
 ## Next step
-1. Phase 3 is committed (3a3013c). The server needs a cron for `php artisan schedule:run`. Owner: review and commit the Word Search layout-seed change (144 tests green), and decide on speed scoring.
+1. The server needs a cron for `php artisan schedule:run`. Owner: review and commit the speed scoring and the 5-min limit (152 tests green, build OK), then re-run `GamesSeeder` locally and on the server.
 2. Check on a real phone: the home page, a game page, the leaderboards, the profile, and PWA install.
 3. Phase 4 per `PLAN.md` §7.
 

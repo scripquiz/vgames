@@ -9,12 +9,19 @@ use App\Models\Round;
 /**
  * Word Search: rebuilds the round's puzzle from its seed (a PHP port of
  * resources/games/word-search/generator.js; keep both in step) and replays
- * every found word. The verified score is the number of valid finds.
+ * every found word. The verified score is recomputed from the move times (see points()).
  */
 class WordSearchVerifier implements Verifier
 {
     /** Fastest plausible average time per found word. */
     public const MIN_MS_PER_WORD = 1500;
+
+    /** Seconds, used when the game has no config.time_limit. Keep in step with index.js. */
+    public const DEFAULT_TIME_LIMIT = 300;
+
+    public const POINTS_PER_WORD = 50;
+
+    public const MAX_SPEED_BONUS = 50;
 
     private const ORIENTATIONS = [
         [0, 1], [1, 0], [1, 1], [0, -1],
@@ -47,6 +54,8 @@ class WordSearchVerifier implements Verifier
         }
 
         $found = [];
+        $times = [];
+        $prevT = 0;
         foreach ($moves as $i => $move) {
             $word = $this->checkMove($move, $puzzle['grid'], $puzzle['size']);
             if ($word === null || ! isset($playable[$word])) {
@@ -55,18 +64,48 @@ class WordSearchVerifier implements Verifier
             if (isset($found[$word])) {
                 return VerificationResult::flag('The same word was submitted twice.');
             }
+            $t = $move['t'] ?? null;
+            if (! is_int($t) || $t < $prevT || $t > $durationMs) {
+                return VerificationResult::flag('Move '.($i + 1).' has an impossible time.');
+            }
             $found[$word] = true;
+            $times[] = $prevT = $t;
         }
 
         $valid = count($found);
-        if ($score > $valid) {
-            return VerificationResult::flag("Claimed {$score} words but only {$valid} were found.");
-        }
         if ($durationMs < $valid * self::MIN_MS_PER_WORD) {
             return VerificationResult::flag("{$valid} words in {$durationMs}ms is implausibly fast.");
         }
 
-        return VerificationResult::verified($valid);
+        $limitMs = (int) ($round->game->config['time_limit'] ?? self::DEFAULT_TIME_LIMIT) * 1000;
+        $points = self::points($times, $valid === count($playable), $limitMs);
+        if ($score > $points) {
+            return VerificationResult::flag("Claimed {$score} points but the moves earn {$points}.");
+        }
+
+        return VerificationResult::verified($points);
+    }
+
+    /**
+     * Speed scoring (docs/word-search/scoring-proposal.md, option A). Mirrors scoreFor() in index.js.
+     * 50 per word; per word a bonus of 50 − 2 × seconds since the previous find (floored at 0);
+     * if every word was found, half the seconds left when the last one was found.
+     *
+     * @param  list<int>  $times  ms since start of each find, non-decreasing
+     */
+    public static function points(array $times, bool $completed, int $limitMs): int
+    {
+        $points = 0;
+        $prev = 0;
+        foreach ($times as $t) {
+            $points += self::POINTS_PER_WORD + max(0, self::MAX_SPEED_BONUS - intdiv($t - $prev, 500));
+            $prev = $t;
+        }
+        if ($completed && $times !== []) {
+            $points += intdiv(max(0, $limitMs - $prev), 2000);
+        }
+
+        return $points;
     }
 
     /**

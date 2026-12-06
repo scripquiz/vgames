@@ -23,7 +23,7 @@ class GamesSeeder extends Seeder
             'sort_direction' => SortDirection::Desc,
             'score_rule' => ScoreRule::Best,
             'attempts_per_round' => 3,
-            'config' => ['time_limit' => 1200],
+            'config' => ['time_limit' => 300],
             'verifier' => WordSearchVerifier::class,
         ]);
     }

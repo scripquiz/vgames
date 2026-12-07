@@ -1,26 +1,25 @@
-# Hosting Viviliam Games on Hostinger Cloud Startup
+# Hosting Viviliam Games at games.viviliam.in (Hostinger)
 
-This follows `DEPLOY.md`. Replace `USER` and `SERVER_IP` with your SSH details from hPanel.
+Replace these placeholders with your own values:
 
-**Check first:** step 8 replaces the `public_html` folder for `viviliam.com`. If a site already runs on that domain, it will go offline. In that case use a subdomain, and the paths below will need changing.
+| Placeholder | Meaning |
+|---|---|
+| `USER`, `SERVER_IP` | hPanel → Advanced → SSH Access (the port is usually `65002`) |
+| `SITE` | The folder under `~/domains/` that holds the subdomain (step 3) |
+| `YOUR_EMAIL` | The email you will log in with as super admin |
 
-## 1. Get your accounts ready
+**Never put the project itself inside `public_html`.** Only its `public` folder may be reachable from the web, otherwise `.env` and your passwords can be exposed. If you already uploaded the project there, move it out first.
 
-- Hostinger Cloud Startup with the domain added
-- Cloudflare (DNS and Turnstile captcha keys)
-- Brevo (SMTP login for emails)
-- Access to the GitHub repo `scripquiz/vgames`
+## 1. In hPanel
 
-## 2. Set up hPanel
+- Create the subdomain `games.viviliam.in`.
+- Set PHP to **8.3 or newer**, with `intl`, `mbstring`, `pdo_mysql`, `zip`, `gd` and `fileinfo` enabled.
+- Enable **SSH**.
+- Create a **MySQL database and user**. Note the name, username and password.
 
-- Select **PHP 8.3 or newer**.
-- Enable the extensions `intl`, `mbstring`, `pdo_mysql`, `zip`, `gd` and `fileinfo`.
-- Enable **SSH** (the port is usually 65002).
-- Create a **MySQL database and user**, and note the name, username and password.
+## 2. On your PC
 
-## 3. Prepare on your PC
-
-Delete `public\hot` if it exists, then run:
+Commit your changes, delete `public\hot` if it exists, then:
 
 ```powershell
 cd F:\Projects\vgames
@@ -29,106 +28,140 @@ npm ci
 npm run build
 ```
 
-## 4. Get the code onto the server
+## 3. Find the subdomain's folder
 
 ```bash
 ssh -p 65002 USER@SERVER_IP
-cd ~/domains/viviliam.com
-git clone https://github.com/scripquiz/vgames.git vgames
-export PATH=/opt/alt/php83/usr/bin:$PATH
-cd vgames
-composer2 install --no-dev --optimize-autoloader
+ls -d ~/domains/*/ ~/domains/*/public_html/*/
 ```
 
-If the repo is private, add an SSH deploy key in GitHub first (`DEPLOY.md` has the commands).
+| What you see | `SITE` | Web folder (`WEB`) |
+|---|---|---|
+| `domains/games.viviliam.in/` | `games.viviliam.in` | `~/domains/games.viviliam.in/public_html` |
+| `domains/viviliam.in/public_html/games/` | `viviliam.in` | `~/domains/viviliam.in/public_html/games` |
 
-## 5. Create `.env` on the server
+The subdomain's folder may have another name. hPanel → Subdomains shows it.
+
+## 4. Install the app
 
 ```bash
+export PATH=/opt/alt/php83/usr/bin:$PATH
+cd ~/domains/SITE
+git clone https://github.com/scripquiz/vgames.git vgames
+cd vgames
+composer2 install --no-dev --optimize-autoloader
 cp .env.example .env
 php artisan key:generate
 nano .env
-chmod 600 .env
 ```
 
-| Area | Settings |
-|---|---|
-| App | `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://viviliam.com`, `LOG_LEVEL=error`, `SESSION_SECURE_COOKIE=true` |
-| Database | `DB_CONNECTION=mysql`, `DB_HOST=localhost`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` |
-| Email | `MAIL_MAILER=smtp`, `MAIL_HOST=smtp-relay.brevo.com`, `MAIL_PORT=587`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` |
-| Captcha | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (empty keys turn the captcha off) |
+If the repo is private, add an SSH deploy key first (see below).
 
-Enter the passwords and keys yourself. **Back up `APP_KEY` and never change it**, because admin 2FA secrets are encrypted with it.
+If Composer stops with a `proc_open` error:
 
-## 6. Upload the built assets
+```bash
+composer2 install --no-dev --optimize-autoloader --no-scripts
+php artisan package:discover
+php artisan filament:upgrade
+```
 
-From a second PowerShell window, in the project folder:
+In `.env`, set these (save with `Ctrl+O`, `Enter`; exit with `Ctrl+X`):
+
+```ini
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://games.viviliam.in
+LOG_LEVEL=error
+SESSION_SECURE_COOKIE=true
+
+DB_HOST=localhost
+DB_DATABASE=your_database_name
+DB_USERNAME=your_database_user
+DB_PASSWORD="your database password"
+
+MAIL_HOST=smtp-relay.brevo.com
+MAIL_PORT=587
+MAIL_USERNAME=your-brevo-smtp-login
+MAIL_PASSWORD=your-brevo-smtp-key
+MAIL_FROM_ADDRESS="an address on a domain you verified in Brevo"
+
+TURNSTILE_SITE_KEY=your-site-key
+TURNSTILE_SECRET_KEY=your-secret-key
+```
+
+`SESSION_SECURE_COOKIE` is not in the file yet, so add it. Empty Turnstile keys turn the captcha off.
+
+**Back up `APP_KEY` and never change it.** Admin two-factor secrets are encrypted with it.
+
+## 5. Upload the CSS/JS
+
+From a **second PowerShell window on your PC**:
 
 ```powershell
-scp -P 65002 -r public/build USER@SERVER_IP:domains/viviliam.com/vgames/public/
+cd F:\Projects\vgames
+scp -P 65002 -r public/build USER@SERVER_IP:domains/SITE/vgames/public/
 ```
 
-## 7. Set up the database and admin
+## 6. Set up the database and go live
+
+Back in the server window, in the `vgames` folder:
 
 ```bash
+chmod 600 .env
 php artisan migrate --seed --force
-php artisan vgames:make-super-admin games@viviliam.com
-php artisan rounds:generate
-```
-
-This starts with a clean database. **Don't run `DemoDataSeeder`** on the live site.
-
-## 8. Point the website at the app
-
-```bash
-cd ~/domains/viviliam.com
-mv public_html public_html.old
-ln -s ~/domains/viviliam.com/vgames/public public_html
-cd vgames
+php artisan vgames:make-super-admin YOUR_EMAIL
 php artisan optimize
 php artisan filament:optimize
 ```
 
-## 9. Add the cron job
+Then point the subdomain at the app. Set `WEB` to the web folder from step 3:
 
-In hPanel → Advanced → Cron Jobs → Custom, set it to run **every minute**:
+```bash
+WEB=~/domains/games.viviliam.in/public_html
+mv $WEB ~/games_web.old
+ln -s ~/domains/SITE/vgames/public $WEB
+```
+
+This starts with a clean database. **Don't run `DemoDataSeeder`** on the live site.
+
+## 7. Add the cron job
+
+hPanel → Advanced → Cron Jobs → Custom, **every minute**:
 
 ```
-/opt/alt/php83/usr/bin/php /home/USER/domains/viviliam.com/vgames/artisan schedule:run >> /dev/null 2>&1
+/opt/alt/php83/usr/bin/php /home/USER/domains/SITE/vgames/artisan schedule:run >> /dev/null 2>&1
 ```
 
-Without this, rounds are not created or finalized automatically. You don't need a queue worker.
+Without this, rounds are not created or finalized.
 
-## 10. Set up domain, SSL and email
+## 8. DNS, SSL and email
 
-1. In Cloudflare, add a proxied **A record** pointing to `SERVER_IP`.
-2. Install the free SSL certificate in hPanel.
-3. Then set Cloudflare SSL mode to **Full (strict)**.
-4. Add Brevo's **SPF, DKIM and DMARC** records.
-5. Add `viviliam.com` to Turnstile's allowed hostnames.
+- Add an **A record** named `games` for `viviliam.in`, pointing to `SERVER_IP` (hPanel may have done this already).
+- Install the free SSL certificate for `games.viviliam.in` in hPanel.
+- If you use Cloudflare: turn the proxy on and set SSL mode to **Full (strict)**, after the certificate is installed.
+- Add Brevo's SPF, DKIM and DMARC records for the sender's domain.
+- Add `games.viviliam.in` to the Turnstile widget's allowed hostnames.
 
-## 11. Configure and test
+## 9. Configure and test
 
-- [ ] Log in at `/admin`, set up 2FA, enter the weekday schedule and settings, then run `php artisan rounds:generate` again
+- [ ] Log in at `https://games.viviliam.in/admin`, set up 2FA, and enter the weekday schedule and settings
+- [ ] Run `php artisan rounds:generate` on the server
 - [ ] `/up` shows healthy
 - [ ] `/.env` is **not** viewable
 - [ ] A test player can register and receives the verification email
 - [ ] You can play a game and submit a score
-- [ ] After the round ends, the cron job finalizes it and the leaderboard updates
+- [ ] After the round ends, it is finalized and the leaderboard updates
 - [ ] `storage/logs/` has no errors
-
-## Before you open it to players
-
-- **Privacy page:** it is still marked as placeholder text, so get it reviewed.
-- **Visitor IPs:** the app has no trusted-proxy setting. Behind Cloudflare it may see Cloudflare's IPs instead of players', which affects rate limits and logs. Check this before launch.
-- **Backups:** turn on Hostinger backups and export the database by hand before updates. The off-site backup job in `PLAN.md` isn't built yet.
 
 ## Updating later
 
-Commit and push, run `npm run build`, and upload `public/build` again. Then on the server, in the `vgames` folder:
+On your PC: commit, run the step 2 commands, then the step 5 upload.
+
+On the server:
 
 ```bash
 export PATH=/opt/alt/php83/usr/bin:$PATH
+cd ~/domains/SITE/vgames
 php artisan down
 git pull
 composer2 install --no-dev --optimize-autoloader
@@ -138,14 +171,25 @@ php artisan filament:optimize
 php artisan up
 ```
 
-After any change to `.env`, run `php artisan optimize` again.
+- Back up the database (phpMyAdmin → Export) before an update that has migrations.
+- When the shipped games change, also run `php artisan db:seed --class=GamesSeeder --force`. It resets the name, description, active flag, attempts and time limit of the shipped games.
+- After any `.env` change, run `php artisan optimize` again.
+
+## SSH deploy key (private repo only)
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N ""
+cat ~/.ssh/id_ed25519.pub
+```
+
+Add the printed line in GitHub under **repo → Settings → Deploy keys**, then clone with `git@github.com:scripquiz/vgames.git`. If the key file already exists, don't overwrite it; use the existing one.
+
+## Before you open it to players
+
+- **Privacy page:** it is still marked as placeholder text, so get it reviewed.
+- **Visitor IPs:** the app has no trusted-proxy setting. Behind Cloudflare it may see Cloudflare's IPs instead of players', which affects rate limits and logs.
+- **Backups:** turn on Hostinger backups. The off-site backup job in `PLAN.md` isn't built yet.
 
 ## Not yet verified
 
-None of this has been tried on a Hostinger server. Treat the server paths and the `public_html` link in particular as unconfirmed until they work for you.
-
-## Sources
-
-- [Hostinger pricing and plan features](https://www.hostinger.com/pricing)
-- [Hostinger: Composer issues and PHP versions over SSH](https://www.hostinger.com/support/5792082-how-to-solve-common-composer-issues-at-hostinger/)
-- [Hostinger: plan parameters and limits](https://www.hostinger.com/support/6976044-parameters-and-limits-of-hosting-plans-in-hostinger/)
+These steps have not been confirmed on a Hostinger server, especially the subdomain folder paths and the web folder link.

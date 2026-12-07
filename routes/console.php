@@ -9,5 +9,9 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Keep two weeks of rounds ahead, and rank each round as soon as it ends.
-Schedule::command('rounds:generate')->hourly()->withoutOverlapping();
-Schedule::command('rounds:finalize')->everyMinute()->withoutOverlapping();
+// Schedule::call() runs in this PHP process. Schedule::command() would start a new
+// one with proc_open, which shared hosting such as Hostinger can disable.
+Schedule::call(fn () => Artisan::call('rounds:generate') === 0)
+    ->name('rounds:generate')->hourly()->withoutOverlapping();
+Schedule::call(fn () => Artisan::call('rounds:finalize') === 0)
+    ->name('rounds:finalize')->everyMinute()->withoutOverlapping();

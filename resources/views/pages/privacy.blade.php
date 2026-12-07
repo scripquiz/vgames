@@ -9,7 +9,7 @@
         <p>When you register we store your full name, leaderboard name, email address, mobile number, country and password (hashed). When you play we store your scores, timings and the game data needed to verify them. For each Live attempt we also store a one-way hash of your IP address and browser to help detect abuse. Practice games run in your browser, and their scores are not sent to us.</p>
 
         <h2 class="pt-4 text-xl font-bold text-slate-900">How we use it</h2>
-        <p>We use your details to run the games, verify accounts, rank scores and, if you opt in, send reminders and results on WhatsApp. Only your leaderboard name is shown publicly.</p>
+        <p>We use your details to run the games, verify accounts and rank scores. Only your leaderboard name is shown publicly. Joining our WhatsApp group is optional. If you previously opted in to WhatsApp updates on this site, you can withdraw by contacting the site's support team.</p>
 
         <h2 class="pt-4 text-xl font-bold text-slate-900">Deleting your account</h2>
         <p>You can delete your account from your profile page. Your name is removed from all leaderboards. We may keep limited records where the law requires it.</p>

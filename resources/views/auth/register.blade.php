@@ -25,10 +25,7 @@
             <x-field name="password" label="Password" type="password" autocomplete="new-password" required />
             <x-field name="password_confirmation" label="Confirm password" type="password" autocomplete="new-password" required />
 
-            <label class="flex items-start gap-2.5 text-sm text-slate-700">
-                <input type="checkbox" name="whatsapp_opt_in" value="1" class="checkbox mt-0.5" @checked(old('whatsapp_opt_in'))>
-                <span>Send me game reminders and results on WhatsApp. You can turn this off at any time.</span>
-            </label>
+            <div><x-whatsapp-join /></div>
 
             <div>
                 <label class="flex items-start gap-2.5 text-sm text-slate-700">

@@ -157,11 +157,6 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $query->where('status', UserStatus::Approved->value);
     }
 
-    public function scopeWhatsappOptedIn(Builder $query): Builder
-    {
-        return $query->where('whatsapp_opt_in', true)->whereNotNull('mobile_e164');
-    }
-
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()

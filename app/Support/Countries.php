@@ -12,10 +12,13 @@ use Locale;
  */
 class Countries
 {
-    /** @return array<string, string> code => "India (+91)", sorted by name, India first */
+    /** Frequently used countries, listed first in this order. */
+    private const PREFERRED = ['IN', 'LK', 'SG', 'MY', 'US', 'GB', 'AU'];
+
+    /** @return array<string, string> code => "India (+91)", preferred countries first, the rest sorted by name */
     public static function options(): array
     {
-        return Cache::rememberForever('vgames.countries.options', function () {
+        return Cache::rememberForever('vgames.countries.options.v2', function () {
             $util = PhoneNumberUtil::getInstance();
             $list = [];
 
@@ -25,7 +28,12 @@ class Countries
 
             asort($list, SORT_NATURAL | SORT_FLAG_CASE);
 
-            return ['IN' => $list['IN']] + $list;
+            $preferred = [];
+            foreach (self::PREFERRED as $code) {
+                $preferred[$code] = $list[$code];
+            }
+
+            return $preferred + $list;
         });
     }
 

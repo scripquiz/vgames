@@ -58,7 +58,7 @@
                             <a href="{{ route('games.show', $best['slug']) }}" class="font-medium text-slate-800 transition hover:text-indigo-700">{{ $best['game'] }}</a>
                             <span class="text-right">
                                 <strong class="font-mono tabular-nums text-slate-900">{{ number_format($best['score']) }}</strong>
-                                <span class="text-slate-500">· {{ \App\Support\Format::duration($best['duration_ms']) }} · {{ \Carbon\CarbonImmutable::parse($best['play_date'])->format('j M Y') }}</span>
+                                <span class="text-slate-500">· {{ \Carbon\CarbonImmutable::parse($best['play_date'])->format('j M Y') }}</span>
                             </span>
                         </li>
                     @endforeach
@@ -83,9 +83,9 @@
                             <tr>
                                 <th class="px-6 py-3 sm:pl-8">Date</th>
                                 <th class="px-2 py-3">Game</th>
-                                <th class="px-2 py-3 text-right">Rank</th>
+                                <th class="px-2 py-3 text-right">#</th>
                                 <th class="px-2 py-3 text-right">Score</th>
-                                <th class="px-6 py-3 text-right sm:pr-8">Points</th>
+                                <th class="px-6 py-3 text-right sm:pr-8">Pts</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -93,7 +93,7 @@
                                 <tr class="transition hover:bg-slate-50/70">
                                     <td class="whitespace-nowrap px-6 py-3 text-slate-500 sm:pl-8">{{ \Carbon\CarbonImmutable::parse($row->play_date)->format('j M') }}</td>
                                     <td class="px-2 py-3"><a href="{{ route('games.show', $row->game_slug) }}" class="font-medium text-slate-800 transition hover:text-indigo-700">{{ $row->game_name }}</a></td>
-                                    <td class="px-2 py-3 text-right tabular-nums text-slate-600">#{{ $row->rank }}</td>
+                                    <td class="px-2 py-3 text-right tabular-nums text-slate-600">{{ $row->rank }}</td>
                                     <td class="px-2 py-3 text-right font-mono font-semibold tabular-nums text-slate-900">{{ number_format($row->score) }}</td>
                                     <td class="px-6 py-3 text-right tabular-nums text-slate-600 sm:pr-8">{{ number_format($row->overall_points) }}</td>
                                 </tr>
@@ -113,12 +113,7 @@
                 <x-field name="email" label="Email" type="email" :value="$user->email" bag="updateProfileInformation" autocomplete="email" required
                     hint="If you change your email you will need to verify the new address." />
 
-                <label class="flex items-start gap-2.5 text-sm text-slate-700">
-                    <input type="hidden" name="whatsapp_opt_in" value="0">
-                    <input type="checkbox" name="whatsapp_opt_in" value="1" class="checkbox mt-0.5"
-                        @checked(old('whatsapp_opt_in', $user->whatsapp_opt_in))>
-                    <span>Send me game reminders and results on WhatsApp.</span>
-                </label>
+                <div><x-whatsapp-join /></div>
 
                 <div class="pt-1 sm:w-48"><x-button>Save</x-button></div>
             </form>

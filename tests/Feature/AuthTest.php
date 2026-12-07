@@ -14,7 +14,6 @@ function registrationData(array $overrides = []): array
         'mobile' => '98765 43210',
         'password' => 'Secret-pass-123',
         'password_confirmation' => 'Secret-pass-123',
-        'whatsapp_opt_in' => '1',
         'privacy' => '1',
         ...$overrides,
     ];
@@ -34,8 +33,6 @@ it('registers a pending player with an E.164 mobile and sends verification mail'
         ->and($user->mobile_e164)->toBe('+919876543210')
         ->and($user->country_code)->toBe('IN')
         ->and($user->status)->toBe(UserStatus::Pending)
-        ->and($user->whatsapp_opt_in)->toBeTrue()
-        ->and($user->whatsapp_opt_in_at)->not->toBeNull()
         ->and($user->privacy_accepted_at)->not->toBeNull()
         ->and($user->hasVerifiedEmail())->toBeFalse();
 

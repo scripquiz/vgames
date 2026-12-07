@@ -43,7 +43,6 @@ class UsersTable
                     ->formatStateUsing(fn (UserStatus $state): string => $state->label())
                     ->color(fn (UserStatus $state): string => $state->color())
                     ->sortable(),
-                IconColumn::make('whatsapp_opt_in')->label('WhatsApp')->boolean(),
                 IconColumn::make('email_verified_at')->label('Verified')
                     ->boolean()
                     ->getStateUsing(fn (User $record): bool => $record->email_verified_at !== null),
@@ -53,7 +52,6 @@ class UsersTable
             ])
             ->filters([
                 SelectFilter::make('status')->options(UserStatus::options()),
-                TernaryFilter::make('whatsapp_opt_in')->label('WhatsApp opt-in'),
                 TernaryFilter::make('email_verified_at')->label('Email verified')->nullable(),
                 TrashedFilter::make(),
             ])
@@ -77,12 +75,6 @@ class UsersTable
                     ->color('gray')
                     ->visible(fn (): bool => (bool) auth()->user()?->can(Permission::UsersExport->value))
                     ->action(fn () => UserExport::download(User::query(), 'users')),
-                Action::make('exportWhatsapp')
-                    ->label('WhatsApp opt-in list')
-                    ->icon(Heroicon::OutlinedChatBubbleLeftRight)
-                    ->color('gray')
-                    ->visible(fn (): bool => (bool) auth()->user()?->can(Permission::UsersExport->value))
-                    ->action(fn () => UserExport::download(User::query()->approved()->whatsappOptedIn(), 'whatsapp-opt-in')),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

@@ -10,7 +10,6 @@ use App\Support\Countries;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\Rule;
@@ -47,7 +46,6 @@ class UserForm
                             ->maxLength(30)
                             ->rules(fn (?User $record): array => [new LeaderboardName($record?->id)])
                             ->helperText('Set when approving. Leave empty for pending players.'),
-                        Toggle::make('whatsapp_opt_in')->label('WhatsApp updates opt-in')->inline(false),
                     ]),
 
                 Section::make('Account')

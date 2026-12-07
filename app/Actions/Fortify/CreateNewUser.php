@@ -34,7 +34,6 @@ class CreateNewUser implements CreatesNewUsers
             'country' => ['required', 'string', 'size:2', Rule::in(Countries::codes())],
             'mobile' => ['required', 'string', 'max:32', (new Phone)->countryField('country')->mobile()],
             'password' => $this->passwordRules(),
-            'whatsapp_opt_in' => ['nullable', 'boolean'],
             'privacy' => ['accepted'],
         ], [
             'privacy.accepted' => 'You must accept the privacy policy and terms.',
@@ -49,16 +48,12 @@ class CreateNewUser implements CreatesNewUsers
             'mobile.unique' => 'This mobile number is already registered.',
         ])->validate();
 
-        $optIn = filter_var($input['whatsapp_opt_in'] ?? false, FILTER_VALIDATE_BOOLEAN);
-
         $user = new User([
             'full_name' => trim($input['full_name']),
             'email' => strtolower(trim($input['email'])),
             'password' => $input['password'],
             'mobile_e164' => $mobile,
             'country_code' => $input['country'],
-            'whatsapp_opt_in' => $optIn,
-            'whatsapp_opt_in_at' => $optIn ? now() : null,
             'privacy_accepted_at' => now(),
         ]);
         $user->status = UserStatus::Pending;

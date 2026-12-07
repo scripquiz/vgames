@@ -42,12 +42,6 @@ class EditUser extends EditRecord
             ]);
         }
 
-        if ($data['whatsapp_opt_in'] ?? false) {
-            $data['whatsapp_opt_in_at'] = $record->whatsapp_opt_in ? $record->whatsapp_opt_in_at : now();
-        } else {
-            $data['whatsapp_opt_in_at'] = null;
-        }
-
         $record->fill($data);
         $record->leaderboard_name = $leaderboardName;
 

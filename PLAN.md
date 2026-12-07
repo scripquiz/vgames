@@ -20,7 +20,7 @@ Status: **Approved for build** · Last updated: 2026-12-06
 | Weekday → game mapping | Admin-editable table plus date overrides (holidays and special events). |
 | Anti-cheat | Server-issued play session (one-time token + daily seed), server validation, replay verification where possible, rate limits, flag-for-review. |
 | Leaderboard name | Unique (case-insensitive), profanity-checked, assigned/renamed by admin, logged. |
-| WhatsApp | Opt-in checkbox with timestamp; CSV export of opted-in users. |
+| WhatsApp | "Join Our WhatsApp Group" link on registration and profile; members are managed in the group. |
 | Cleanup | Archive first (winners and overall points), then purge raw data. Dry-run by default. |
 | Email | **Brevo** SMTP (free 300/day) with SPF, DKIM and DMARC on the domain. |
 | Bot protection | Cloudflare Turnstile on register, login and password reset. |
@@ -57,7 +57,7 @@ Status: **Approved for build** · Last updated: 2026-12-06
 | Manage game config, schedule and overrides | ✅ all | `game.schedule` on own games |
 | Edit, delete or flag scores; recalculate round | ✅ all | `game.entries` on own games |
 | View reports and exports | ✅ all | `game.reports` on own games |
-| WhatsApp opt-in export | ✅ | `users.export` (optional) |
+| User CSV export | ✅ | `users.export` (optional) |
 | Cleanup and archive | ✅ | ❌ |
 | Manage admins, roles and site settings | ✅ | ❌ |
 | Audit log | ✅ all | own actions |
@@ -136,10 +136,10 @@ The exact games are confirmed at the start of Phase 4 (see §9, open item 1).
 4. Claude: scaffold the Laravel project in this repo, plus `.gitignore`, `.env.example`, Pest, Tailwind, Livewire and Filament.
 
 ### Phase 1: Users and admin
-5. Registration: full name, mobile (country-validated), country, email, password, WhatsApp opt-in, Turnstile, privacy consent.
+5. Registration: full name, mobile (country-validated), country, email, password, WhatsApp group link, Turnstile, privacy consent.
 6. Email verification via Brevo; login, logout, password reset and rate limits.
 7. User status workflow (pending → approved / rejected / banned); approval requires a leaderboard name.
-8. Filament: Users resource (filters, bulk actions, approve action, CSV export, WhatsApp export).
+8. Filament: Users resource (filters, bulk actions, approve action, CSV export).
 9. Roles: Super Admin / Admin with per-game permissions, policies, 2FA for admins, activity log.
 10. Tests: registration validation, verification, approval and permission checks.
 

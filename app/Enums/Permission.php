@@ -17,7 +17,7 @@ enum Permission: string
         return match ($this) {
             self::UsersApprove => 'Approve or reject users',
             self::UsersManage => 'Edit, rename, ban or delete users',
-            self::UsersExport => 'Export users / WhatsApp list',
+            self::UsersExport => 'Export users',
         };
     }
 }

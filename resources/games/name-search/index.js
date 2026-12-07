@@ -67,7 +67,7 @@ export function init(el, ctx) {
     destroy();
 
     const seed = ctx.seed || randomSeed();
-    // Ranked/guest get the layout seed from the server (so it can verify); practice shuffles locally.
+    // Live play gets the layout seed from the server (so it can verify); practice shuffles locally.
     const puzzle = generate(names, seed, ctx.layoutSeed || randomSeed());
     const timeLimitMs = (Number(ctx.config?.time_limit) || 300) * 1000;
     const playable = new Map(puzzle.placed.map((p) => [p.word, p]));
@@ -343,12 +343,6 @@ export function init(el, ctx) {
         message.appendChild(h('p', 'ns-message__points', `${points.toLocaleString()} points`));
         const hints = s.hinted.size ? ` · ${s.hinted.size} hint${s.hinted.size > 1 ? 's' : ''}` : '';
         message.appendChild(h('p', null, `${s.found.size} / ${playable.size} names in ${clock(durationMs)}${hints}`));
-        const actions = h('div', 'ns-actions');
-        const share = h('button', 'ns-btn ns-btn--primary', 'Share');
-        share.type = 'button';
-        on(share, 'click', () => shareResult(durationMs, points));
-        actions.appendChild(share);
-        message.appendChild(actions);
 
         if (completed) {
             play('finish');
@@ -356,16 +350,6 @@ export function init(el, ctx) {
         }
 
         ctx.onFinish?.({ score: points, durationMs, moves: s.moves });
-    }
-
-    function shareResult(durationMs, points) {
-        const boxes = puzzle.placed.map((p) => (s.found.has(p.word) ? '🟩' : '⬜')).join('');
-        const text = `Bible Name Search\n${boxes}\n✅ ${s.found.size}/${playable.size} in ⏱ ${clock(durationMs)} · ${points.toLocaleString()} pts\n${location.href}`;
-        if (navigator.share) {
-            navigator.share({ text }).catch(() => {});
-        } else {
-            window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-        }
     }
 }
 

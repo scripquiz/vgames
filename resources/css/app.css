@@ -94,3 +94,37 @@
         @apply text-left text-xs font-semibold uppercase tracking-wider text-slate-500;
     }
 }
+
+/* Live vs Practice. Unlayered, so it wins over the utilities on the same elements. */
+.mode-banner {
+    @apply rounded-xl px-4 py-3 text-sm;
+}
+
+.mode-banner p {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-1;
+}
+
+.mode-name {
+    @apply inline-flex items-center gap-2 text-lg font-extrabold uppercase tracking-widest;
+}
+
+.mode-banner[data-mode='ranked'] {
+    @apply bg-emerald-700 text-white shadow-sm;
+}
+
+.mode-banner[data-mode='practice'] {
+    @apply border-2 border-dashed border-sky-400 bg-sky-50 text-sky-900;
+}
+
+.mode-banner[data-mode='ranked'] .when-practice,
+.mode-banner[data-mode='practice'] .when-live {
+    @apply hidden;
+}
+
+[data-game-mount][data-mode='ranked'] {
+    @apply border-4 border-solid border-emerald-600;
+}
+
+[data-game-mount][data-mode='practice'] {
+    @apply border-4 border-dashed border-sky-400;
+}

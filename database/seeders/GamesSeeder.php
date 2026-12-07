@@ -23,7 +23,7 @@ class GamesSeeder extends Seeder
             'active' => true,
             'sort_direction' => SortDirection::Desc,
             'score_rule' => ScoreRule::Best,
-            'attempts_per_round' => 3,
+            'attempts_per_round' => 1,
             'config' => ['time_limit' => 300],
             'verifier' => WordSearchVerifier::class,
         ]);
@@ -34,7 +34,7 @@ class GamesSeeder extends Seeder
             'active' => true,
             'sort_direction' => SortDirection::Desc,
             'score_rule' => ScoreRule::Best,
-            'attempts_per_round' => 3,
+            'attempts_per_round' => 1,
             'config' => ['time_limit' => 300],
             'verifier' => NameSearchVerifier::class,
         ]);

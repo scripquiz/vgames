@@ -40,7 +40,7 @@ return new class extends Migration
         Schema::create('scores', function (Blueprint $table) {
             $table->id();
             $table->foreignId('round_id')->constrained()->cascadeOnDelete();
-            // Null for guests: stored only to show "You'd be #N", never ranked.
+            // Only logged-in players submit scores, so this is always set.
             $table->foreignId('user_id')->nullable()->constrained()->cascadeOnDelete();
             $table->foreignUuid('play_session_id')->unique()->constrained('play_sessions')->cascadeOnDelete();
             $table->integer('score');

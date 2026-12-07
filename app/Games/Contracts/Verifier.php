@@ -17,4 +17,7 @@ interface Verifier
      * @param  string|null  $layoutSeed  the play session's own seed, for games that vary the layout per attempt
      */
     public function verify(Round $round, int $score, int $durationMs, ?array $moves, ?string $layoutSeed = null): VerificationResult;
+
+    /** Identifies the puzzle a seed produces: seeds with the same key ask for the same words. */
+    public function puzzleKey(string $seed): string;
 }

@@ -47,19 +47,28 @@ it('gives each attempt the round seed and its own layout seed', function () {
         ->toEqualCanonicalizing([$first->json('layout_seed'), $second->json('layout_seed')]);
 });
 
-it('starts a guest attempt for players who are not approved', function () {
+it('lets a player awaiting approval start an attempt', function () {
     $game = liveGame();
 
     $this->actingAs(User::factory()->create());
-    startPlay($game)->assertCreated()->assertJsonPath('mode', 'guest');
 
-    auth()->logout();
-    startPlay($game)->assertCreated()->assertJsonPath('mode', 'guest');
+    startPlay($game)->assertCreated();
+});
+
+it('refuses logged-out visitors', function () {
+    $game = liveGame();
+
+    startPlay($game)->assertUnauthorized();
+    $this->postJson(route('play.submit'), ['token' => str_repeat('a', 40), 'score' => 10, 'duration_ms' => 1000])
+        ->assertUnauthorized();
+
+    expect(PlaySession::query()->count())->toBe(0);
 });
 
 it('refuses to start a game that is not live', function () {
     $game = Game::factory()->create();
     Round::factory()->for($game)->upcoming()->create();
+    $this->actingAs(User::factory()->approved()->create());
 
     startPlay($game)->assertNotFound();
 });
@@ -107,6 +116,19 @@ it('accepts a submitted score and ranks it', function () {
         ->assertJsonPath('rank', 1);
 
     expect(Score::query()->where('round_id', $round->id)->count())->toBe(2);
+});
+
+it('does not rank a player awaiting approval', function () {
+    $game = liveGame();
+    $this->actingAs(User::factory()->create());
+    $token = startPlay($game)->json('token');
+
+    $this->postJson(route('play.submit'), ['token' => $token, 'score' => 900, 'duration_ms' => 1000])
+        ->assertCreated()
+        ->assertJsonPath('ranked', false)
+        ->assertJsonPath('rank', 1);
+
+    expect(Score::query()->sole()->score)->toBe(900);
 });
 
 it('accepts each token only once', function () {

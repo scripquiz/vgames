@@ -175,6 +175,14 @@ class NameSearchVerifier implements Verifier
         return $word;
     }
 
+    public function puzzleKey(string $seed): string
+    {
+        $words = array_column($this->generate($seed)['placed'], 'word');
+        sort($words);
+
+        return implode(',', $words);
+    }
+
     /**
      * @return array{size: int, grid: list<list<string>>, placed: list<array{word: string, cells: array<int>}>}
      */

@@ -16,8 +16,8 @@ use Illuminate\Support\Str;
 /**
  * The play API (PLAN.md §5, §7 step 13). /start issues a single-use token for
  * one attempt; /submit trades it for a score. The client is never trusted:
- * attempts, timing and (where a verifier exists) the score itself are checked
- * on the server.
+ * a player's attempts, timing and (where a verifier exists) the score itself
+ * are checked on the server.
  */
 class PlayController extends Controller
 {
@@ -26,7 +26,7 @@ class PlayController extends Controller
         $data = $request->validate(['game' => ['required', 'string', 'max:64']]);
 
         $user = $request->user();
-        if ($user && ! $user->hasVerifiedEmail()) {
+        if (! $user->hasVerifiedEmail()) {
             return response()->json(['message' => 'Verify your email to play.'], 403);
         }
 
@@ -43,7 +43,7 @@ class PlayController extends Controller
             // Serialise starts for this round so parallel requests can't beat the attempt limit.
             Round::query()->whereKey($round->id)->lockForUpdate()->first();
 
-            if (PlayAttempts::query($round, $user?->id, $ipHash, $uaHash)->count() >=$game->attempts_per_round) {
+            if (PlayAttempts::left($round, $game, $user) === 0) {
                 return null;
             }
 
@@ -51,7 +51,7 @@ class PlayController extends Controller
                 'round_id' => $round->id,
                 // Per-attempt layout seed: same words for the round, new letter positions each attempt.
                 'seed' => bin2hex(random_bytes(8)),
-                'user_id' => $user?->id,
+                'user_id' => $user->id,
                 'token_hash' => hash('sha256', $token),
                 'started_at' => now(),
                 'ip_hash' => $ipHash,
@@ -63,17 +63,15 @@ class PlayController extends Controller
             return response()->json(['message' => 'No attempts left for today\'s round.', 'attempts_left' => 0], 429);
         }
 
-        $used = PlayAttempts::query($round, $user?->id, $ipHash, $uaHash)->count();
-
         return response()->json([
             'session_id' => $session->id,
             'token' => $token,
             'seed' => $round->seed,
             'layout_seed' => $session->seed,
-            'mode' => $user?->isApproved() ? 'ranked' : 'guest',
+            'mode' => 'ranked',
             'config' => $game->config ?? (object) [],
             'ends_at' => $round->ends_at->toIso8601String(),
-            'attempts_left' => max(0, $game->attempts_per_round - $used),
+            'attempts_left' => PlayAttempts::left($round, $game, $user),
         ], 201);
     }
 
@@ -98,7 +96,7 @@ class PlayController extends Controller
             ->with('round.game')
             ->first();
 
-        if ($session === null || $session->user_id !== $user?->id) {
+        if ($session === null || $session->user_id !== $user->id) {
             return response()->json(['message' => 'Unknown play session.'], 404);
         }
 
@@ -140,15 +138,15 @@ class PlayController extends Controller
             }
 
             return Score::query()->create([
+                'user_id' => $user->id,
                 'round_id' => $round->id,
-                'user_id' => $user?->id,
                 'play_session_id' => $session->id,
                 'score' => $score,
                 'duration_ms' => $duration,
-                'payload' => isset($data['moves']) ? ['moves' => $data['moves']] : null,
                 'verified' => $verified,
                 'flagged' => $flagReason !== null,
                 'flag_reason' => $flagReason !== null ? Str::limit($flagReason, 250) : null,
+                'payload' => isset($data['moves']) ? ['moves' => $data['moves']] : null,
             ]);
         });
 
@@ -156,7 +154,7 @@ class PlayController extends Controller
             return response()->json(['message' => 'This attempt was already submitted.'], 409);
         }
 
-        $ranked = (bool) $user?->isApproved();
+        $ranked = $user->isApproved();
 
         return response()->json([
             'score' => $saved->score,
@@ -164,8 +162,12 @@ class PlayController extends Controller
             'verified' => $saved->verified,
             'status' => $saved->flagged ? 'under_review' : 'accepted',
             'ranked' => $ranked,
-            // Approved players see their place; everyone else sees where they would be.
-            'rank' => $saved->flagged ? null : $ranker->provisionalRank($round, $saved),
+            // Approved players see their place; accounts awaiting approval see where they would be.
+            'rank' => $saved->flagged ? null : $ranker->provisionalRank($round, new Score([
+                'user_id' => $user->id,
+                'score' => $saved->score,
+                'duration_ms' => $saved->duration_ms,
+            ])),
         ], 201);
     }
 }

@@ -54,7 +54,6 @@
     cursor: pointer;
 }
 .ns-btn:disabled { opacity: 0.5; cursor: default; }
-.ns-btn--primary { background: #4caf50; border-color: #4caf50; color: #fff; font-weight: 600; }
 
 .ns-grid {
     position: relative;
@@ -128,7 +127,6 @@
 .ns-message p { margin: 0.2rem 0; }
 .ns-message__title { font-size: 1.25rem; font-weight: 700; }
 .ns-message__points { font-size: 1.75rem; font-weight: 700; color: #2e7d32; }
-.ns-actions { display: flex; justify-content: center; gap: 0.5rem; margin-top: 0.5rem; }
 
 .ns-root--done .ns-cell { cursor: default; }
 

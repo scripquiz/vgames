@@ -6,7 +6,7 @@
         <p class="notice border-amber-200 bg-amber-50/80 text-xs text-amber-900">Placeholder text. Have it reviewed before launch.</p>
 
         <h2 class="pt-4 text-xl font-bold text-slate-900">What we collect</h2>
-        <p>When you register we store your full name, leaderboard name, email address, mobile number, country and password (hashed). When you play we store your scores, timings and the game data needed to verify them. For guests we store a one-way hash of the IP address and browser to count attempts.</p>
+        <p>When you register we store your full name, leaderboard name, email address, mobile number, country and password (hashed). When you play we store your scores, timings and the game data needed to verify them. For each Live attempt we also store a one-way hash of your IP address and browser to help detect abuse. Practice games run in your browser, and their scores are not sent to us.</p>
 
         <h2 class="pt-4 text-xl font-bold text-slate-900">How we use it</h2>
         <p>We use your details to run the games, verify accounts, rank scores and, if you opt in, send reminders and results on WhatsApp. Only your leaderboard name is shown publicly.</p>

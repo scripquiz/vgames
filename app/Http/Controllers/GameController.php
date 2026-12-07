@@ -5,15 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\Game;
 use App\Models\Round;
 use App\Support\PlayAttempts;
+use App\Support\PracticeSeed;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
 /**
  * Game page (PLAN.md §7 step 18). Picks the mode the visitor may play in:
- * ranked (approved player), guest (logged out, counted per device), or
- * practice (no live round, no attempts left, or an account awaiting
- * approval). Practice runs in the browser and submits nothing.
+ * ranked, shown to players as "Live" (approved player with attempts left in a
+ * live round), or practice (everyone else, unlimited). Practice runs in the
+ * browser and submits nothing.
  */
 class GameController extends Controller
 {
@@ -27,14 +28,11 @@ class GameController extends Controller
         $round = $game->rounds()->liveAt($now)->first();
         $next = $round ? null : $game->rounds()->where('starts_at', '>', $now)->orderBy('starts_at')->first();
 
-        $canCompete = $user === null || ($user->hasVerifiedEmail() && $user->isApproved());
-        $attemptsLeft = $round && $canCompete ? PlayAttempts::left($round, $game, $request, $user) : 0;
+        $competitor = $user !== null && $user->hasVerifiedEmail() && $user->isApproved();
+        // null: not a competitor, or nothing to compete in.
+        $attemptsLeft = $round && $competitor ? PlayAttempts::left($round, $game, $user) : null;
 
-        $mode = match (true) {
-            $round === null, ! $canCompete, $attemptsLeft === 0 => 'practice',
-            $user === null => 'guest',
-            default => 'ranked',
-        };
+        $mode = $attemptsLeft > 0 ? 'ranked' : 'practice';
 
         return view('games.show', [
             'game' => $game,
@@ -45,8 +43,8 @@ class GameController extends Controller
             'pendingApproval' => $user !== null && ! $user->isApproved(),
             'unverified' => $user !== null && ! $user->hasVerifiedEmail(),
             'leaderboardRound' => $this->visibleRound($game, $now),
-            // Practice plays the live round's puzzle, or the latest one that has started; never a future round's.
-            'practiceSeed' => $round?->seed ?? $game->rounds()->where('starts_at', '<=', $now)->latest('starts_at')->value('seed'),
+            // Unranked play only: a Live attempt gets the round's seed from /start.
+            'practiceSeed' => PracticeSeed::for($game, $now),
         ]);
     }
 

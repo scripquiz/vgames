@@ -147,6 +147,11 @@ class WordSearchVerifier implements Verifier
         return $word;
     }
 
+    public function puzzleKey(string $seed): string
+    {
+        return $this->generate($seed)['name'];
+    }
+
     /**
      * @return array{name: string, size: int, grid: list<list<string>>, placed: list<array{word: string, cells: array<int>}>}
      */

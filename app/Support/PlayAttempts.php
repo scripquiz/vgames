@@ -9,7 +9,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
-/** Counts play attempts per round: by account, or by device for guests. */
+/** Counts a player's attempts per round. Practice is not counted. */
 class PlayAttempts
 {
     /** @return array{0: string, 1: string} salted hashes; raw IPs are never stored */
@@ -24,21 +24,15 @@ class PlayAttempts
     }
 
     /** @return Builder<PlaySession> attempts already used in this round */
-    public static function query(Round $round, ?int $userId, string $ipHash, string $uaHash): Builder
+    public static function query(Round $round, User $user): Builder
     {
         return PlaySession::query()
             ->where('round_id', $round->id)
-            ->when(
-                $userId,
-                fn ($q) => $q->where('user_id', $userId),
-                fn ($q) => $q->whereNull('user_id')->where('ip_hash', $ipHash)->where('user_agent_hash', $uaHash),
-            );
+            ->where('user_id', $user->id);
     }
 
-    public static function left(Round $round, Game $game, Request $request, ?User $user): int
+    public static function left(Round $round, Game $game, User $user): int
     {
-        [$ipHash, $uaHash] = self::fingerprint($request);
-
-        return max(0, $game->attempts_per_round - self::query($round, $user?->id, $ipHash, $uaHash)->count());
+        return max(0, $game->attempts_per_round - self::query($round, $user)->count());
     }
 }

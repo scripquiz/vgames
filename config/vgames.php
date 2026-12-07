@@ -31,7 +31,7 @@ return [
         'duration_tolerance_ms' => 5000,
         // Largest accepted submit body (moves payload), in bytes.
         'max_payload_bytes' => 65536,
-        // Per-minute rate limits, per user (or per IP for guests).
+        // Per-minute rate limits, per user.
         'start_per_minute' => 20,
         'submit_per_minute' => 20,
     ],

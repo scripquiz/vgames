@@ -31,7 +31,7 @@ Last session: 2026-12-07. The full plan is in `PLAN.md`.
   - Moderation in Filament: flag/edit a score re-ranks the round; the round list has finalize and recalculate. `UserObserver` re-ranks a player's rounds when their approval changes.
   - The test-only `phpunit.xml` now forces the Turnstile keys to empty, so the real keys in a local `.env` don't break the registration tests.
 - **Phase 3** (PLAN §7 steps 17–21, the public site) is **written but not committed**. All green: 121 tests, 329 assertions; `npm run build` OK.
-  - Controllers: `HomeController` (live games with a countdown, latest finished leaderboards), `GameController` (play mode is guest / ranked / practice; practice when no round is live or attempts are used up; next round shown; inactive game → 404), `LeaderboardController` (per game, visible until `leaderboard_until`; overall week / month / all), `ProfileController` (stats, personal bests, streaks by IST day, account delete with password → soft delete), `PageController` (rules from the `rules` setting, which falls back to default text; privacy; terms).
+  - Controllers: `HomeController` (live games with a countdown, latest finished leaderboards), `GameController` (play mode is ranked (shown as "Live") or practice; practice for anyone who can't play Live; next round shown; inactive game → 404), `LeaderboardController` (per game, visible until `leaderboard_until`; overall week / month / all), `ProfileController` (stats, personal bests, streaks by IST day, account delete with password → soft delete), `PageController` (rules from the `rules` setting, which falls back to default text; privacy; terms).
   - Settings page: a new `rules` textarea, trimmed and activity-logged under `settings`.
   - Helpers: `App\Support\Format`, `App\Support\PlayAttempts`.
   - PWA: `public/manifest.webmanifest`, `public/sw.js` (network-first; caches only `/build/` and `/icons/`, with an offline page), `public/offline.html`, `public/icons/`.
@@ -54,7 +54,7 @@ Last session: 2026-12-07. The full plan is in `PLAN.md`.
   - The round seed picks the puzzle and the word set. The "New puzzle" buttons are gone.
   - Each play session gets its own `seed` (migration `2026_12_07_000001`). It is returned as `layout_seed` at start and passed to `verify()` at submit.
   - The layout seed re-places exactly the base-placed words. It tries `seed`, then `seed#1`…`seed#19` until every word fits; if none does, it keeps the base layout. That way every attempt has the same word count.
-  - Practice uses the live round's seed (or the latest round's) with a random layout seed.
+  - Practice gets a random seed per page load whose puzzle differs from the live and next round's (`App\Support\PracticeSeed`). The live round's seed reaches the browser only through `/start`. Guest mode no longer exists: the play API needs a login.
 - The font is Anek Tamil, loaded through an `@import` at the top of `word-search.css`.
 - **Speed scoring, Option A (built 2026-12-07, uncommitted):** 50 per word (lowered from 100), a speed bonus of 0–50 per word, and a finish bonus of 0–150 when every word is found. Details are in `docs/word-search/scoring-proposal.md`.
   - The client's `scoreFor()` in `index.js` and the server's `WordSearchVerifier::points()` **must stay in step**.

@@ -24,8 +24,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-// Play API (PLAN.md §5). Guests may play too; CSRF stays on (send X-CSRF-TOKEN).
-Route::prefix('api/play')->name('play.')->group(function () {
+// Play API (PLAN.md §5). Logged-in players only (practice never calls it); CSRF stays on (send X-CSRF-TOKEN).
+Route::middleware('auth')->prefix('api/play')->name('play.')->group(function () {
     Route::post('start', [PlayController::class, 'start'])->middleware('throttle:play-start')->name('start');
     Route::post('submit', [PlayController::class, 'submit'])->middleware('throttle:play-submit')->name('submit');
 });

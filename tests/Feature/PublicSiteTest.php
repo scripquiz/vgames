@@ -59,9 +59,12 @@ it('picks the play mode for each kind of visitor', function (string $who, string
         $this->actingAs($user);
     }
 
-    $this->get(route('games.show', $game))->assertOk()->assertViewHas('mode', $mode);
+    $this->get(route('games.show', $game))
+        ->assertOk()
+        ->assertViewHas('mode', $mode)
+        ->assertSee('data-mode-banner data-mode="'.$mode.'"', false);
 })->with([
-    'guest' => ['guest', 'guest'],
+    'logged out' => ['guest', 'practice'],
     'approved player' => ['approved', 'ranked'],
     'pending player' => ['pending', 'practice'],
 ]);
@@ -87,6 +90,36 @@ it('switches to practice once a player has used every attempt', function () {
         ->assertViewHas('mode', 'practice')
         ->assertSee("You've used all your attempts", false);
 });
+
+it('warns before the start only when a round allows a single attempt', function (int $attempts, bool $warned) {
+    $game = Game::factory()->create(['attempts_per_round' => $attempts]);
+    Round::factory()->for($game)->create();
+
+    $this->actingAs(User::factory()->approved()->create());
+    $response = $this->get(route('games.show', $game))->assertOk();
+
+    $warned
+        ? $response->assertSee('You get one attempt')
+        : $response->assertDontSee('You get one attempt');
+})->with([
+    'one attempt' => [1, true],
+    'several attempts' => [3, false],
+]);
+
+it('invites only logged-out visitors to sign up', function (bool $live) {
+    $game = Game::factory()->create();
+    if ($live) {
+        Round::factory()->for($game)->create();
+    }
+    $message = 'Sign up to compete against other players and appear on the leaderboard';
+
+    $this->get(route('games.show', $game))->assertOk()->assertSeeText($message);
+
+    $this->actingAs(User::factory()->approved()->create())
+        ->get(route('games.show', $game))
+        ->assertOk()
+        ->assertDontSeeText('Sign up');
+})->with(['live round' => true, 'practice only' => false]);
 
 it('returns 404 for an inactive game', function () {
     $game = Game::factory()->create(['active' => false]);
@@ -192,3 +225,22 @@ it('ships a valid web app manifest', function () {
         ->and(collect($manifest['icons'])->pluck('src')->every(fn ($src) => is_file(public_path(ltrim($src, '/')))))->toBeTrue()
         ->and(is_file(public_path('sw.js')))->toBeTrue();
 });
+
+it('gives unranked play a different puzzle and keeps the round seed off the page', function (string $slug, string $verifier) {
+    $game = Game::factory()->create(['slug' => $slug, 'verifier' => $verifier]);
+    $round = Round::factory()->for($game)->create();
+    $check = app($verifier);
+
+    foreach ([null, User::factory()->approved()->create()] as $user) {
+        if ($user) {
+            $this->actingAs($user);
+        }
+
+        $response = $this->get(route('games.show', $game))->assertOk()->assertDontSee($round->seed);
+
+        expect($check->puzzleKey($response->viewData('practiceSeed')))->not->toBe($check->puzzleKey($round->seed));
+    }
+})->with([
+    'word search' => ['word-search', App\Games\Verifiers\WordSearchVerifier::class],
+    'name search' => ['name-search', App\Games\Verifiers\NameSearchVerifier::class],
+]);

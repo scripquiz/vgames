@@ -19,7 +19,7 @@
                     Round ends in
                     <span class="font-mono font-semibold tabular-nums text-slate-900" data-countdown="{{ $round->ends_at->toIso8601String() }}">{{ Format::local($round->ends_at) }}</span>
                 </p>
-                @if ($mode !== 'practice')
+                @if ($mode === 'ranked')
                     <p data-attempts-left class="rounded-full bg-slate-900/5 px-3 py-1">
                         <span class="font-semibold text-slate-900">{{ $attemptsLeft }}</span>
                         {{ Str::plural('attempt', $attemptsLeft) }} left
@@ -36,13 +36,16 @@
             @endif
         </section>
 
-        @if ($mode === 'guest')
-            <div class="notice border-indigo-200 bg-indigo-50/80 text-indigo-900">
-                You're playing as a guest, so your score won't appear on the leaderboard.
-                <a href="{{ route('register') }}" class="font-semibold underline underline-offset-4">Register to compete</a>
-                or <a href="{{ route('login') }}" class="font-semibold underline underline-offset-4">log in</a>.
+        {{-- Every logged-out visitor. app.js repeats it when a game ends. --}}
+        @guest
+            <div data-signup class="notice border-indigo-200 bg-indigo-50/80 text-indigo-900">
+                <a href="{{ route('register') }}" class="font-semibold underline underline-offset-4">Sign up</a>
+                to compete against other players and appear on the leaderboard.
+                Already registered? <a href="{{ route('login') }}" class="font-semibold underline underline-offset-4">Log in</a>.
             </div>
-        @elseif ($unverified)
+        @endguest
+
+        @if ($unverified)
             <div class="notice border-amber-200 bg-amber-50/80 text-amber-900">
                 Verify your email address to compete. Until then you can practise.
                 <a href="{{ route('verification.notice') }}" class="font-semibold underline underline-offset-4">Resend the link</a>
@@ -57,21 +60,29 @@
             </div>
         @endif
 
-        <div class="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-500">
-            Mode:
-            <span @class([
-                'rounded-full px-2.5 py-0.5 ring-1',
-                'bg-indigo-50 text-indigo-700 ring-indigo-200' => $mode === 'ranked',
-                'bg-sky-50 text-sky-700 ring-sky-200' => $mode === 'guest',
-                'bg-slate-100 text-slate-700 ring-slate-200' => $mode === 'practice',
-            ])>{{ $mode }}</span>
+        {{-- Both states are rendered; app.js switches data-mode if a Live attempt falls back to practice. --}}
+        <div data-mode-banner data-mode="{{ $mode }}" class="mode-banner">
+            <p class="when-live">
+                <span class="mode-name"><span class="size-2.5 animate-pulse rounded-full bg-white" aria-hidden="true"></span> Live</span>
+                <span>Your score counts on the leaderboard.</span>
+            </p>
+            <p class="when-practice">
+                <span class="mode-name">Practice</span>
+                <span>Just for fun: not scored, and a different puzzle from the Live one.</span>
+            </p>
         </div>
+
+        @if ($mode === 'ranked' && $game->attempts_per_round === 1)
+            <div data-live-only class="notice border-amber-200 bg-amber-50/80 text-amber-900">
+                You get one attempt. It is used as soon as you press Start, so don't refresh or leave the page.
+            </div>
+        @endif
 
         <div
             data-game-mount
             data-slug="{{ $game->slug }}"
             data-mode="{{ $mode }}"
-            data-seed="{{ $mode === 'practice' ? $practiceSeed : $round?->seed }}"
+            data-seed="{{ $practiceSeed }}"
             data-config='@json($game->config ?? [])'
             data-start-url="{{ route('play.start') }}"
             data-submit-url="{{ route('play.submit') }}"

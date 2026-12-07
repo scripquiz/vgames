@@ -32,7 +32,7 @@ if (countdowns.length > 0) {
 
 // Game loader: <div data-game-mount data-slug data-mode data-seed data-config data-start-url data-submit-url>.
 // Each game lives in resources/games/<slug>/index.js and exports init(el, ctx) / destroy().
-// Ranked and guest play start a server session first (that uses an attempt), so it waits for a click.
+// Live play (mode 'ranked') starts a server session first, so it waits for a click. Practice starts at once.
 const gameModules = import.meta.glob('../games/*/index.js');
 const mount = document.querySelector('[data-game-mount]');
 
@@ -65,16 +65,24 @@ if (mount) {
         return p;
     }
 
+    // The page renders [data-signup] for logged-out visitors only.
+    function promptSignUp() {
+        const prompt = document.querySelector('[data-signup]')?.cloneNode(true);
+        if (!prompt) return;
+        prompt.classList.add('mt-3', 'text-center');
+        mount.appendChild(prompt);
+    }
+
     function setAttemptsLeft(n) {
         const span = document.querySelector('[data-attempts-left] span.font-semibold');
         if (span && Number.isInteger(n)) span.textContent = n;
     }
 
     const startErrors = {
-        403: 'Please verify your email address to play ranked rounds.',
+        403: 'Please verify your email address to play Live rounds.',
         404: 'This round has ended.',
         419: 'Your session expired. Please reload the page.',
-        429: 'No attempts left for this round.',
+        429: 'Too many tries. Please wait a minute and reload the page.',
     };
 
     async function boot() {
@@ -99,20 +107,47 @@ if (mount) {
             // Keep the defaults.
         }
 
+        // Unlimited practice: a reload starts a fresh game.
+        function offerReplay() {
+            const again = document.createElement('button');
+            again.type = 'button';
+            again.className = 'mx-auto mt-3 block rounded-md bg-sky-700 px-5 py-2.5 text-base font-semibold text-white shadow hover:bg-sky-600 disabled:opacity-50';
+            again.textContent = 'Practise again';
+            again.addEventListener('click', () => window.location.reload());
+            mount.appendChild(again);
+        }
+
         const play = (ctx) => {
             mount.className = 'rounded-lg border border-slate-200 bg-white p-4 shadow-sm';
             mount.replaceChildren();
-            game.init(mount, ctx);
+            game.init(mount, {
+                ...ctx,
+                onFinish: async (result) => {
+                    // Wait for the score to be saved, so a replay can't cut the request off.
+                    await ctx.onFinish(result);
+                    if (ctx.mode !== 'ranked') offerReplay();
+                    promptSignUp();
+                },
+            });
+        };
+
+        // A Live attempt that can't start falls back here, so the page has to stop looking Live.
+        const showPracticeMode = () => {
+            mount.dataset.mode = 'practice';
+            const banner = document.querySelector('[data-mode-banner]');
+            if (banner) banner.dataset.mode = 'practice';
+            document.querySelector('[data-live-only]')?.remove();
         };
 
         const practice = (message) => {
-            // The page's seed keeps practice on the same puzzle as the round; the game shuffles the layout itself.
+            showPracticeMode();
+            // The page's seed is a practice puzzle, never the round's; the game shuffles the layout itself.
             play({ seed: mount.dataset.seed || '', mode: 'practice', config, onFinish: () => {} });
             if (message) note(`${message} Playing in practice mode — scores are not saved.`, 'error');
         };
 
         const mode = mount.dataset.mode;
-        if (mode !== 'ranked' && mode !== 'guest') {
+        if (mode !== 'ranked') {
             practice();
             return;
         }
@@ -120,8 +155,8 @@ if (mount) {
         mount.replaceChildren();
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'rounded-md bg-indigo-600 px-5 py-2.5 text-base font-semibold text-white shadow hover:bg-indigo-500 disabled:opacity-50';
-        button.textContent = mode === 'ranked' ? 'Start ranked attempt' : 'Start';
+        button.className = 'rounded-md bg-emerald-700 px-5 py-2.5 text-base font-semibold text-white shadow hover:bg-emerald-600 disabled:opacity-50';
+        button.textContent = 'Start Live attempt';
         mount.appendChild(button);
 
         button.addEventListener('click', async () => {
@@ -134,7 +169,10 @@ if (mount) {
             }
 
             if (!start.ok) {
-                practice(startErrors[start.status] ?? 'Could not start a scored game.');
+                // 429 is either the per-minute rate limit or a player with no attempts left.
+                practice(start.data.attempts_left === 0
+                    ? 'No attempts left for this round.'
+                    : startErrors[start.status] ?? 'Could not start a scored game.');
                 return;
             }
 

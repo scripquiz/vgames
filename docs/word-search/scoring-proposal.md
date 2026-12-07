@@ -29,7 +29,7 @@ Points = 100 per word + remaining seconds at the moment the last word was found.
 
 ## How it is built
 
-- **Client:** `scoreFor(moves, timeLimitMs, total)` in `resources/games/word-search/index.js`. Each move's `t` is the ms since start, capped at the time limit. The end screen shows the points, and the share text includes them.
+- **Client:** `scoreFor(moves, timeLimitMs, total)` in `resources/games/word-search/index.js`. Each move's `t` is the ms since start, capped at the time limit. The end screen shows the points.
 - **Server:** `WordSearchVerifier::points()` mirrors `scoreFor()` using integer maths, so both give the same number. **Keep the two in step.**
 - `verify()` replays the moves:
   - It flags a move whose `t` is missing, not an integer, lower than the previous `t`, or above `duration_ms`.

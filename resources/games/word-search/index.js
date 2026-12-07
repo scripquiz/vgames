@@ -54,7 +54,7 @@ export function init(el, ctx) {
     destroy();
 
     const seed = ctx.seed || randomSeed();
-    // Ranked/guest get the layout seed from the server (so it can verify); practice shuffles locally.
+    // Live play gets the layout seed from the server (so it can verify); practice shuffles locally.
     const puzzle = generate(puzzles, seed, ctx.layoutSeed || randomSeed());
     const timeLimitMs = (Number(ctx.config?.time_limit) || 300) * 1000;
     const playable = new Map(puzzle.placed.map((p) => [p.word, p]));
@@ -256,12 +256,6 @@ export function init(el, ctx) {
         message.appendChild(h('p', 'ws-message__title', completed ? 'Well done! All words found 🎉' : "Time's up! Game Over!!"));
         message.appendChild(h('p', 'ws-message__points', `${points.toLocaleString()} points`));
         message.appendChild(h('p', null, `${s.found.size} / ${playable.size} words in ${clock(durationMs)}`));
-        const actions = h('div', 'ws-actions');
-        const share = h('button', 'ws-btn ws-btn--primary', 'Share');
-        share.type = 'button';
-        on(share, 'click', () => shareResult(durationMs, points));
-        actions.appendChild(share);
-        message.appendChild(actions);
 
         if (completed) {
             play('finish');
@@ -269,16 +263,6 @@ export function init(el, ctx) {
         }
 
         ctx.onFinish?.({ score: points, durationMs, moves: s.moves });
-    }
-
-    function shareResult(durationMs, points) {
-        const boxes = puzzle.placed.map((p) => (s.found.has(p.word) ? '🟩' : '⬜')).join('');
-        const text = `Word Search — ${puzzle.name}\n${boxes}\n✅ ${s.found.size}/${playable.size} in ⏱ ${clock(durationMs)} · ${points.toLocaleString()} pts\n${location.href}`;
-        if (navigator.share) {
-            navigator.share({ text }).catch(() => {});
-        } else {
-            window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-        }
     }
 }
 

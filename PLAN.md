@@ -13,8 +13,8 @@ Status: **Approved for build** · Last updated: 2026-12-06
 | Leaderboard visibility | A game's leaderboard becomes visible when its round ends and stays until that game's next round starts. During play, players see only their own score/rank. |
 | Who appears on leaderboards | Only users with status **approved** (leaderboard name assigned by an admin). |
 | Pending users | Scores are recorded from registration and become visible once the user is approved (admins can recalculate a round). |
-| Guests | Can play everything. Scores are never ranked, and are not carried over after registering. Shown "You'd be #N — register to compete". |
-| Attempts | Configurable per game (`attempts_per_round`, `score_rule` = best/first). Default: **3 attempts, best counts**. |
+| Practice | One unranked mode for logged-out visitors and anyone who can't play Live (unverified, awaiting approval, out of attempts, or no live round). Unlimited, runs in the browser, saves nothing, and uses a different puzzle from the live round's. Logged-out visitors are invited to sign up. |
+| Attempts | Limits apply to Live play only (practice is unlimited). Configurable per game (`attempts_per_round`, `score_rule` = best/first). Default: **3 attempts, best counts**. |
 | Tie-break | Equal score → shorter duration → earlier submission. |
 | Overall leaderboard | **Rank points** per round (configurable in settings). Default: 1st 100, 2nd 80, 3rd 65, 4th 55, 5th 50, 6th 45, 7th 40, 8th 35, 9th 30, 10th 25, any other finisher 10. Weekly / Monthly / All-time views. |
 | Weekday → game mapping | Admin-editable table plus date overrides (holidays and special events). |
@@ -101,7 +101,7 @@ Each game lives in `resources/games/<slug>/` and exports:
 
 ```ts
 export default {
-  init(el: HTMLElement, ctx: { seed: string; mode: 'ranked' | 'guest' | 'practice'; config: object }): void,
+  init(el: HTMLElement, ctx: { seed: string; mode: 'ranked' | 'practice'; config: object }): void,
   // the game calls ctx.onFinish({ score, durationMs, moves }) when done
   destroy(): void,
 }
@@ -153,14 +153,14 @@ The exact games are confirmed at the start of Phase 4 (see §9, open item 1).
 
 ### Phase 3: Public site
 17. Home: today's game, a live countdown, and the latest finished leaderboards.
-18. Game page: guest, ranked and practice modes, attempts left, and "register to compete" for guests.
+18. Game page: Live (`ranked` in code) and Practice modes, visually distinct; attempts left; a sign-up invitation for logged-out visitors.
 19. Leaderboards: per game (visibility window) and overall (weekly / monthly / all-time), plus past winners.
 20. Profile: approval status, history, personal bests and streaks; account deletion.
 21. Pages: rules, privacy policy and terms. PWA manifest, installable on phones.
 
 ### Phase 4: First games
 22. Confirm 2–3 original games (open item 1).
-23. Build each game with a seeded RNG and its verifier; add an emoji result share card for WhatsApp.
+23. Build each game with a seeded RNG and its verifier.
 24. Mobile testing, sound toggle, accessibility basics.
 
 ### Phase 5: Operations and replication

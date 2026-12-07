@@ -28,7 +28,7 @@ it('starts a ranked attempt for an approved player', function () {
     $response->assertCreated()
         ->assertJsonPath('mode', 'ranked')
         ->assertJsonPath('attempts_left', 2)
-        ->assertJsonStructure(['session_id', 'token', 'seed', 'layout_seed', 'config', 'ends_at']);
+        ->assertJsonStructure(['session_id', 'token', 'seed', 'puzzle_id', 'layout_seed', 'config', 'ends_at']);
 
     expect(strlen($response->json('token')))->toBe(40)
         ->and(PlaySession::query()->where('user_id', $user->id)->count())->toBe(1);

@@ -182,6 +182,7 @@ if (mount) {
             play({
                 seed: session.seed,
                 layoutSeed: session.layout_seed,
+                puzzleId: session.puzzle_id,
                 mode: session.mode,
                 config: { ...config, ...(session.config ?? {}) },
                 onFinish: async ({ score, durationMs, moves }) => {

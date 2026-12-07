@@ -85,16 +85,29 @@ const LAYOUT_TRIES = 20;
 const emptyGrid = (size) => Array.from({ length: size }, () => Array(size).fill(''));
 
 /**
+ * The puzzles one kind of play may use, by each entry's "mode" in puzzles.json: Live attempts
+ * get "LIVE", everything else "PRACTICE". The two never mix.
+ */
+export function puzzlePool(puzzles, playMode) {
+    const wanted = playMode === 'ranked' ? 'LIVE' : 'PRACTICE';
+
+    return puzzles.filter((p) => p.mode === wanted);
+}
+
+/**
  * Builds the full puzzle. The round seed picks the puzzle and its base layout, so every
  * player in a round gets the same words. The layout seed, if given, re-places those same
  * words and fills the grid, so each attempt gets its own letter positions; derived seeds
  * ("<layoutSeed>#k") are tried until one fits every word, else the base layout is kept.
  * Without a layout seed one RNG stream does pick, place, fill in that order.
+ * `chosen` is the round's own puzzle (Live play); without it the seed picks one.
  * Mirrored in app/Games/Verifiers/WordSearchVerifier.php.
  */
-export function generate(puzzles, seed, layoutSeed) {
+export function generate(puzzles, seed, layoutSeed, chosen) {
     const rng = createRng(seed);
-    const puzzle = puzzles[rng.int(puzzles.length)];
+    // Always draw, so the layout that follows is the same with or without a chosen puzzle.
+    const drawn = puzzles[rng.int(puzzles.length)];
+    const puzzle = chosen ?? drawn;
     const size = puzzle.grid;
     const words = filterLengthyWords(puzzle.words, size);
 

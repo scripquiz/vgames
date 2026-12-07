@@ -39,7 +39,7 @@ class WordSearchVerifier implements Verifier
 
     public function verify(Round $round, int $score, int $durationMs, ?array $moves, ?string $layoutSeed = null): VerificationResult
     {
-        $puzzle = $this->generate((string) $round->seed, $layoutSeed);
+        $puzzle = $this->generate((string) $round->seed, $layoutSeed, puzzleId: $round->puzzle_id);
         $playable = [];
         foreach ($puzzle['placed'] as $p) {
             $playable[$p['word']] = true;
@@ -147,20 +147,29 @@ class WordSearchVerifier implements Verifier
         return $word;
     }
 
-    public function puzzleKey(string $seed): string
+    public function livePuzzleIds(): array
     {
-        return $this->generate($seed)['name'];
+        return array_column($this->pool('LIVE'), 'id');
+    }
+
+    public function puzzleKey(string $seed, ?int $puzzleId = null): string
+    {
+        return $this->generate($seed, puzzleId: $puzzleId)['name'];
     }
 
     /**
      * @return array{name: string, size: int, grid: list<list<string>>, placed: list<array{word: string, cells: array<int>}>}
      */
-    public function generate(string $seed, ?string $layoutSeed = null): array
+    public function generate(string $seed, ?string $layoutSeed = null, string $mode = 'LIVE', ?int $puzzleId = null): array
     {
-        $puzzles = json_decode((string) file_get_contents(resource_path('games/word-search/puzzles.json')), true, flags: JSON_THROW_ON_ERROR);
-
+        $pool = $this->pool($mode);
         $this->seedRng($seed);
-        $puzzle = $puzzles[$this->int(count($puzzles))];
+        // Always draw, so the layout that follows is the same with or without a chosen puzzle.
+        $puzzle = $pool[$this->int(count($pool))];
+        // The round's own puzzle wins, even if it has since been moved to PRACTICE.
+        if ($puzzleId !== null) {
+            $puzzle = array_column($this->puzzles(), null, 'id')[$puzzleId] ?? $puzzle;
+        }
         $size = (int) $puzzle['grid'];
         $words = $this->filterLengthyWords($puzzle['words'], $size);
 
@@ -204,6 +213,24 @@ class WordSearchVerifier implements Verifier
         }
 
         return ['name' => $puzzle['name'], 'size' => $size, 'grid' => $grid, 'placed' => $placed];
+    }
+
+    /**
+     * @return list<array{id: int, mode: string, name: string, grid: int, words: list<string>}>
+     */
+    private function puzzles(): array
+    {
+        return json_decode((string) file_get_contents(resource_path('games/word-search/puzzles.json')), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Same filter as puzzlePool() in generator.js. Only Live attempts are verified.
+     *
+     * @return list<array{id: int, mode: string, name: string, grid: int, words: list<string>}>
+     */
+    private function pool(string $mode): array
+    {
+        return array_values(array_filter($this->puzzles(), fn (array $p): bool => $p['mode'] === $mode));
     }
 
     /**

@@ -67,6 +67,7 @@ class PlayController extends Controller
             'session_id' => $session->id,
             'token' => $token,
             'seed' => $round->seed,
+            'puzzle_id' => $round->puzzle_id,
             'layout_seed' => $session->seed,
             'mode' => 'ranked',
             'config' => $game->config ?? (object) [],

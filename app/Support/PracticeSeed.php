@@ -17,8 +17,8 @@ class PracticeSeed
     {
         $verifier = $game->verifierInstance();
         // The live round (if any) and the one after it.
-        $roundSeeds = $game->rounds()->where('ends_at', '>', $now)->orderBy('starts_at')->limit(2)->pluck('seed');
-        $taken = $verifier ? $roundSeeds->map(fn ($seed) => $verifier->puzzleKey((string) $seed))->all() : [];
+        $rounds = $game->rounds()->where('ends_at', '>', $now)->orderBy('starts_at')->limit(2)->get(['seed', 'puzzle_id']);
+        $taken = $verifier ? $rounds->map(fn ($round) => $verifier->puzzleKey((string) $round->seed, $round->puzzle_id))->all() : [];
 
         $seed = bin2hex(random_bytes(8));
         for ($i = 1; $verifier && $i < self::TRIES && in_array($verifier->puzzleKey($seed), $taken, true); $i++) {

@@ -19,5 +19,13 @@ interface Verifier
     public function verify(Round $round, int $score, int $durationMs, ?array $moves, ?string $layoutSeed = null): VerificationResult;
 
     /** Identifies the puzzle a seed produces: seeds with the same key ask for the same words. */
-    public function puzzleKey(string $seed): string;
+    public function puzzleKey(string $seed, ?int $puzzleId = null): string;
+
+    /**
+     * Ids of the fixed puzzles a Live round can be given, so none repeats until
+     * all have been used. Empty for games that build every puzzle from the seed.
+     *
+     * @return list<int>
+     */
+    public function livePuzzleIds(): array;
 }

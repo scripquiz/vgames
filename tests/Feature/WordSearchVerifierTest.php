@@ -243,3 +243,45 @@ it('ships a word search module for the game loader', function () {
         ->and(resource_path('games/word-search/generator.js'))->toBeFile()
         ->and(resource_path('games/word-search/puzzles.json'))->toBeFile();
 });
+
+it('marks every puzzle LIVE or PRACTICE, keeping the two apart', function () {
+    $puzzles = collect(json_decode(file_get_contents(resource_path('games/word-search/puzzles.json')), true, flags: JSON_THROW_ON_ERROR));
+    $names = fn (string $mode) => $puzzles->where('mode', $mode)->pluck('name');
+
+    expect($puzzles->pluck('mode')->diff(['LIVE', 'PRACTICE'])->all())->toBe([])
+        ->and($names('LIVE'))->not->toBeEmpty()
+        ->and($names('LIVE')->intersect($names('PRACTICE'))->all())->toBe([]);
+});
+
+it('only ever picks a LIVE puzzle for a Live round', function () {
+    $live = collect(json_decode(file_get_contents(resource_path('games/word-search/puzzles.json')), true))
+        ->where('mode', 'LIVE')->pluck('name')->all();
+    $verifier = new WordSearchVerifier;
+
+    foreach (range(1, 100) as $i) {
+        expect($verifier->puzzleKey("seed-{$i}"))->toBeIn($live);
+    }
+});
+
+it('gives every puzzle a unique positive id', function () {
+    $ids = array_column(json_decode(file_get_contents(resource_path('games/word-search/puzzles.json')), true), 'id');
+
+    expect($ids)->each->toBeInt()->toBeGreaterThan(0)
+        ->and(array_unique($ids))->toHaveCount(count($ids));
+});
+
+it('builds and verifies the puzzle named by the round, not the one the seed would draw', function () {
+    $verifier = new WordSearchVerifier;
+    $drawn = $verifier->generate(WS_SEED)['name'];
+    $id = collect($verifier->livePuzzleIds())
+        ->first(fn (int $id) => $verifier->puzzleKey(WS_SEED, $id) !== $drawn);
+    $puzzle = $verifier->generate(WS_SEED, puzzleId: $id);
+
+    $round = wsRound(WS_SEED);
+    $round->puzzle_id = $id;
+    $first = $puzzle['placed'][0];
+    $moves = [['w' => $first['word'], 'c' => $first['cells'], 't' => 5000]];
+
+    expect($puzzle['name'])->not->toBe($drawn)
+        ->and($verifier->verify($round, 50, 10000, $moves)->verified)->toBeTrue();
+});

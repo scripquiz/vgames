@@ -131,3 +131,95 @@ it('generates from the artisan command', function () {
         ->expectsOutput('Rounds: 4 created, 0 updated, 0 removed.')
         ->assertSuccessful();
 });
+
+// Puzzle cycle
+
+function wordSearchSlot(): Game
+{
+    $game = Game::factory()->create(['verifier' => App\Games\Verifiers\WordSearchVerifier::class]);
+    slotEveryDay($game);
+
+    return $game;
+}
+
+function livePuzzles(): array
+{
+    return (new App\Games\Verifiers\WordSearchVerifier)->livePuzzleIds();
+}
+
+/** @return list<int|null> */
+function pickedPuzzles(): array
+{
+    return Round::query()->orderBy('play_date')->pluck('puzzle_id')->all();
+}
+
+it('uses every live puzzle once before any repeats', function () {
+    wordSearchSlot();
+    $ids = livePuzzles();
+    $n = count($ids);
+
+    app(RoundScheduler::class)->generate(scheduleNow(), 2 * $n - 1);
+    $picked = pickedPuzzles();
+    $first = array_slice($picked, 0, $n);
+    $second = array_slice($picked, $n, $n);
+
+    expect($picked)->toHaveCount(2 * $n)
+        ->and($first)->toEqualCanonicalizing($ids)
+        ->and($second)->toEqualCanonicalizing($ids)
+        ->and($second[0])->not->toBe($first[$n - 1]);
+});
+
+it('keeps the picked puzzles when it runs again', function () {
+    wordSearchSlot();
+    app(RoundScheduler::class)->generate(scheduleNow(), 5);
+    $picked = pickedPuzzles();
+
+    $result = app(RoundScheduler::class)->generate(scheduleNow(), 5);
+
+    expect($result['updated'])->toBe(0)->and(pickedPuzzles())->toBe($picked);
+});
+
+it('gives an unplayed round without a puzzle one, avoiding used ones', function () {
+    wordSearchSlot();
+    app(RoundScheduler::class)->generate(scheduleNow(), 3);
+    $round = roundOn('2026-12-09');
+    $round->update(['puzzle_id' => null]);
+
+    app(RoundScheduler::class)->generate(scheduleNow(), 3);
+    $picked = pickedPuzzles();
+
+    expect($round->fresh()->puzzle_id)->toBeIn(livePuzzles())
+        ->and(array_unique($picked))->toHaveCount(4);
+});
+
+it('replaces a puzzle that is no longer live', function () {
+    wordSearchSlot();
+    app(RoundScheduler::class)->generate(scheduleNow(), 1);
+    $round = roundOn('2026-12-08');
+    $round->update(['puzzle_id' => 999999]);
+
+    app(RoundScheduler::class)->generate(scheduleNow(), 1);
+
+    expect($round->fresh()->puzzle_id)->toBeIn(livePuzzles());
+});
+
+it('leaves a played round alone', function () {
+    wordSearchSlot();
+    app(RoundScheduler::class)->generate(scheduleNow(), 1);
+    $round = roundOn('2026-12-08');
+    $round->update(['puzzle_id' => null]);
+    PlaySession::query()->create(['round_id' => $round->id, 'token_hash' => hash('sha256', 'y'), 'started_at' => now(),
+        'ip_hash' => hash('sha256', 'ip'), 'user_agent_hash' => hash('sha256', 'ua')]);
+
+    app(RoundScheduler::class)->generate(scheduleNow(), 1);
+
+    expect($round->fresh()->puzzle_id)->toBeNull();
+});
+
+it('sets no puzzle for a game without a puzzle list', function () {
+    slotEveryDay(Game::factory()->create());
+
+    app(RoundScheduler::class)->generate(scheduleNow(), 1);
+
+    expect(pickedPuzzles())->toBe([null, null]);
+});

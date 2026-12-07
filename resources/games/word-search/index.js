@@ -1,11 +1,11 @@
 // Word Search — game module for the Viviliam Games loader.
-// Contract: init(el, ctx) / destroy(); ctx = {seed, layoutSeed?, mode, config, onFinish}.
-// seed picks the round's words (one puzzle per event); layoutSeed shuffles the grid per attempt.
+// Contract: init(el, ctx) / destroy(); ctx = {seed, layoutSeed?, puzzleId?, mode, config, onFinish}.
+// puzzleId is the round's puzzle (without it the seed picks one); layoutSeed shuffles the grid per attempt.
 import puzzles from './puzzles.json';
 import foundSoundUrl from './sounds/found.mp3';
 import finishSoundUrl from './sounds/finish.mp3';
 import './word-search.css';
-import { generate, lineCells } from './generator.js';
+import { generate, puzzlePool, lineCells } from './generator.js';
 
 const COLORS = [
     '255,255,0', '0,255,0', '255,0,0', '0,255,255', '255,165,0',
@@ -53,9 +53,20 @@ export function scoreFor(moves, timeLimitMs, total) {
 export function init(el, ctx) {
     destroy();
 
+    const pool = puzzlePool(puzzles, ctx.mode);
+    if (pool.length === 0) {
+        const message = document.createElement('p');
+        message.className = 'py-12 text-center text-slate-600';
+        message.textContent = 'There are no practice puzzles yet. Please check back soon.';
+        el.replaceChildren(message);
+        return;
+    }
+
     const seed = ctx.seed || randomSeed();
     // Live play gets the layout seed from the server (so it can verify); practice shuffles locally.
-    const puzzle = generate(puzzles, seed, ctx.layoutSeed || randomSeed());
+    // The round's own puzzle, even if it has since been moved to PRACTICE.
+    const chosen = ctx.puzzleId ? puzzles.find((p) => p.id === ctx.puzzleId) : undefined;
+    const puzzle = generate(pool, seed, ctx.layoutSeed || randomSeed(), chosen);
     const timeLimitMs = (Number(ctx.config?.time_limit) || 300) * 1000;
     const playable = new Map(puzzle.placed.map((p) => [p.word, p]));
 

@@ -11,7 +11,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 1
+  "mode": "LIVE",
+  "id": 1
  },
  {
   "name": "கலாத்தியர் 5:25",
@@ -25,7 +26,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 2
+  "mode": "LIVE",
+  "id": 2
  },
  {
   "name": "1 கொரிந்தியர் 3:17",
@@ -40,7 +42,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 3
+  "mode": "LIVE",
+  "id": 3
  },
  {
   "name": "யோவேல் 2:21",
@@ -56,7 +59,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 4
+  "mode": "LIVE",
+  "id": 4
  },
  {
   "name": "பிலிப்பியர் 4:4",
@@ -68,7 +72,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 5
+  "mode": "PRACTICE",
+  "id": 5
  },
  {
   "name": "நீதிமொழிகள் 12:28",
@@ -84,7 +89,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 6
+  "mode": "LIVE",
+  "id": 6
  },
  {
   "name": "2 சாமுவேல் 22:37",
@@ -99,7 +105,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 7
+  "mode": "LIVE",
+  "id": 7
  },
  {
   "name": "எபிரெயர் 13:6",
@@ -116,7 +123,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 8
+  "mode": "LIVE",
+  "id": 8
  },
  {
   "name": "ரோமர் 8:6",
@@ -131,7 +139,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 9
+  "mode": "LIVE",
+  "id": 9
  },
  {
   "name": "சங்கீதம் 23:1",
@@ -146,7 +155,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 10
+  "mode": "LIVE",
+  "id": 10
  },
  {
   "name": "நீதிமொழிகள் 8:13",
@@ -159,7 +169,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 11
+  "mode": "PRACTICE",
+  "id": 11
  },
  {
   "name": "சங்கீதம் 2:11",
@@ -172,7 +183,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 12
+  "mode": "LIVE",
+  "id": 12
  },
  {
   "name": "யோவான் 14:15",
@@ -187,7 +199,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 13
+  "mode": "LIVE",
+  "id": 13
  },
  {
   "name": "மல்கியா 4:2",
@@ -203,7 +216,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 14
+  "mode": "LIVE",
+  "id": 14
  },
  {
   "name": "நீதிமொழிகள் 18:10",
@@ -219,7 +233,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 15
+  "mode": "LIVE",
+  "id": 15
  },
  {
   "name": "சங்கீதம் 37:3",
@@ -234,7 +249,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 16
+  "mode": "LIVE",
+  "id": 16
  },
  {
   "name": "பிரசங்கி 3:11",
@@ -248,7 +264,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 17
+  "mode": "LIVE",
+  "id": 17
  },
  {
   "name": "பிலிப்பியர் 2:5",
@@ -261,7 +278,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 18
+  "mode": "LIVE",
+  "id": 18
  },
  {
   "name": "எபிரேயர் 13:8",
@@ -276,7 +294,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 19
+  "mode": "PRACTICE",
+  "id": 19
  },
  {
   "name": "சங்கீதம் 128:1",
@@ -292,7 +311,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 20
+  "mode": "LIVE",
+  "id": 20
  },
  {
   "name": "1 யோவான் 5:4",
@@ -305,7 +325,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 21
+  "mode": "PRACTICE",
+  "id": 21
  },
  {
   "name": "நீதிமொழிகள் 2:6",
@@ -321,20 +342,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 22
- },
- {
-  "name": "பிலிப்பியர் 2:5",
-  "words": [
-   "கி|றி|ஸ்|து",
-   "இ|யே|சு|வி|லி|ரு|ந்|த",
-   "சி|ந்|தை|யே",
-   "உ|ங்|க|ளி|லு|ம்",
-   "இ|ரு|க்|க|க்|க|ட|வ|து"
-  ],
-  "grid": 8,
-  "category": "TAMIL",
-  "day": 23
+  "mode": "LIVE",
+  "id": 22
  },
  {
   "name": "சங்கீதம் 56:3",
@@ -347,7 +356,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 24
+  "mode": "PRACTICE",
+  "id": 24
  },
  {
   "name": "ஏசாயா 54:17",
@@ -362,7 +372,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 25
+  "mode": "LIVE",
+  "id": 25
  },
  {
   "name": "1 யோவான் 1:7",
@@ -378,7 +389,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 26
+  "mode": "LIVE",
+  "id": 26
  },
  {
   "name": "நீதிமொழிகள் 1:7",
@@ -390,7 +402,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 27
+  "mode": "PRACTICE",
+  "id": 27
  },
  {
   "name": "சங்கீதம் 118:29",
@@ -405,7 +418,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 28
+  "mode": "LIVE",
+  "id": 28
  },
  {
   "name": "2 கொரிந்தியர் 12:9",
@@ -422,7 +436,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 29
+  "mode": "LIVE",
+  "id": 29
  },
  {
   "name": "யோசுவா 1:5",
@@ -435,7 +450,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 30
+  "mode": "LIVE",
+  "id": 30
  },
  {
   "name": "சங்கீதம் 118:8",
@@ -451,55 +467,8 @@
   ],
   "grid": 8,
   "category": "TAMIL",
-  "day": 31
- },
- {
-  "name": "CHURCHES",
-  "words": [
-   "E|P|H|E|S|U|S",
-   "S|M|Y|R|N|A",
-   "P|E|R|G|A|M|U|M",
-   "T|H|Y|A|T|I|R|A",
-   "S|A|R|D|I|S",
-   "L|A|O|D|I|C|E|A"
-  ],
-  "grid": 8,
-  "category": "ENGLISH",
-  "day": 0
- },
- {
-  "name": "DISCIPLES",
-  "words": [
-   "P|E|T|E|R",
-   "J|A|M|E|S",
-   "J|O|H|N",
-   "A|N|D|R|E|W",
-   "P|H|I|L|I|P",
-   "T|H|O|M|A|S",
-   "S|I|M|O|N",
-   "J|U|D|A|S"
-  ],
-  "grid": 8,
-  "category": "ENGLISH",
-  "day": 0
- },
- {
-  "name": "JESUS",
-  "words": [
-   "C|H|R|I|S|T",
-   "E|M|M|A|N|U|E|L",
-   "L|O|R|D",
-   "S|A|V|I|O|U|R",
-   "M|E|S|S|I|A|H",
-   "L|A|M|B",
-   "W|A|Y",
-   "T|R|U|T|H",
-   "S|H|E|P|H|E|R|D",
-   "L|I|F|E"
-  ],
-  "grid": 9,
-  "category": "ENGLISH",
-  "day": 0
+  "mode": "LIVE",
+  "id": 31
  },
  {
   "name": "சீஷர்கள்",
@@ -518,7 +487,8 @@
   ],
   "grid": 9,
   "category": "TAMIL",
-  "day": 0
+  "mode": "LIVE",
+  "id": 32
  },
  {
   "name": "கோத்திரங்கள்",
@@ -538,6 +508,7 @@
   ],
   "grid": 9,
   "category": "TAMIL",
-  "day": 0
+  "mode": "LIVE",
+  "id": 33
  }
 ]

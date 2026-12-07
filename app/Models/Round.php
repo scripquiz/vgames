@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['game_id', 'play_date', 'seed', 'starts_at', 'ends_at', 'leaderboard_until', 'finalized_at'])]
+#[Fillable(['game_id', 'play_date', 'seed', 'puzzle_id', 'starts_at', 'ends_at', 'leaderboard_until', 'finalized_at'])]
 class Round extends Model
 {
     /** @use HasFactory<RoundFactory> */
@@ -27,6 +27,7 @@ class Round extends Model
             'ends_at' => 'datetime',
             'leaderboard_until' => 'datetime',
             'finalized_at' => 'datetime',
+            'puzzle_id' => 'integer',
         ];
     }
 

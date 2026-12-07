@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\OverallPeriod;
+use App\Enums\ScoreRule;
 use App\Enums\UserStatus;
 use App\Models\Game;
 use App\Models\OverallArchive;
@@ -49,7 +50,7 @@ it('ranks lowest first for ascending games', function () {
 it('keeps each player best score, or the first one when the game says so', function () {
     $user = User::factory()->approved()->create();
 
-    $best = Round::factory()->ended()->create();
+    $best = Round::factory()->for(Game::factory()->state(['score_rule' => ScoreRule::Best]))->ended()->create();
     Score::factory()->for($best)->for($user)->create(['score' => 10, 'created_at' => now()->subMinutes(2)]);
     Score::factory()->for($best)->for($user)->create(['score' => 90, 'created_at' => now()->subMinute()]);
 

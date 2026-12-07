@@ -76,6 +76,12 @@ return [
 
     'home' => '/profile',
 
+    // Logging in lands on the home page. Registration, email verification and
+    // password reset still use 'home' above.
+    'redirects' => [
+        'login' => '/',
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Fortify Routes Prefix / Subdomain

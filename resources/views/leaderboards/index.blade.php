@@ -30,8 +30,8 @@
                             <tr>
                                 <th class="w-16 px-5 py-3">#</th>
                                 <th class="px-5 py-3">Player</th>
-                                <th class="px-5 py-3 text-right">Rounds</th>
-                                <th class="px-5 py-3 text-right">Points</th>
+                                <th class="px-5 py-3 text-right">Rds</th>
+                                <th class="px-5 py-3 text-right">Pts</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">

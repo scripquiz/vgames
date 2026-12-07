@@ -54,13 +54,13 @@ class GameForm
                         Select::make('score_rule')
                             ->label('Score that counts')
                             ->options(ScoreRule::options())
-                            ->default(ScoreRule::Best->value)
+                            ->default(ScoreRule::First->value)
                             ->required(),
                         TextInput::make('attempts_per_round')
                             ->integer()
                             ->minValue(1)
                             ->maxValue(50)
-                            ->default(3)
+                            ->default(1)
                             ->required(),
                         TextInput::make('verifier')
                             ->label('Verifier class')

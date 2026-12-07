@@ -14,7 +14,7 @@ Status: **Approved for build** · Last updated: 2026-12-06
 | Who appears on leaderboards | Only users with status **approved** (leaderboard name assigned by an admin). |
 | Pending users | Scores are recorded from registration and become visible once the user is approved (admins can recalculate a round). |
 | Practice | One unranked mode for logged-out visitors and anyone who can't play Live (unverified, awaiting approval, out of attempts, or no live round). Unlimited, runs in the browser, saves nothing, and uses a different puzzle from the live round's. Logged-out visitors are invited to sign up. |
-| Attempts | Limits apply to Live play only (practice is unlimited). Configurable per game (`attempts_per_round`, `score_rule` = best/first). Default: **3 attempts, best counts**. |
+| Attempts | Limits apply to Live play only (practice is unlimited). Configurable per game (`attempts_per_round`, `score_rule` = best/first). Default: **1 attempt** (changed from 3) and `first` counts (changed from `best`), both on 2026-12-07. |
 | Tie-break | Equal score → shorter duration → earlier submission. |
 | Overall leaderboard | **Rank points** per round (configurable in settings). Default: 1st 100, 2nd 80, 3rd 65, 4th 55, 5th 50, 6th 45, 7th 40, 8th 35, 9th 30, 10th 25, any other finisher 10. Weekly / Monthly / All-time views. |
 | Weekday → game mapping | Admin-editable table plus date overrides (holidays and special events). |

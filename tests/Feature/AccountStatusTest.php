@@ -6,7 +6,7 @@ use App\Models\User;
 it('lets pending and approved players sign in', function (string $state) {
     $user = User::factory()->{$state}()->create(['email' => 'p@example.com', 'password' => 'Secret-pass-123']);
 
-    $this->post('/login', ['email' => 'p@example.com', 'password' => 'Secret-pass-123'])->assertRedirect();
+    $this->post('/login', ['email' => 'p@example.com', 'password' => 'Secret-pass-123'])->assertRedirect(url('/'));
 
     $this->assertAuthenticatedAs($user);
 })->with(['pending' => 'unverified', 'approved' => 'approved']);

@@ -23,8 +23,8 @@ class GameFactory extends Factory
             'description' => fake()->sentence(),
             'active' => true,
             'sort_direction' => SortDirection::Desc,
-            'attempts_per_round' => 3,
-            'score_rule' => ScoreRule::Best,
+            'attempts_per_round' => 1,
+            'score_rule' => ScoreRule::First,
             'config' => [],
             'verifier' => null,
         ];

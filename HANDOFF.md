@@ -65,7 +65,7 @@ Last session: 2026-12-07. The full plan is in `PLAN.md`.
 ## Bible Name Search (second game, slug `name-search`; integrated 2026-12-07, uncommitted)
 - Ported from the standalone PHP page the owner dropped into `name-search/`. That folder has been deleted; its `config.php` (DB credentials), `save_score.php` and admin pages were **not** moved.
 - Client: `resources/games/name-search/` (`index.js`, `generator.js`, `names.json`, CSS, `sounds/`). Images are in `public/images/name-search/`. Server: `app/Games/Verifiers/NameSearchVerifier.php`. Tests: `tests/Feature/NameSearchVerifierTest.php`.
-- 9×9 grid, 12 names (JESUS and CHRIST plus 10 more), 5-min limit, 3 attempts. The rules, scoring and changes from the original are in `docs/name-search/README.md`.
+- 9×9 grid, 12 names (JESUS and CHRIST plus 10 more), 5-min limit, 1 attempt. The rules, scoring and changes from the original are in `docs/name-search/README.md`.
 - **Keep the two in step:** `generator.js`/`names.json` against the PHP port, and `scoreFor()` against `NameSearchVerifier::points()`. Parity checked; all 2000 sweep seeds place 12 names.
 
 ## Next step

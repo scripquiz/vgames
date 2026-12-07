@@ -21,7 +21,7 @@ Discarded: `config.php`, `config-old.php`, `save_score.php`, `admin*.php`, `logo
 
 - 9×9 grid, 12 names: JESUS and CHRIST, plus 3 three-letter, 3 four-letter, 2 five-letter and
   2 six-letter names. Names run in any of the 8 directions.
-- 5-minute limit (`config.time_limit = 300`), 3 attempts per round. Each attempt keeps the
+- 5-minute limit (`config.time_limit = 300`), 1 attempt per round. If an admin allows more, each attempt keeps the
   round's names but re-shuffles the layout.
 
 ## Scoring (`NameSearchVerifier::points()` and `scoreFor()` in `index.js`, kept in step)

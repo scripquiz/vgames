@@ -23,8 +23,8 @@ class Game extends Model
     protected $attributes = [
         'active' => true,
         'sort_direction' => 'desc',
-        'attempts_per_round' => 3,
-        'score_rule' => 'best',
+        'attempts_per_round' => 1,
+        'score_rule' => 'first',
     ];
 
     protected function casts(): array

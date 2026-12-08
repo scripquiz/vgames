@@ -111,7 +111,7 @@ it('invites only logged-out visitors to sign up', function (bool $live) {
     if ($live) {
         Round::factory()->for($game)->create();
     }
-    $message = 'Sign up to compete against other players and appear on the leaderboard';
+    $message = 'Sign up to compete against other players';
 
     $this->get(route('games.show', $game))->assertOk()->assertSeeText($message);
 

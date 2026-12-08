@@ -30,7 +30,14 @@ if (countdowns.length > 0) {
     setInterval(tick, 1000);
 }
 
-// Game loader: <div data-game-mount data-slug data-mode data-seed data-config data-start-url data-submit-url>.
+// Phone menu: the header links stay hidden until the hamburger button opens them.
+const menuButton = document.querySelector('[data-menu-button]');
+menuButton?.addEventListener('click', () => {
+    const menu = document.getElementById(menuButton.getAttribute('aria-controls'));
+    menuButton.setAttribute('aria-expanded', String(menu.toggleAttribute('data-open')));
+});
+
+// Game loader: <divdata-game-mount data-slug data-mode data-seed data-config data-start-url data-submit-url>.
 // Each game lives in resources/games/<slug>/index.js and exports init(el, ctx) / destroy().
 // Live play (mode 'ranked') starts a server session first, so it waits for a click. Practice starts at once.
 const gameModules = import.meta.glob('../games/*/index.js');

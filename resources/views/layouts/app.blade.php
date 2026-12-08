@@ -18,12 +18,16 @@
 </head>
 <body class="flex min-h-screen flex-col text-slate-900 antialiased">
     <header class="sticky top-0 z-30 border-b border-slate-900/5 bg-[#f8f7f4]/80 backdrop-blur-lg">
-        <nav class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
+        <nav class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-3">
             <a href="{{ route('home') }}" class="group flex items-center gap-2.5">
                 <img src="/images/vlogo-favicon.png" alt="" class="size-8 rounded-lg shadow-sm transition group-hover:rotate-[-6deg]">
-                <span class="font-display text-lg font-bold text-slate-900">Viviliam Games</span>
+                <span class="font-display whitespace-nowrap text-lg font-bold text-slate-900">Viviliam Games</span>
             </a>
-            <div class="flex flex-wrap items-center justify-end gap-x-1 gap-y-1 text-sm font-medium">
+            {{-- Phones only. app.js toggles data-open on the menu. --}}
+            <button type="button" data-menu-button aria-controls="site-menu" aria-expanded="false" aria-label="Menu" class="-mr-2 cursor-pointer rounded-lg p-2 text-slate-700 hover:bg-slate-900/5 sm:hidden">
+                <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
+            </button>
+            <div id="site-menu" class="hidden w-full flex-col gap-1 pt-3 text-sm font-medium data-open:flex sm:flex sm:w-auto sm:flex-row sm:items-center sm:pt-0">
                 <a href="{{ route('leaderboards.index') }}" @class(['nav-link', 'bg-slate-900/5 text-slate-900' => request()->routeIs('leaderboards.*')])>Leaderboards</a>
                 @auth
                     <a href="{{ route('profile') }}" @class(['nav-link', 'bg-slate-900/5 text-slate-900' => request()->routeIs('profile')])>Profile</a>
@@ -32,11 +36,11 @@
                     @endif
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
-                        <button type="submit" class="nav-link cursor-pointer">Log out</button>
+                        <button type="submit" class="nav-link w-full cursor-pointer text-left">Log out</button>
                     </form>
                 @else
                     <a href="{{ route('login') }}" class="nav-link">Log in</a>
-                    <a href="{{ route('register') }}" class="btn btn-primary ml-1 px-4 py-1.5">Register</a>
+                    <a href="{{ route('register') }}" class="btn btn-primary mt-1 px-4 py-1.5 sm:ml-1 sm:mt-0">Register</a>
                 @endauth
             </div>
         </nav>

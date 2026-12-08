@@ -55,13 +55,16 @@ if (mount) {
         return { status: res.status, ok: res.ok, data };
     }
 
+    // The game's game-over card, once there is one.
+    const resultSlot = () => mount.querySelector('[data-result-slot]') ?? mount;
+
     function note(text, tone = 'info') {
         const p = document.createElement('p');
         p.className = `mt-3 rounded-md px-3 py-2 text-center text-sm ${
             tone === 'error' ? 'bg-rose-50 text-rose-800' : tone === 'success' ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700'
         }`;
         p.textContent = text;
-        mount.appendChild(p);
+        resultSlot().appendChild(p);
         return p;
     }
 
@@ -114,7 +117,7 @@ if (mount) {
             again.className = 'mx-auto mt-3 block rounded-md bg-blue-700 px-5 py-2.5 text-base font-semibold text-white shadow hover:bg-blue-800 disabled:opacity-50';
             again.textContent = 'Play Again';
             again.addEventListener('click', () => window.location.reload());
-            mount.appendChild(again);
+            resultSlot().appendChild(again);
         }
 
         const play = (ctx) => {

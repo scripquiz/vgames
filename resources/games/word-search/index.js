@@ -125,9 +125,14 @@ export function init(el, ctx) {
     });
 
     const message = h('div', 'ws-message');
-    message.hidden = true;
 
-    root.append(bar, grid, h('div', 'ws-fade'), list, title, h('div', 'ws-fade'), message);
+    // The game-over card pops up over the grid.
+    const board = h('div', 'ws-board');
+    const overlay = h('div', 'ws-overlay');
+    overlay.hidden = true;
+    board.append(grid, overlay);
+
+    root.append(bar, board, h('div', 'ws-fade'), list, title, h('div', 'ws-fade'));
     s.root = root;
 
     const renderCount = () => { count.textContent = `${s.found.size} / ${playable.size}`; };
@@ -265,10 +270,31 @@ export function init(el, ctx) {
         const points = scoreFor(s.moves, timeLimitMs, playable.size);
         timer.textContent = clock(completed ? durationMs : 0);
 
-        message.replaceChildren();
-        message.hidden = false;
+        const close = h('button', 'ws-close', '✕');
+        close.type = 'button';
+        close.setAttribute('aria-label', 'Close');
+        // Closing leaves the card below the game, so the grid can be looked at.
+        close.addEventListener('click', () => {
+            overlay.hidden = true;
+            close.remove();
+            root.appendChild(message);
+        });
+        // app.js adds the save status and the Play Again button here.
+        const result = h('div');
+        result.dataset.resultSlot = '';
+
+        message.replaceChildren(close);
         message.appendChild(h('p', 'ws-message__title', completed ? 'Well done! All words found 🎉' : "Time's up! Game Over!!"));
         message.appendChild(h('p', 'ws-message__points', `${points.toLocaleString()} points`));
+        message.appendChild(result);
+        overlay.appendChild(message);
+
+        // A short pause, so the last find is seen first.
+        const popup = setTimeout(() => {
+            overlay.hidden = false;
+            board.scrollIntoView({ block: 'nearest' });
+        }, 1000);
+        s.cleanups.push(() => clearTimeout(popup));
 
         if (completed) {
             play('finish');

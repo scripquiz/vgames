@@ -152,9 +152,42 @@
     background: rgba(76, 175, 80, 0.12);
     text-align: center;
 }
-.ns-message p { margin: 0.2rem 0; }
+.ns-message__title, .ns-message__points { margin: 0.2rem 0; }
 .ns-message__title { font-size: 1.25rem; font-weight: 700; }
 .ns-message__points { font-size: 1.75rem; font-weight: 700; color: #2e7d32; }
+
+/* Game over: a card over the grid. scroll-margin keeps it clear of the sticky header. */
+.ns-board { position: relative; scroll-margin: 5rem 0 1rem; }
+.ns-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    overflow: auto;
+    padding: 0.75rem;
+    background: rgba(15, 23, 42, 0.45);
+}
+.ns-overlay > .ns-message {
+    position: relative;
+    max-width: 18rem;
+    margin: auto;
+    padding: 2.25rem 1rem 1rem;
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.3);
+}
+.ns-close {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #475569;
+    font-size: 1.125rem;
+    cursor: pointer;
+}
+.ns-close:hover { color: #4f46e5; }
 
 .ns-root--done .ns-cell { cursor: default; }
 

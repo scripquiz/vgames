@@ -139,9 +139,14 @@ export function init(el, ctx) {
     }
 
     const message = h('div', 'ns-message');
-    message.hidden = true;
 
-    root.append(title, bar, grid, note, h('div', 'ns-fade'), list, h('div', 'ns-fade'), message);
+    // The game-over card pops up over the grid.
+    const board = h('div', 'ns-board');
+    const overlay = h('div', 'ns-overlay');
+    overlay.hidden = true;
+    board.append(grid, overlay);
+
+    root.append(title, bar, board, note, h('div', 'ns-fade'), list, h('div', 'ns-fade'));
     s.root = root;
 
     const renderCount = () => { count.textContent = `${s.found.size} / ${playable.size}`; };
@@ -340,10 +345,31 @@ export function init(el, ctx) {
             }
         }
 
-        message.replaceChildren();
-        message.hidden = false;
+        const close = h('button', 'ns-close', '✕');
+        close.type = 'button';
+        close.setAttribute('aria-label', 'Close');
+        // Closing leaves the card below the game, so the grid can be looked at.
+        close.addEventListener('click', () => {
+            overlay.hidden = true;
+            close.remove();
+            root.appendChild(message);
+        });
+        // app.js adds the save status and the Play Again button here.
+        const result = h('div');
+        result.dataset.resultSlot = '';
+
+        message.replaceChildren(close);
         message.appendChild(h('p', 'ns-message__title', completed ? 'Well done! All names found 🎉' : "Time's up! Game Over!!"));
         message.appendChild(h('p', 'ns-message__points', `${points.toLocaleString()} points`));
+        message.appendChild(result);
+        overlay.appendChild(message);
+
+        // A short pause, so the last find is seen first.
+        const popup = setTimeout(() => {
+            overlay.hidden = false;
+            board.scrollIntoView({ block: 'nearest' });
+        }, 1000);
+        s.cleanups.push(() => clearTimeout(popup));
 
         if (completed) {
             play('finish');

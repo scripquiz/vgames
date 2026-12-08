@@ -105,11 +105,13 @@
 
 .ws-root--done .ws-cell { cursor: default; }
 
-/* Phones: stretch the game card to 5px from each screen edge so the grid gets the full width.
+/* Phones: stretch the game card and its mode banner to 5px from each screen edge so the grid gets the full width.
    16px is <main>'s px-4 padding in layouts/app.blade.php. */
 @media (max-width: 639px) {
-    [data-game-mount]:has(> .ws-root) {
+    [data-game-frame]:has(.ws-root) {
         margin-inline: calc(5px - 16px);
+    }
+    [data-game-mount]:has(> .ws-root) {
         padding-inline: 0;
     }
     .ws-bar, .ws-words { box-sizing: border-box; padding-inline: 0.5rem; }

@@ -60,36 +60,50 @@
             </div>
         @endif
 
-        {{-- Both states are rendered; app.js switches data-mode if a Live attempt falls back to practice. --}}
-        <div data-mode-banner data-mode="{{ $mode }}" class="mode-banner">
-            <p class="when-live">
-                <span class="mode-name"><span class="size-2.5 animate-pulse rounded-full bg-white" aria-hidden="true"></span> Live</span>
-                <span>Your score counts on the leaderboard.</span>
-            </p>
-            <p class="when-practice">
-                <span class="mode-name">Practice</span>
-                <span>Just for fun: not scored, and a different puzzle from the Live one.</span>
-            </p>
-        </div>
-
         @if ($mode === 'ranked' && $game->attempts_per_round === 1)
             <div data-live-only class="notice border-amber-200 bg-amber-50/80 text-amber-900">
                 You get one attempt. It is used as soon as you press Start, so don't refresh or leave the page.
             </div>
         @endif
 
-        <div
-            data-game-mount
-            data-slug="{{ $game->slug }}"
-            data-mode="{{ $mode }}"
-            data-seed="{{ $practiceSeed }}"
-            data-config='@json($game->config ?? [])'
-            data-start-url="{{ route('play.start') }}"
-            data-submit-url="{{ route('play.submit') }}"
-            class="card flex min-h-80 items-center justify-center p-4 text-sm text-slate-500 sm:p-6"
-        >
-            <noscript>This game needs JavaScript.</noscript>
-            Loading game…
+        <div data-game-frame>
+            {{-- Both states are rendered; app.js switches data-mode if a Live attempt falls back to practice. --}}
+            <div data-mode-banner data-mode="{{ $mode }}" class="mode-banner">
+                <button type="button" popovertarget="mode-help" title="What are Live mode and Practice mode?">
+                    <span class="when-live">Live mode</span>
+                    <span class="when-practice">Practice mode</span>
+                    <svg class="mode-info" viewBox="0 0 20 20" fill="currentColor" role="img" aria-label="About Live and Practice mode">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm1-11.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a1 1 0 0 1 2 0v5a1 1 0 1 1-2 0V9Z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+                <div id="mode-help" popover class="mode-help">
+                    <p>
+                        <strong class="text-green-700">Live mode:</strong>
+                        your score counts on the leaderboard. You need a verified email address and an approved account.
+                        This game gives {{ $game->attempts_per_round }} {{ Str::plural('attempt', $game->attempts_per_round) }} per round,
+                        and the leaderboard is shown after the round ends.
+                    </p>
+                    <p>
+                        <strong class="text-blue-700">Practice mode:</strong>
+                        just for fun. It is always available, uses a different puzzle from the Live one, and scores are not saved.
+                    </p>
+                    <button type="button" popovertarget="mode-help" popovertargetaction="hide" class="btn btn-primary w-full">Close</button>
+                </div>
+            </div>
+
+            <div
+                data-game-mount
+                data-slug="{{ $game->slug }}"
+                data-mode="{{ $mode }}"
+                data-seed="{{ $practiceSeed }}"
+                data-config='@json($game->config ?? [])'
+                data-start-url="{{ route('play.start') }}"
+                data-submit-url="{{ route('play.submit') }}"
+                class="card flex min-h-80 items-center justify-center p-4 text-sm text-slate-500 sm:p-6"
+            >
+                <noscript>This game needs JavaScript.</noscript>
+                Loading game…
+            </div>
         </div>
 
         <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-400">

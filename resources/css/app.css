@@ -96,35 +96,33 @@
 }
 
 /* Live vs Practice. Unlayered, so it wins over the utilities on the same elements. */
-.mode-banner {
-    @apply rounded-xl px-4 py-3 text-sm;
+.mode-banner > button {
+    @apply relative flex h-[30px] w-full cursor-pointer items-center justify-center rounded-t-2xl text-[13px] font-bold uppercase leading-none tracking-widest text-white;
 }
 
-.mode-banner p {
-    @apply flex flex-wrap items-center gap-x-3 gap-y-1;
+.mode-banner[data-mode='ranked'] > button {
+    @apply bg-green-700;
 }
 
-.mode-name {
-    @apply inline-flex items-center gap-2 text-lg font-extrabold uppercase tracking-widest;
+.mode-banner[data-mode='practice'] > button {
+    @apply bg-blue-700;
 }
 
-.mode-banner[data-mode='ranked'] {
-    @apply bg-emerald-700 text-white shadow-sm;
+/* Joins the game card to the banner. app.js may replace the card's classes, so it is done here. */
+.mode-banner + [data-game-mount] {
+    @apply rounded-t-none border-t-0;
 }
 
-.mode-banner[data-mode='practice'] {
-    @apply border-2 border-dashed border-sky-400 bg-sky-50 text-sky-900;
+.mode-info {
+    @apply absolute right-2 size-5;
+}
+
+/* A popover: it opens over the page. margin-auto centres it (Tailwind resets it to 0). */
+.mode-help {
+    @apply m-auto w-[min(22rem,calc(100%-2rem))] space-y-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-relaxed text-slate-700 shadow-xl backdrop:bg-slate-900/50;
 }
 
 .mode-banner[data-mode='ranked'] .when-practice,
 .mode-banner[data-mode='practice'] .when-live {
     @apply hidden;
-}
-
-[data-game-mount][data-mode='ranked'] {
-    @apply border-4 border-solid border-emerald-600;
-}
-
-[data-game-mount][data-mode='practice'] {
-    @apply border-4 border-dashed border-sky-400;
 }

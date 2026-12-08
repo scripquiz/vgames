@@ -1,5 +1,5 @@
 /* Word Search — scoped under .ws-root */
-@import url('https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap');
 
 .ws-root {
     --ws-cell: 40px;
@@ -16,7 +16,7 @@
     align-items: center;
     gap: 0.5rem;
     color: var(--ws-fg);
-    font-family: "Anek Tamil", system-ui, sans-serif;
+    font-family: "Noto Sans Tamil", system-ui, sans-serif;
     user-select: none;
     -webkit-user-select: none;
 }
@@ -34,17 +34,24 @@
 .ws-timer--low { color: #dc2626; }
 .ws-tools { display: flex; gap: 0.25rem; }
 
-.ws-btn {
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
+/* Icon-only button, in the site's slate/indigo colours. */
+.ws-mute {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
     background: transparent;
-    color: inherit;
-    padding: 0.25rem 0.6rem;
-    font-family: inherit;
-    font-size: 1rem;
+    color: #475569;
     cursor: pointer;
+    transition: color 0.15s;
 }
-.ws-btn:hover { background: rgba(148, 163, 184, 0.2); }
+.ws-mute svg { width: 1.5rem; height: 1.5rem; } /* same size as the timer text */
+.ws-mute:hover { color: #4f46e5; }
+.ws-mute[data-muted='true'] { color: #94a3b8; }
 
 .ws-grid {
     position: relative;
@@ -99,9 +106,8 @@
     border-radius: 8px;
     background: rgba(76, 175, 80, 0.12);
 }
-.ws-message__title { font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem; }
-.ws-message__points { font-size: 1.5rem; font-weight: 800; margin-bottom: 0.25rem; }
-.ws-message__status { margin-top: 0.5rem; font-size: 0.9rem; }
+.ws-message__title { font-size: 1rem; font-weight: 400; margin-bottom: 0.25rem; }
+.ws-message__points { font-size: 1.25rem; font-weight: 800; margin-bottom: 0.25rem; }
 
 .ws-root--done .ws-cell { cursor: default; }
 

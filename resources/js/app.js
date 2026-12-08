@@ -111,8 +111,8 @@ if (mount) {
         function offerReplay() {
             const again = document.createElement('button');
             again.type = 'button';
-            again.className = 'mx-auto mt-3 block rounded-md bg-sky-700 px-5 py-2.5 text-base font-semibold text-white shadow hover:bg-sky-600 disabled:opacity-50';
-            again.textContent = 'Practise again';
+            again.className = 'mx-auto mt-3 block rounded-md bg-blue-700 px-5 py-2.5 text-base font-semibold text-white shadow hover:bg-blue-800 disabled:opacity-50';
+            again.textContent = 'Play Again';
             again.addEventListener('click', () => window.location.reload());
             mount.appendChild(again);
         }

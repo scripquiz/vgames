@@ -1,5 +1,5 @@
 /* Bible Name Search — scoped under .ns-root */
-@import url('https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700&display=swap');
 
 .ns-root {
     --ns-cell: 40px;
@@ -16,7 +16,7 @@
     align-items: center;
     gap: 0.5rem;
     color: var(--ns-fg);
-    font-family: "Anek Tamil", system-ui, sans-serif;
+    font-family: "Noto Sans Tamil", system-ui, sans-serif;
     user-select: none;
     -webkit-user-select: none;
 }
@@ -44,16 +44,44 @@
 }
 .ns-tools { display: flex; gap: 0.25rem; }
 
-.ns-btn {
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    background: transparent;
-    padding: 0.25rem 0.6rem;
+/* Pill beside the round mute button, same height and colours. */
+.ns-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 36px;
+    padding: 0 0.85rem 0 0.7rem;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(15 23 42 / 0.05);
+    color: #475569;
     font: inherit;
-    font-size: 1rem;
+    font-size: 0.9rem;
+    font-weight: 600;
     cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
 }
-.ns-btn:disabled { opacity: 0.5; cursor: default; }
+.ns-hint:hover:enabled { background: rgb(99 102 241 / 0.12); color: #4f46e5; }
+.ns-hint:disabled { opacity: 0.5; cursor: default; }
+
+/* Icon-only button, in the site's slate/indigo colours. */
+.ns-mute {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #475569;
+    cursor: pointer;
+    transition: color 0.15s;
+}
+.ns-mute svg { width: 1.5rem; height: 1.5rem; } /* same size as the timer text */
+.ns-mute:hover { color: #4f46e5; }
+.ns-mute[data-muted='true'] { color: #94a3b8; }
 
 .ns-grid {
     position: relative;

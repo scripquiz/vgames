@@ -4,6 +4,7 @@
 import puzzles from './puzzles.json';
 import foundSoundUrl from './sounds/found.mp3';
 import finishSoundUrl from './sounds/finish.mp3';
+import { soundIcon } from '../icons.js';
 import './word-search.css';
 import { generate, puzzlePool, lineCells } from './generator.js';
 
@@ -95,7 +96,7 @@ export function init(el, ctx) {
     const count = h('span', 'ws-count');
     const timer = h('span', 'ws-timer', clock(timeLimitMs));
     const tools = h('span', 'ws-tools');
-    const mute = h('button', 'ws-btn');
+    const mute = h('button', 'ws-mute');
     mute.type = 'button';
     tools.appendChild(mute);
     bar.append(count, timer, tools);
@@ -131,7 +132,8 @@ export function init(el, ctx) {
 
     const renderCount = () => { count.textContent = `${s.found.size} / ${playable.size}`; };
     const renderMute = () => {
-        mute.textContent = s.muted ? '🔇' : '🔊';
+        mute.innerHTML = soundIcon(s.muted);
+        mute.dataset.muted = String(s.muted);
         mute.title = mute.ariaLabel = s.muted ? 'Unmute' : 'Mute';
     };
     renderCount();
@@ -267,7 +269,6 @@ export function init(el, ctx) {
         message.hidden = false;
         message.appendChild(h('p', 'ws-message__title', completed ? 'Well done! All words found 🎉' : "Time's up! Game Over!!"));
         message.appendChild(h('p', 'ws-message__points', `${points.toLocaleString()} points`));
-        message.appendChild(h('p', null, `${s.found.size} / ${playable.size} words in ${clock(durationMs)}`));
 
         if (completed) {
             play('finish');

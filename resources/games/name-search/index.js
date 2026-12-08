@@ -5,6 +5,7 @@
 import names from './names.json';
 import foundSoundUrl from './sounds/found.mp3';
 import finishSoundUrl from './sounds/finish.mp3';
+import { hintIcon, soundIcon } from '../icons.js';
 import './name-search.css';
 import { generate, lineCells, SPECIALS } from './generator.js';
 
@@ -102,9 +103,10 @@ export function init(el, ctx) {
     bonus.title = 'Points are doubled in the first minute';
     clockWrap.append(timer, bonus);
     const tools = h('span', 'ns-tools');
-    const hintBtn = h('button', 'ns-btn', '💡 Hint');
+    const hintBtn = h('button', 'ns-hint');
+    hintBtn.innerHTML = `${hintIcon()}<span>Hint</span>`;
     hintBtn.type = 'button';
-    const mute = h('button', 'ns-btn');
+    const mute = h('button', 'ns-mute');
     mute.type = 'button';
     tools.append(hintBtn, mute);
     bar.append(count, clockWrap, tools);
@@ -144,7 +146,8 @@ export function init(el, ctx) {
 
     const renderCount = () => { count.textContent = `${s.found.size} / ${playable.size}`; };
     const renderMute = () => {
-        mute.textContent = s.muted ? '🔇' : '🔊';
+        mute.innerHTML = soundIcon(s.muted);
+        mute.dataset.muted = String(s.muted);
         mute.title = mute.ariaLabel = s.muted ? 'Unmute' : 'Mute';
     };
     renderCount();
@@ -341,8 +344,6 @@ export function init(el, ctx) {
         message.hidden = false;
         message.appendChild(h('p', 'ns-message__title', completed ? 'Well done! All names found 🎉' : "Time's up! Game Over!!"));
         message.appendChild(h('p', 'ns-message__points', `${points.toLocaleString()} points`));
-        const hints = s.hinted.size ? ` · ${s.hinted.size} hint${s.hinted.size > 1 ? 's' : ''}` : '';
-        message.appendChild(h('p', null, `${s.found.size} / ${playable.size} names in ${clock(durationMs)}${hints}`));
 
         if (completed) {
             play('finish');

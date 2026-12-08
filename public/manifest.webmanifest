@@ -1,16 +1,15 @@
 {
     "name": "Viviliam Games",
-    "short_name": "Viviliam",
+    "short_name": "Viviliam Games",
     "description": "Daily puzzle rounds with live leaderboards.",
     "start_url": "/",
     "scope": "/",
     "display": "standalone",
-    "theme_color": "#4f46e5",
-    "background_color": "#f8fafc",
+    "theme_color": "#f8f7f4",
+    "background_color": "#f8f7f4",
     "icons": [
-        { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
-        { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-        { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-        { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+        { "src": "/icons/app-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "/icons/app-512.png", "sizes": "512x512", "type": "image/png" },
+        { "src": "/icons/app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
     ]
 }

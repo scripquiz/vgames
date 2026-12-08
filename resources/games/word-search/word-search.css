@@ -1,5 +1,5 @@
 /* Word Search — scoped under .ws-root */
-@import url('https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@400;500;600;700&display=swap');
 
 .ws-root {
     --ws-cell: 40px;
@@ -21,7 +21,7 @@
     -webkit-user-select: none;
 }
 
-.ws-title { font-size: 1.25rem; font-weight: 700; text-align: center; }
+.ws-title { font-size: 1rem; font-weight: 600; text-align: center; }
 
 .ws-bar {
     width: 100%;
@@ -62,7 +62,7 @@
     box-sizing: border-box;
     border: 1px solid var(--ws-cell-border);
     font-size: var(--ws-font);
-    font-weight: 700;
+    font-weight: 500;
     cursor: pointer;
 }
 .ws-line {
@@ -87,7 +87,7 @@
 .ws-word {
     padding: 0 10px;
     border-radius: 8px;
-    font-size: 18px;
+    font-size: 16px;
 }
 .ws-word--found { background: #4caf50; color: #fff; }
 .ws-word--removed { background: #b2beb5; color: #fff; text-decoration: line-through; }

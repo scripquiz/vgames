@@ -103,7 +103,7 @@
                                                 'bg-slate-100 text-slate-700 ring-1 ring-slate-200' => $row['rank'] === 2,
                                                 'bg-orange-100 text-orange-800 ring-1 ring-orange-200' => $row['rank'] === 3,
                                                 'text-slate-400' => $row['rank'] > 3,
-                                            ])>{{ $row['rank'] }}.</span>
+                                            ])>{{ $row['rank'] }}</span>
                                             <span class="truncate font-medium text-slate-800">{{ $row['name'] }}</span>
                                         </span>
                                         <span class="shrink-0 font-mono font-semibold tabular-nums text-slate-900">{{ $row['score'] }}</span>

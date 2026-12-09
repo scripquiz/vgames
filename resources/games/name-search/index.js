@@ -238,7 +238,7 @@ export function init(el, ctx) {
             s.moves.push({ h: word, t: now() });
             const [h1, k1, h2, k2] = playable.get(word).cells;
             if (s.hinted.size > 1) showGain(-HINT_COST, h1, k1, h2, k2);
-            else showNote(`First hint is free. More hints cost ${HINT_COST} points each.`);
+            else showGain('Free', h1, k1, h2, k2);
             renderHint();
         }
         clearHint();
@@ -254,9 +254,10 @@ export function init(el, ctx) {
     };
     const coords = (cell) => [Number(cell.dataset.r), Number(cell.dataset.c)];
 
-    /** Floats the points just earned over the middle of the found name. */
+    /** Floats the points just earned (or a label such as 'Free') over the middle of the found name. */
     const showGain = (points, r1, c1, r2, c2) => {
-        const gain = h('div', points < 0 ? 'ns-gain ns-gain--loss' : 'ns-gain', points < 0 ? `−${-points}` : `+${points}`);
+        const text = typeof points === 'string' ? points : points < 0 ? `−${-points}` : `+${points}`;
+        const gain = h('div', points < 0 ? 'ns-gain ns-gain--loss' : 'ns-gain', text);
         gain.style.left = `${((c1 + c2 + 1) / 2) * cellSize}px`;
         gain.style.top = `${((r1 + r2 + 1) / 2) * cellSize}px`;
         grid.appendChild(gain);

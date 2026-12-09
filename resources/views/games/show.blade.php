@@ -7,7 +7,7 @@
 
     <div class="mx-auto max-w-3xl space-y-6">
         <header>
-            <a href="{{ route('home') }}" class="eyebrow transition hover:text-indigo-800">&larr; All games</a>
+            <a href="{{ route('home') }}" class="eyebrow transition hover:text-indigo-800">&larr; Home</a>
             <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
                 <h1 class="text-3xl font-extrabold text-slate-900 sm:text-4xl">{{ $game->name }}</h1>
                 @if ($hasHowToPlay)

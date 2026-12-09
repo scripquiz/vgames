@@ -172,7 +172,7 @@ export function init(el, ctx) {
         const available = Math.min(500, root.clientWidth || el.clientWidth || window.innerWidth - 10);
         cellSize = Math.floor((available - 8) / puzzle.size * 100) / 100; // fractional, so no leftover gap
         root.style.setProperty('--ws-cell', `${cellSize}px`);
-        const fontRatio = window.innerWidth < 640 ? 0.38 : 0.33;
+        const fontRatio = window.innerWidth < 640 ? 0.35 : 0.30;
         root.style.setProperty('--ws-font', `${Math.round(cellSize * fontRatio)}px`);
         for (const { line, c } of s.lines) placeLine(line, ...c);
     };

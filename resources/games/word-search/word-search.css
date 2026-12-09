@@ -31,10 +31,19 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
+    margin-bottom: -5px; /* 3px to the grid instead of the root gap's 8px */
 }
-.ws-count, .ws-timer { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+/* The bar is the first row, so the space above it is the card's padding (16px less 8px). */
+[data-game-mount]:has(> .ws-root) { padding-top: 8px; }
+.ws-count, .ws-timer {
+    font-family: "Instrument Sans", system-ui, sans-serif;
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.ws-count { margin-left: 10px; font-weight: 400; }
 .ws-timer--low { color: #dc2626; }
-.ws-tools { display: flex; gap: 0.25rem; }
+.ws-tools { display: flex; gap: 0.25rem; margin-right: 10px; }
 
 /* Icon-only button, in the site's slate/indigo colours. */
 .ws-mute {
@@ -51,7 +60,7 @@
     cursor: pointer;
     transition: color 0.15s;
 }
-.ws-mute svg { width: 1.5rem; height: 1.5rem; } /* same size as the timer text */
+.ws-mute svg { width: 1.5rem; height: 1.5rem; } /* slightly larger than the 1.25rem timer text */
 .ws-mute:hover { color: #4f46e5; }
 .ws-mute[data-muted='true'] { color: #94a3b8; }
 

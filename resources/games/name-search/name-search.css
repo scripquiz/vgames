@@ -30,8 +30,15 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
+    margin-block: -8px -5px; /* 0px to the title and 3px to the grid instead of the root gap's 8px */
 }
-.ns-count, .ns-timer { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.ns-count, .ns-timer {
+    font-family: "Instrument Sans", system-ui, sans-serif;
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.ns-count { margin-left: 10px; font-weight: 400; }
 .ns-clock { display: inline-flex; align-items: center; gap: 0.35rem; }
 .ns-timer--low { color: #dc2626; }
 .ns-bonus {
@@ -42,7 +49,7 @@
     font-size: 0.8rem;
     font-weight: 700;
 }
-.ns-tools { display: flex; gap: 0.25rem; }
+.ns-tools { display: flex; gap: 0.25rem; margin-right: 10px; }
 
 /* Pill beside the round mute button, same height and colours. */
 .ns-hint {
@@ -79,7 +86,7 @@
     cursor: pointer;
     transition: color 0.15s;
 }
-.ns-mute svg { width: 1.5rem; height: 1.5rem; } /* same size as the timer text */
+.ns-mute svg { width: 1.5rem; height: 1.5rem; } /* slightly larger than the 1.25rem timer text */
 .ns-mute:hover { color: #4f46e5; }
 .ns-mute[data-muted='true'] { color: #94a3b8; }
 

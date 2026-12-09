@@ -321,3 +321,17 @@ it('gives unranked play a different puzzle and keeps the round seed off the page
     'word search' => ['word-search', WordSearchVerifier::class],
     'name search' => ['name-search', NameSearchVerifier::class],
 ]);
+
+it('shows a How to Play badge only for games that have a guide', function () {
+    $withGuide = Game::factory()->create(['slug' => 'name-search', 'active' => true]);
+    $without = Game::factory()->create(['slug' => 'no-guide-game', 'active' => true]);
+
+    $this->get(route('games.show', $withGuide))
+        ->assertOk()
+        ->assertSee('How to Play')
+        ->assertSee('10 points per letter');
+
+    $this->get(route('games.show', $without))
+        ->assertOk()
+        ->assertDontSee('How to Play');
+});

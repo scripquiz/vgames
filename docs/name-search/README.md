@@ -1,4 +1,4 @@
-# Bible Name Search (`name-search`)
+# Name Search (`name-search`)
 
 The second game on the platform, ported from the standalone PHP page that was dropped into
 `name-search/`. That original page is kept for reference as `original-index.php.txt`.
@@ -26,12 +26,20 @@ Discarded: `config.php`, `config-old.php`, `save_score.php`, `admin*.php`, `logo
 
 ## Scoring (`NameSearchVerifier::points()` and `scoreFor()` in `index.js`, kept in step)
 
-- Ordinary name: length × 10, doubled if found within the first 60 s.
-- JESUS / CHRIST: 300 within 30 s, 150 within 60 s, otherwise 100.
-- Hints: the first is free, and each later hint costs 25.
+- Ordinary name: length × 10.
+- JESUS / CHRIST: 100 each.
+- All names found: +1 for every whole second left.
+- Hints: the first is free, and each later hint costs 50.
 - Hints for JESUS / CHRIST unlock only after 10 names are found.
-- Clean sweep with no hints: +250 if the last name is found within 4 minutes, otherwise +200.
 - The score never goes below 0.
+
+## Server checks
+
+- The time bonus uses the server's clock, less 5 s for network delay, so the saved score can be
+  a little lower than the one shown in the game on a slow connection.
+- Held for review: a move after the time limit, a submission more than 15 s past the limit, 3 names
+  within 1 s, an average under 1.5 s per name, or a claim above what the moves earn.
+- These cannot stop a bot that solves at a human speed. For prize rounds, check the top scores by hand.
 
 ## Changes from the original
 
@@ -40,4 +48,4 @@ Discarded: `config.php`, `config-old.php`, `save_score.php`, `admin*.php`, `logo
   flow and are re-computed server-side from the moves by the verifier.
 - Puzzles come from a seeded generator, so the server can rebuild the exact grid. `Math.random()`
   is no longer used.
-- The completion bonus tiers for 6+ minutes were dropped because of the 5-minute limit.
+- The original's time tiers, doubling and clean-sweep bonus were replaced by the scoring above.

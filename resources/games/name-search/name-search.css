@@ -1,4 +1,4 @@
-/* Bible Name Search — scoped under .ns-root */
+/* Name Search — scoped under .ns-root */
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700&family=Nunito:wght@400;700&display=swap');
 
 .ns-root {
@@ -37,21 +37,7 @@
     font-variant-numeric: tabular-nums;
 }
 .ns-count { justify-self: start; margin-left: 10px; font-weight: 400; }
-.ns-clock { position: relative; }
 .ns-timer--low { color: #dc2626; }
-/* Out of the flow, so showing or hiding it never moves the timer. */
-.ns-bonus {
-    position: absolute;
-    top: 50%;
-    right: calc(100% + 0.35rem);
-    transform: translateY(-50%);
-    padding: 0 0.4rem;
-    border-radius: 999px;
-    background: #f59e0b;
-    color: #fff;
-    font-size: 0.8rem;
-    font-weight: 700;
-}
 .ns-tools { display: flex; justify-self: end; gap: 0.25rem; margin-right: 10px; }
 
 /* Pill beside the round mute button, same height and colours. */
@@ -68,6 +54,7 @@
     font: inherit;
     font-size: 0.9rem;
     font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
     transition: background-color 0.15s, color 0.15s;
 }
@@ -97,7 +84,8 @@
 @media (max-width: 420px) {
     .ns-count { margin-left: 0; }
     .ns-tools { margin-right: 0; }
-    .ns-hint { padding: 0 0.6rem; }
+    .ns-hint { padding: 0 0.5rem; font-size: 0.8rem; }
+    .ns-hint svg { display: none; } /* room for the price in the label */
     .ns-mute { width: 30px; }
 }
 
@@ -133,6 +121,47 @@
     pointer-events: none;
     mix-blend-mode: multiply; /* highlighter effect: letters stay dark under the colour */
 }
+
+/* Points just earned, rising from the found name. */
+.ns-gain {
+    position: absolute;
+    z-index: 1;
+    transform: translate(-50%, -50%);
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background: #2e7d32;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    pointer-events: none;
+    animation: ns-rise 1.2s ease-out forwards;
+}
+/* Points lost to a hint. */
+.ns-gain--loss { background: #c62828; }
+@keyframes ns-rise {
+    60% { opacity: 1; }
+    to { opacity: 0; transform: translate(-50%, -150%); }
+}
+@media (prefers-reduced-motion: reduce) { .ns-gain { animation: none; } }
+
+.ns-rules {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: #64748b;
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.ns-breakdown {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.15rem 1rem;
+    margin: 0.5rem 0;
+    font-size: 0.9rem;
+    text-align: left;
+}
+.ns-breakdown dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
 .ns-note {
     padding: 0.25rem 0.75rem;

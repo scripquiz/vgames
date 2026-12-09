@@ -3,10 +3,31 @@
 @section('content')
     @use('App\Support\Format')
 
+    @php($hasHowToPlay = view()->exists('games.how-to-play.'.$game->slug))
+
     <div class="mx-auto max-w-3xl space-y-6">
         <header>
             <a href="{{ route('home') }}" class="eyebrow transition hover:text-indigo-800">&larr; All games</a>
-            <h1 class="mt-3 text-3xl font-extrabold text-slate-900 sm:text-4xl">{{ $game->name }}</h1>        </header>
+            <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                <h1 class="text-3xl font-extrabold text-slate-900 sm:text-4xl">{{ $game->name }}</h1>
+                @if ($hasHowToPlay)
+                    <button type="button" popovertarget="how-to-play" class="how-to-play-badge">
+                        <svg viewBox="0 0 20 20" fill="currentColor" class="size-4" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm1-11.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a1 1 0 0 1 2 0v5a1 1 0 1 1-2 0V9Z" clip-rule="evenodd" />
+                        </svg>
+                        How to Play
+                    </button>
+                @endif
+            </div>
+        </header>
+
+        @if ($hasHowToPlay)
+            <div id="how-to-play" popover class="mode-help">
+                <h2 class="text-lg font-extrabold text-slate-900">How to play {{ $game->name }}</h2>
+                @include('games.how-to-play.'.$game->slug)
+                <button type="button" popovertarget="how-to-play" popovertargetaction="hide" class="btn btn-primary w-full">Got it</button>
+            </div>
+        @endif
 
         <section class="card flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm text-slate-600">
             @if ($round)
@@ -25,13 +46,11 @@
                 <p data-countdown-done="The round is now live. Reload to play.">
                     The next round starts in
                     <span class="font-mono font-semibold tabular-nums text-slate-900" data-countdown="{{ $next->starts_at->toIso8601String() }}">{{ Format::local($next->starts_at) }}</span>.
-                    You can practise until then.
                 </p>
             @elseif ($next)
                 <p>
                     The next round is on
                     <span class="font-semibold text-slate-900">{{ Format::local($next->starts_at) }}</span>.
-                    You can practise until then.
                 </p>
             @else
                 <p>No round is scheduled right now. You can still practise.</p>

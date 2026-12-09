@@ -219,7 +219,7 @@ php artisan up
 Back up the database (hPanel → Databases → phpMyAdmin → Export) before an update that has migrations.
 
 When the shipped games change, also run `php artisan db:seed --class=GamesSeeder --force`. It resets the
-name, description, active flag, attempts and time limit of Word Search and Bible Name Search to the
+name, description, active flag, attempts and time limit of Word Search and Name Search to the
 values in the code.
 
 After any `.env` change, run `php artisan optimize` again.

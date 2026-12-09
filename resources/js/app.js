@@ -204,6 +204,18 @@ if (mount) {
         button.textContent = 'Start Live attempt';
         mount.appendChild(button);
 
+        // Players read the scoring before they commit an attempt.
+        if (game.rules) {
+            const list = document.createElement('ul');
+            list.className = 'mt-3 space-y-1 text-sm text-slate-600';
+            for (const rule of game.rules) {
+                const item = document.createElement('li');
+                item.textContent = rule;
+                list.appendChild(item);
+            }
+            mount.appendChild(list);
+        }
+
         button.addEventListener('click', async () => {
             button.disabled = true;
             // A stray tap on a tab would abandon the attempt.

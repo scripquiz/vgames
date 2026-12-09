@@ -1,0 +1,58 @@
+Use one rule for each thing, with no time tiers or doubling, so a player can understand it before pressing Start. No code has been changed.
+
+Suggested scoring
+
+┌──────────────────────┬───────────────────────────┐
+│     What you do      │          Points           │
+├──────────────────────┼───────────────────────────┤
+│ Find a name          │ 10 per letter             │
+├──────────────────────┼───────────────────────────┤
+│ Find JESUS or CHRIST │ 100 each                  │
+├──────────────────────┼───────────────────────────┤
+│ Find all the names   │ +1 for every second left  │
+├──────────────────────┼───────────────────────────┤
+│ Use a hint           │ First free, then −50 each │
+└──────────────────────┴───────────────────────────┘
+
+On screen it could read:
+
+Longer names score more. JESUS and CHRIST are worth 100.
+Find them all, and every second left is a bonus point.
+One free hint, then 50 points each.
+
+Examples (5-minute limit)
+
+┌─────────────────────────────────────────┬───────────────────────┬───────┐
+│                  Game                   │      Calculation      │ Score │
+├─────────────────────────────────────────┼───────────────────────┼───────┤
+│ All found in 3:00, 1 hint               │ 430 + 200 + 120       │ 750   │
+├─────────────────────────────────────────┼───────────────────────┼───────┤
+│ All found in 3:00, 3 hints              │ 430 + 200 + 120 − 100 │ 650   │
+├─────────────────────────────────────────┼───────────────────────┼───────┤
+│ All found in 1:30, no hints             │ 430 + 200 + 210       │ 840   │
+├─────────────────────────────────────────┼───────────────────────┼───────┤
+│ Time ran out, missed two 5-letter names │ 330 + 200             │ 530   │
+└─────────────────────────────────────────┴───────────────────────┴───────┘
+
+Why this is better
+- Every second counts, with no sudden drops at 30 s, 60 s or 4 minutes.
+- "Free hint" means free, because there is no hidden bonus to lose.
+- Finding a special name early no longer decides the game.
+- Finishing matters, since only a full grid earns the time bonus.
+
+Making it user friendly
+- Show those three lines on the Start screen.
+- Show the points as each name is found, such as +50.
+- Label the button Hint (free), then Hint (−50).
+- Remove the ×2 badge.
+- At the end, show the breakdown: names, special names, time bonus, hints and total.
+
+Making it robust
+- Let the server decide the time. Calculate the time bonus from the server's clock, allowing a few seconds for network delay. Faking a shorter time would then gain very little.
+- Enforce the time limit on the server.
+- Flag impossible play for you to review, such as many finds at the same instant.
+- Keep one source of truth. The browser and server must use the same formula, with tests running the same examples against it.
+
+This won't stop every cheat. The browser holds the puzzle, so a bot could still solve it at a human-looking speed. For prize rounds, check the top scores by hand.
+
+If you're happy with these numbers, I can implement them. It's best released between rounds.

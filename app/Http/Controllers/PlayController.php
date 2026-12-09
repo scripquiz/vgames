@@ -118,7 +118,7 @@ class PlayController extends Controller
         }
 
         if ($verifier = $game->verifierInstance()) {
-            $result = $verifier->verify($round, $score, $duration, $data['moves'] ?? null, $session->seed);
+            $result = $verifier->verify($round, $score, $duration, $data['moves'] ?? null, $session->seed, $elapsedMs);
             $score = $result->score ?? $score;
             $verified = $result->verified;
             if ($result->flag) {

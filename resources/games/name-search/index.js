@@ -1,4 +1,4 @@
-// Bible Name Search — game module for the Viviliam Games loader.
+// Name Search — game module for the Viviliam Games loader.
 // Contract: init(el, ctx) / destroy(); ctx = {seed, layoutSeed?, mode, config, onFinish}.
 // seed picks the round's names; layoutSeed re-places them per attempt.
 // The names are hidden: the player finds them in the grid, and may ask for hints.
@@ -19,7 +19,8 @@ const MUTE_KEY = 'vgames.name-search.muted';
 /** Names found before hints may reveal JESUS or CHRIST. Keep in step with NameSearchVerifier. */
 export const SPECIAL_HINT_UNLOCK = 10;
 const HINT_MS = 3000;
-const DOUBLE_MS = 60000;
+const SPECIAL_POINTS = 100;
+const HINT_COST = 50;
 
 let state = null;
 
@@ -38,30 +39,33 @@ function h(tag, className, text) {
     return node;
 }
 
+/** The scoring in the player's words, shown before and during a game. */
+export const rules = [
+    `Longer names score more. JESUS and CHRIST are worth ${SPECIAL_POINTS}.`,
+    'Find them all, and every second left is a bonus point.',
+    `One free hint, then ${HINT_COST} points each.`,
+];
+
+const wordPoints = (word) => (isSpecial(word) ? SPECIAL_POINTS : word.length * 10);
+
 /**
  * Mirrors NameSearchVerifier::points() in PHP: keep both in step or genuine scores get flagged.
- * JESUS / CHRIST: 300 under 30 s, 150 under 60 s, else 100. Other names: 10 per letter,
- * doubled under 60 s. The first distinct hint is free, each further one costs 25.
- * Finding every name with no hints adds 250 if done within 4 minutes, else 200.
+ * 10 per letter, but JESUS and CHRIST are 100 each. Finding every name adds 1 per whole second
+ * left. The first distinct hint is free, each further one costs 50. Never below zero.
  *
  * @param {{w: string, t: number}[]} finds in order
  */
-export function scoreFor(finds, distinctHints, completed) {
-    let points = 0;
-    let last = 0;
-    for (const { w, t } of finds) {
-        if (isSpecial(w)) {
-            points += t < 30000 ? 300 : (t < 60000 ? 150 : 100);
-        } else {
-            points += w.length * 10 * (t < 60000 ? 2 : 1);
-        }
-        last = t;
+export function scoreFor(finds, distinctHints, completed, timeLimitMs) {
+    let names = 0;
+    let specials = 0;
+    for (const { w } of finds) {
+        if (isSpecial(w)) specials += wordPoints(w);
+        else names += wordPoints(w);
     }
-    points -= Math.max(0, distinctHints - 1) * 25;
-    if (completed && finds.length > 0 && distinctHints === 0) {
-        points += last <= 240000 ? 250 : 200;
-    }
-    return Math.max(0, points);
+    const last = finds.length > 0 ? finds[finds.length - 1].t : 0;
+    const timeBonus = completed && finds.length > 0 ? Math.max(0, Math.floor((timeLimitMs - last) / 1000)) : 0;
+    const hintCost = Math.max(0, distinctHints - 1) * HINT_COST;
+    return { names, specials, timeBonus, hintCost, total: Math.max(0, names + specials + timeBonus - hintCost) };
 }
 
 export function init(el, ctx) {
@@ -98,13 +102,15 @@ export function init(el, ctx) {
     const count = h('span', 'ns-count');
     const clockWrap = h('span', 'ns-clock');
     const timer = h('span', 'ns-timer', clock(timeLimitMs));
-    const bonus = h('span', 'ns-bonus', '×2');
-    bonus.title = 'Points are doubled in the first minute';
-    clockWrap.append(timer, bonus);
+    clockWrap.append(timer);
     const tools = h('span', 'ns-tools');
     const hintBtn = h('button', 'ns-hint');
-    hintBtn.innerHTML = `${hintIcon()}<span>Hint</span>`;
+    hintBtn.innerHTML = `${hintIcon()}<span></span>`;
     hintBtn.type = 'button';
+    const renderHint = () => {
+        hintBtn.lastElementChild.textContent = s.hinted.size === 0 ? 'Hint (free)' : `Hint (−${HINT_COST})`;
+    };
+    renderHint();
     const mute = h('button', 'ns-mute');
     mute.type = 'button';
     tools.append(hintBtn, mute);
@@ -145,7 +151,10 @@ export function init(el, ctx) {
     overlay.hidden = true;
     board.append(grid, overlay);
 
-    root.append(bar, board,note, h('div', 'ns-fade'), list, h('div', 'ns-fade'));
+    const help = h('ul', 'ns-rules');
+    for (const rule of rules) help.appendChild(h('li', '', rule));
+
+    root.append(bar, board,note, h('div', 'ns-fade'), list, h('div', 'ns-fade'), help);
     s.root = root;
 
     const renderCount = () => { count.textContent = `${s.found.size} / ${playable.size}`; };
@@ -227,8 +236,10 @@ export function init(el, ctx) {
         if (!s.hinted.has(word)) {
             s.hinted.add(word);
             s.moves.push({ h: word, t: now() });
-            if (s.hinted.size > 1) showNote('Hint used: −25 points');
-            else showNote('First hint is free');
+            const [h1, k1, h2, k2] = playable.get(word).cells;
+            if (s.hinted.size > 1) showGain(-HINT_COST, h1, k1, h2, k2);
+            else showNote(`First hint is free. More hints cost ${HINT_COST} points each.`);
+            renderHint();
         }
         clearHint();
         const [r1, c1, r2, c2] = playable.get(word).cells;
@@ -242,6 +253,16 @@ export function init(el, ctx) {
         return node?.classList.contains('ns-cell') && grid.contains(node) ? node : null;
     };
     const coords = (cell) => [Number(cell.dataset.r), Number(cell.dataset.c)];
+
+    /** Floats the points just earned over the middle of the found name. */
+    const showGain = (points, r1, c1, r2, c2) => {
+        const gain = h('div', points < 0 ? 'ns-gain ns-gain--loss' : 'ns-gain', points < 0 ? `−${-points}` : `+${points}`);
+        gain.style.left = `${((c1 + c2 + 1) / 2) * cellSize}px`;
+        gain.style.top = `${((r1 + r2 + 1) / 2) * cellSize}px`;
+        grid.appendChild(gain);
+        const timeout = setTimeout(() => gain.remove(), 1200);
+        s.cleanups.push(() => clearTimeout(timeout));
+    };
 
     const tryWord = (r1, c1, r2, c2) => {
         const path = lineCells(r1, c1, r2, c2);
@@ -262,6 +283,7 @@ export function init(el, ctx) {
         slot.textContent = word;
         slot.classList.add('ns-word--found');
         renderCount();
+        showGain(wordPoints(word), r1, c1, r2, c2);
         if (cells[r1][c1].classList.contains('ns-cell--hint')) clearHint();
 
         if (s.found.size === playable.size) {
@@ -310,7 +332,6 @@ export function init(el, ctx) {
         const left = timeLimitMs - elapsed;
         timer.textContent = clock(left);
         timer.classList.toggle('ns-timer--low', left <= 60000);
-        bonus.hidden = elapsed >= DOUBLE_MS;
         if (left <= 0) finish(false);
     };
     s.timer = setInterval(tick, 250);
@@ -329,11 +350,11 @@ export function init(el, ctx) {
         clearHint();
         s.drag = null;
         dragLine.hidden = true;
-        bonus.hidden = true;
         hintBtn.disabled = true;
         root.classList.add('ns-root--done');
         const durationMs = now();
-        const points = scoreFor(s.finds, s.hinted.size, completed);
+        const score = scoreFor(s.finds, s.hinted.size, completed, timeLimitMs);
+        const points = score.total;
         timer.textContent = clock(completed ? durationMs : 0);
 
         // Reveal the names that were missed.
@@ -360,6 +381,16 @@ export function init(el, ctx) {
         message.replaceChildren(close);
         message.appendChild(h('p', 'ns-message__title', completed ? 'Well done! All names found 🎉' : "Time's up! Game Over!!"));
         message.appendChild(h('p', 'ns-message__points', `${points.toLocaleString()} points`));
+        const breakdown = h('dl', 'ns-breakdown');
+        for (const [label, value] of [
+            ['Names', score.names],
+            ['JESUS and CHRIST', score.specials],
+            ['Time bonus', score.timeBonus],
+            ['Hints', -score.hintCost],
+        ]) {
+            breakdown.append(h('dt', '', label), h('dd', '', value.toLocaleString()));
+        }
+        message.appendChild(breakdown);
         message.appendChild(result);
         overlay.appendChild(message);
 

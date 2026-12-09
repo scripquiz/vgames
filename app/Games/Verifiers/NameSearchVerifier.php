@@ -7,9 +7,10 @@ use App\Games\VerificationResult;
 use App\Models\Round;
 
 /**
- * Bible Name Search: rebuilds the round's grid from its seed (a PHP port of
+ * Name Search: rebuilds the round's grid from its seed (a PHP port of
  * resources/games/name-search/generator.js; keep both in step) and replays every
- * found name and hint. The verified score is recomputed from the moves (see points()).
+ * found name and hint. The verified score is recomputed from the moves (see points()),
+ * with the time bonus held to the server's clock.
  */
 class NameSearchVerifier implements Verifier
 {
@@ -24,6 +25,29 @@ class NameSearchVerifier implements Verifier
     public const MIN_MS_PER_WORD = 1500;
 
     public const MAX_MOVES = 200;
+
+    /** Seconds, used when the game has no config.time_limit. Keep in step with index.js. */
+    public const DEFAULT_TIME_LIMIT = 300;
+
+    /** Keep in step with index.js. */
+    public const SPECIAL_POINTS = 100;
+
+    /** Keep in step with index.js. */
+    public const HINT_COST = 50;
+
+    /** Time between start and submit that is put down to the network, not to play. */
+    public const NETWORK_ALLOWANCE_MS = 5000;
+
+    /** The browser checks its clock a few times a second, so a last move can land just past the limit. */
+    public const TIMER_SLACK_MS = 2000;
+
+    /** How long after the limit a submission may still arrive. */
+    public const LATE_SUBMIT_GRACE_MS = 15000;
+
+    /** This many names found within BURST_MS of each other is not humanly possible. */
+    public const BURST_FINDS = 3;
+
+    public const BURST_MS = 1000;
 
     /** Ordinary names per length; JESUS and CHRIST fill the third 5- and 6-letter slots (12 names in all). */
     private const QUOTA = [[3, 3], [4, 3], [5, 2], [6, 2]];
@@ -45,8 +69,13 @@ class NameSearchVerifier implements Verifier
 
     private int $state = 0;
 
-    public function verify(Round $round, int $score, int $durationMs, ?array $moves, ?string $layoutSeed = null): VerificationResult
+    public function verify(Round $round, int $score, int $durationMs, ?array $moves, ?string $layoutSeed = null, ?int $elapsedMs = null): VerificationResult
     {
+        $timeLimitMs = (int) ($round->game->config['time_limit'] ?? self::DEFAULT_TIME_LIMIT) * 1000;
+        if ($elapsedMs !== null && $elapsedMs > $timeLimitMs + self::LATE_SUBMIT_GRACE_MS) {
+            return VerificationResult::flag("Submitted {$elapsedMs}ms after start, past the time limit.");
+        }
+
         $puzzle = $this->generate((string) $round->seed, $layoutSeed);
         $playable = [];
         foreach ($puzzle['placed'] as $p) {
@@ -72,6 +101,9 @@ class NameSearchVerifier implements Verifier
                 return VerificationResult::flag("{$label} has an impossible time.");
             }
             $prevT = $t;
+            if ($t > $timeLimitMs + self::TIMER_SLACK_MS) {
+                return VerificationResult::flag("{$label} is after the time limit.");
+            }
 
             if (is_array($move) && array_key_exists('h', $move)) {
                 $word = $move['h'];
@@ -102,38 +134,47 @@ class NameSearchVerifier implements Verifier
             return VerificationResult::flag("{$valid} names in {$durationMs}ms is implausibly fast.");
         }
 
-        $points = self::points($finds, count($hints), $valid === count($playable));
-        if ($score > $points) {
-            return VerificationResult::flag("Claimed {$score} points but the moves earn {$points}.");
+        for ($i = self::BURST_FINDS - 1; $i < $valid; $i++) {
+            if ($finds[$i][1] - $finds[$i - self::BURST_FINDS + 1][1] < self::BURST_MS) {
+                return VerificationResult::flag(self::BURST_FINDS.' names were found at almost the same instant.');
+            }
         }
 
-        return VerificationResult::verified($points);
+        $completed = $valid === count($playable);
+        $claimable = self::points($finds, count($hints), $completed, $timeLimitMs);
+        if ($score > $claimable) {
+            return VerificationResult::flag("Claimed {$score} points but the moves earn {$claimable}.");
+        }
+
+        // A slow network must not look like cheating, so only the awarded score uses the server's clock.
+        $finishMs = $finds === [] ? 0 : $finds[$valid - 1][1];
+        if ($elapsedMs !== null) {
+            $finishMs = max($finishMs, $elapsedMs - self::NETWORK_ALLOWANCE_MS);
+        }
+
+        return VerificationResult::verified(self::points($finds, count($hints), $completed, $timeLimitMs, $finishMs));
     }
 
     /**
-     * Mirrors scoreFor() in index.js (scoring from the original game, see docs/name-search/README.md).
-     * JESUS / CHRIST: 300 under 30 s, 150 under 60 s, else 100. Other names: 10 per letter,
-     * doubled under 60 s. The first distinct hint is free, each further one costs 25.
-     * Finding every name with no hints adds 250 if done within 4 minutes, else 200.
+     * Mirrors scoreFor() in index.js (see docs/name-search/README.md).
+     * 10 per letter, but JESUS and CHRIST are 100 each. Finding every name adds 1 per whole
+     * second left. The first distinct hint is free, each further one costs 50. Never below zero.
      *
      * @param  list<array{0: string, 1: int}>  $finds  [name, ms since start] in order
+     * @param  int|null  $finishMs  when the last name was found, if not the last find's own time
      */
-    public static function points(array $finds, int $distinctHints, bool $completed): int
+    public static function points(array $finds, int $distinctHints, bool $completed, int $timeLimitMs = self::DEFAULT_TIME_LIMIT * 1000, ?int $finishMs = null): int
     {
         $points = 0;
         $last = 0;
         foreach ($finds as [$word, $t]) {
-            if (in_array($word, self::SPECIALS, true)) {
-                $points += $t < 30000 ? 300 : ($t < 60000 ? 150 : 100);
-            } else {
-                $points += strlen($word) * 10 * ($t < 60000 ? 2 : 1);
-            }
+            $points += in_array($word, self::SPECIALS, true) ? self::SPECIAL_POINTS : strlen($word) * 10;
             $last = $t;
         }
-        $points -= max(0, $distinctHints - 1) * 25;
-        if ($completed && $finds !== [] && $distinctHints === 0) {
-            $points += $last <= 240000 ? 250 : 200;
+        if ($completed && $finds !== []) {
+            $points += max(0, intdiv($timeLimitMs - ($finishMs ?? $last), 1000));
         }
+        $points -= max(0, $distinctHints - 1) * self::HINT_COST;
 
         return max(0, $points);
     }

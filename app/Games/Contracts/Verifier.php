@@ -15,8 +15,9 @@ interface Verifier
     /**
      * @param  array<mixed>|null  $moves  the client's moves payload
      * @param  string|null  $layoutSeed  the play session's own seed, for games that vary the layout per attempt
+     * @param  int|null  $elapsedMs  time since the play session started, by the server's clock
      */
-    public function verify(Round $round, int $score, int $durationMs, ?array $moves, ?string $layoutSeed = null): VerificationResult;
+    public function verify(Round $round, int $score, int $durationMs, ?array $moves, ?string $layoutSeed = null, ?int $elapsedMs = null): VerificationResult;
 
     /** Identifies the puzzle a seed produces: seeds with the same key ask for the same words. */
     public function puzzleKey(string $seed, ?int $puzzleId = null): string;

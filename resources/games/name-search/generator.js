@@ -1,4 +1,4 @@
-// Pure, seeded puzzle generation for Bible Name Search.
+// Pure, seeded puzzle generation for Name Search.
 // Mirrored in PHP by App\Games\Verifiers\NameSearchVerifier — keep both in step.
 
 import { createRng } from '../word-search/generator.js';

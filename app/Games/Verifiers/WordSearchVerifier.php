@@ -37,7 +37,7 @@ class WordSearchVerifier implements Verifier
 
     private int $state = 0;
 
-    public function verify(Round $round, int $score, int $durationMs, ?array $moves, ?string $layoutSeed = null): VerificationResult
+    public function verify(Round $round, int $score, int $durationMs, ?array $moves, ?string $layoutSeed = null, ?int $elapsedMs = null): VerificationResult
     {
         $puzzle = $this->generate((string) $round->seed, $layoutSeed, puzzleId: $round->puzzle_id);
         $playable = [];

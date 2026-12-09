@@ -62,14 +62,14 @@ Last session: 2026-12-07. The full plan is in `PLAN.md`.
 - The time limit is now **5 minutes** (`time_limit` 300 in `GamesSeeder`; the fallback is 300 in both JS and PHP). Re-run `php artisan db:seed --class=GamesSeeder` locally and on the server so the existing row is updated.
 - The logos from the old folder are in `public/images/` (`vlogo.png`, `vlogo-dark.png`, `vlogo-favicon.png`) and are not wired in yet. The word-list helper is `docs/word-search/words.html`; it could later become a Filament admin tool.
 
-## Bible Name Search (second game, slug `name-search`; integrated 2026-12-07, uncommitted)
+## Name Search (second game, slug `name-search`; integrated 2026-12-07, uncommitted)
 - Ported from the standalone PHP page the owner dropped into `name-search/`. That folder has been deleted; its `config.php` (DB credentials), `save_score.php` and admin pages were **not** moved.
 - Client: `resources/games/name-search/` (`index.js`, `generator.js`, `names.json`, CSS, `sounds/`). Images are in `public/images/name-search/`. Server: `app/Games/Verifiers/NameSearchVerifier.php`. Tests: `tests/Feature/NameSearchVerifierTest.php`.
 - 9×9 grid, 12 names (JESUS and CHRIST plus 10 more), 5-min limit, 1 attempt. The rules, scoring and changes from the original are in `docs/name-search/README.md`.
 - **Keep the two in step:** `generator.js`/`names.json` against the PHP port, and `scoreFor()` against `NameSearchVerifier::points()`. Parity checked; all 2000 sweep seeds place 12 names.
 
 ## Next step
-1. The server needs a cron for `php artisan schedule:run`. Owner: review and commit the Word Search speed scoring, the 5-min limit and Bible Name Search (163 tests green), then re-run `GamesSeeder` locally and on the server. The `wordwipe/` deletions are still unstaged.
+1. The server needs a cron for `php artisan schedule:run`. Owner: review and commit the Word Search speed scoring, the 5-min limit and Name Search (163 tests green), then re-run `GamesSeeder` locally and on the server. The `wordwipe/` deletions are still unstaged.
 2. Check on a real phone: the home page, a game page, the leaderboards, the profile, and PWA install.
 3. Phase 4 per `PLAN.md` §7.
 

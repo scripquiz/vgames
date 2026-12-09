@@ -100,14 +100,6 @@ if (mount) {
         return p;
     }
 
-    // The page renders [data-signup] for logged-out visitors only.
-    function promptSignUp() {
-        const prompt = document.querySelector('[data-signup]')?.cloneNode(true);
-        if (!prompt) return;
-        prompt.classList.add('mt-3', 'text-center');
-        mount.appendChild(prompt);
-    }
-
     function setAttemptsLeft(n) {
         const span = document.querySelector('[data-attempts-left] span.font-semibold');
         if (span && Number.isInteger(n)) span.textContent = n;
@@ -171,7 +163,6 @@ if (mount) {
                     await ctx.onFinish(result);
                     if (ctx.mode === 'ranked') offerPractice();
                     else offerReplay();
-                    promptSignUp();
                 },
             });
         };

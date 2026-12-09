@@ -46,7 +46,7 @@ it('offers practice for a game with no round scheduled', function () {
 
     $this->get('/')
         ->assertOk()
-        ->assertSeeInOrder(['Practice', 'Idle Puzzle', 'Next round not scheduled yet', 'Play']);
+        ->assertSeeInOrder(['Practice', 'Idle Puzzle', 'Not scheduled yet', 'Play']);
 });
 
 it('lists live games first, then the soonest next round, then unscheduled games', function () {

@@ -20,7 +20,7 @@
                 @enderror
             </div>
 
-            <x-field name="mobile" label="Mobile number" type="tel" autocomplete="tel-national" required
+            <x-field name="mobile" label="Mobile number" type="tel" autocomplete="tel-national"
                 hint="Without the country code, e.g. 98765 43210." />
             <x-field name="password" label="Password" type="password" autocomplete="new-password" required />
             <x-field name="password_confirmation" label="Confirm password" type="password" autocomplete="new-password" required />

@@ -57,9 +57,9 @@
             @endif
         </section>
 
-        {{-- Every logged-out visitor. app.js repeats it when a game ends. --}}
+        {{-- Every logged-out visitor. --}}
         @guest
-            <div data-signup class="notice border-indigo-200 bg-indigo-50/80 text-indigo-900">
+            <div class="notice border-indigo-200 bg-indigo-50/80 text-indigo-900">
                 <a href="{{ route('register') }}" class="font-semibold underline underline-offset-4">Sign up</a>
                 to compete against other players
             </div>

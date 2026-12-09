@@ -15,7 +15,7 @@ it('blocks rejected and banned players from signing in', function (string $state
     User::factory()->{$state}()->create(['email' => 'p@example.com', 'password' => 'Secret-pass-123']);
 
     $this->post('/login', ['email' => 'p@example.com', 'password' => 'Secret-pass-123'])
-        ->assertSessionHasErrors('email');
+        ->assertSessionHasErrors(['email' => UserStatus::from($state)->loginBlockedMessage()]);
 
     $this->assertGuest();
 })->with(['rejected', 'banned']);

@@ -40,6 +40,14 @@ it('registers a pending player with an E.164 mobile and sends verification mail'
     Notification::assertSentTo($user, VerifyEmail::class);
 });
 
+it('registers a player without a mobile number', function () {
+    Notification::fake();
+
+    $this->post('/register', registrationData(['mobile' => '']))->assertSessionHasNoErrors();
+
+    expect(User::sole()->mobile_e164)->toBeNull();
+});
+
 it('rejects invalid registrations', function (array $overrides, string $field) {
     $this->post('/register', registrationData($overrides))->assertSessionHasErrors($field);
 

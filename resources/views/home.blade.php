@@ -83,7 +83,7 @@
                                     Next live:
                                     <span class="mt-0.5 block text-sm font-semibold text-slate-900">{{ Format::local($round->starts_at) }}</span>
                                 @else
-                                    Next round not scheduled yet
+                                    Not scheduled yet
                                 @endif
                             </p>
                             <span class="btn btn-primary px-4 py-2 group-hover:bg-indigo-600">

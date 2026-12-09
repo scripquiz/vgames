@@ -2,6 +2,7 @@
 
 use App\Enums\Role;
 use App\Filament\Resources\ActivityLog\ActivityResource;
+use App\Filament\Resources\ActivityLog\Pages\ListActivities;
 use App\Models\User;
 use Spatie\Activitylog\Models\Activity;
 
@@ -43,4 +44,33 @@ it('formats change lines for nulls, booleans and new fields', function () {
         'leaderboard_name: ∅ → Star',
         'status: approved',
     ]);
+});
+
+it('lists activity whose subject model no longer exists', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    $activity = Activity::query()->create([
+        'log_name' => 'default',
+        'description' => 'updated',
+        'subject_type' => 'App\Models\ScheduleSlot',
+        'subject_id' => 1,
+    ]);
+
+    $record = ActivityResource::getEloquentQuery()->findOrFail($activity->id);
+
+    expect(ActivityResource::subjectLabel($record))->toBe('ScheduleSlot #1');
+});
+
+it('lets only super admins check the activity log size', function () {
+    activity()->log('something');
+
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    Livewire\Livewire::test(ListActivities::class)
+        ->assertActionVisible('checkLogSize')
+        ->callAction('checkLogSize')
+        ->assertNotified('Activity log size');
+
+    $this->actingAs(adminUser());
+    Livewire\Livewire::test(ListActivities::class)
+        ->assertActionHidden('checkLogSize');
 });

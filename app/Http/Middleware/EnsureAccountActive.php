@@ -23,7 +23,7 @@ class EnsureAccountActive
             $request->session()->regenerateToken();
 
             return redirect()->route('login')->withErrors([
-                'email' => 'This account cannot sign in. Contact support if you think this is a mistake.',
+                'email' => $user->status->loginBlockedMessage(),
             ]);
         }
 

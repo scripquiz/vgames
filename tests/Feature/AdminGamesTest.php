@@ -174,3 +174,19 @@ it('saves the rules text and logs the settings change', function () {
     expect($log->causer_id)->toBe($admin->id)
         ->and($log->properties['attributes'])->toBe(['rules' => "Play fair.\n\nHave fun."]);
 });
+
+it('re-adds only the missing built-in games and leaves existing ones untouched', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    $this->seed(GamesSeeder::class);
+    Game::query()->where('slug', 'name-search')->delete();
+    Game::query()->where('slug', 'word-search')->update(['attempts_per_round' => 3]);
+
+    Livewire::test(ListGames::class)
+        ->callAction('addMissingGames')
+        ->assertNotified();
+
+    expect(Game::query()->where('slug', 'name-search')->exists())->toBeTrue()
+        ->and(Game::query()->count())->toBe(3)
+        ->and(Game::query()->where('slug', 'word-search')->value('attempts_per_round'))->toBe(3);
+});

@@ -35,13 +35,12 @@ class UserForm
                             ->required(),
                         TextInput::make('mobile_e164')->label('Mobile (international format)')
                             ->tel()
-                            ->required()
                             ->placeholder('+919876543210')
                             ->rules(fn (?User $record): array => [
                                 (new Phone)->international()->mobile(),
                                 Rule::unique('users', 'mobile_e164')->ignore($record?->id),
                             ])
-                            ->dehydrateStateUsing(fn (string $state): string => (new PhoneNumber($state))->formatE164()),
+                            ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? (new PhoneNumber($state))->formatE164() : null),
                         TextInput::make('leaderboard_name')->label('Leaderboard name')
                             ->maxLength(30)
                             ->rules(fn (?User $record): array => [new LeaderboardName($record?->id)])

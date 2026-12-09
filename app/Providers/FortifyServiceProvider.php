@@ -55,7 +55,7 @@ class FortifyServiceProvider extends ServiceProvider
 
             if (! $user->status->canLogin()) {
                 throw ValidationException::withMessages([
-                    Fortify::username() => 'This account cannot sign in. Contact support if you think this is a mistake.',
+                    Fortify::username() => $user->status->loginBlockedMessage(),
                 ]);
             }
 

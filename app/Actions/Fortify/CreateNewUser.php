@@ -32,21 +32,25 @@ class CreateNewUser implements CreatesNewUsers
             'full_name' => ['required', 'string', 'min:2', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
             'country' => ['required', 'string', 'size:2', Rule::in(Countries::codes())],
-            'mobile' => ['required', 'string', 'max:32', (new Phone)->countryField('country')->mobile()],
+            'mobile' => ['nullable', 'string', 'max:32', (new Phone)->countryField('country')->mobile()],
             'password' => $this->passwordRules(),
             'privacy' => ['accepted'],
         ], [
             'privacy.accepted' => 'You must accept the privacy policy and terms.',
         ])->validate();
 
-        $mobile = (new PhoneNumber($input['mobile'], $input['country']))->formatE164();
+        $mobile = null;
 
-        // Keyed as "mobile" so the error shows under the form field.
-        Validator::make(['mobile' => $mobile], [
-            'mobile' => [Rule::unique(User::class, 'mobile_e164')],
-        ], [
-            'mobile.unique' => 'This mobile number is already registered.',
-        ])->validate();
+        if (filled($input['mobile'] ?? null)) {
+            $mobile = (new PhoneNumber($input['mobile'], $input['country']))->formatE164();
+
+            // Keyed as "mobile" so the error shows under the form field.
+            Validator::make(['mobile' => $mobile], [
+                'mobile' => [Rule::unique(User::class, 'mobile_e164')],
+            ], [
+                'mobile.unique' => 'This mobile number is already registered.',
+            ])->validate();
+        }
 
         $user = new User([
             'full_name' => trim($input['full_name']),

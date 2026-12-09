@@ -72,7 +72,7 @@ class ActivityResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery()->with(['causer', 'subject']);
+        $query = parent::getEloquentQuery()->with('causer');
         $user = auth()->user();
 
         if (! $user instanceof User || ! $user->hasRole(Role::SuperAdmin->value)) {
@@ -147,7 +147,7 @@ class ActivityResource extends Resource
         }
 
         $type = class_basename($record->subject_type);
-        $subject = $record->subject;
+        $subject = class_exists($record->subject_type) ? $record->subject : null;
 
         return $subject instanceof User
             ? "{$type}: {$subject->full_name} (#{$subject->getKey()})"

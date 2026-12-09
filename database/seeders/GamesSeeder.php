@@ -18,37 +18,68 @@ class GamesSeeder extends Seeder
 {
     public function run(): void
     {
-        Game::updateOrCreate(['slug' => 'word-search'], [
-            'name' => 'Word Search',
-            'description' => 'Find every hidden word in the grid before the clock runs out. Words run in any direction, including backwards and diagonally.',
-            'active' => true,
-            'sort_direction' => SortDirection::Desc,
-            'score_rule' => ScoreRule::First,
-            'attempts_per_round' => 1,
-            'config' => ['time_limit' => 300],
-            'verifier' => WordSearchVerifier::class,
-        ]);
+        foreach (self::definitions() as $slug => $attributes) {
+            Game::updateOrCreate(['slug' => $slug], $attributes);
+        }
+    }
 
-        Game::updateOrCreate(['slug' => 'name-search'], [
-            'name' => 'Name Search',
-            'description' => 'Find JESUS, CHRIST and eight more Bible names hidden in the grid. Longer names score more, and finding them all earns a point for every second left.',
-            'active' => true,
-            'sort_direction' => SortDirection::Desc,
-            'score_rule' => ScoreRule::First,
-            'attempts_per_round' => 1,
-            'config' => ['time_limit' => 300],
-            'verifier' => NameSearchVerifier::class,
-        ]);
+    /**
+     * Creates only the shipped games that are missing, leaving existing games
+     * (and any admin edits to them) untouched.
+     *
+     * @return list<string> Names of the games that were created.
+     */
+    public static function createMissing(): array
+    {
+        $created = [];
 
-        Game::updateOrCreate(['slug' => 'flip-and-pair'], [
-            'name' => 'Flip and Pair',
-            'description' => 'Flip the cards and match all twelve pairs of disciples. Chain matches for a combo bonus, and steer clear of the thirty pieces of silver.',
-            'active' => true,
-            'sort_direction' => SortDirection::Desc,
-            'score_rule' => ScoreRule::First,
-            'attempts_per_round' => 1,
-            'config' => ['time_limit' => 300],
-            'verifier' => FlipAndPairVerifier::class,
-        ]);
+        foreach (self::definitions() as $slug => $attributes) {
+            $game = Game::firstOrCreate(['slug' => $slug], $attributes);
+
+            if ($game->wasRecentlyCreated) {
+                $created[] = $game->name;
+            }
+        }
+
+        return $created;
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    public static function definitions(): array
+    {
+        return [
+            'word-search' => [
+                'name' => 'Word Search',
+                'description' => 'Find every hidden word in the grid before the clock runs out. Words run in any direction, including backwards and diagonally.',
+                'active' => true,
+                'sort_direction' => SortDirection::Desc,
+                'score_rule' => ScoreRule::First,
+                'attempts_per_round' => 1,
+                'config' => ['time_limit' => 300],
+                'verifier' => WordSearchVerifier::class,
+            ],
+            'name-search' => [
+                'name' => 'Name Search',
+                'description' => 'Find JESUS, CHRIST and eight more Bible names hidden in the grid. Longer names score more, and finding them all earns a point for every second left.',
+                'active' => true,
+                'sort_direction' => SortDirection::Desc,
+                'score_rule' => ScoreRule::First,
+                'attempts_per_round' => 1,
+                'config' => ['time_limit' => 300],
+                'verifier' => NameSearchVerifier::class,
+            ],
+            'flip-and-pair' => [
+                'name' => 'Flip and Pair',
+                'description' => 'Flip the cards and match all twelve pairs of disciples. Chain matches for a combo bonus, and steer clear of the thirty pieces of silver.',
+                'active' => true,
+                'sort_direction' => SortDirection::Desc,
+                'score_rule' => ScoreRule::First,
+                'attempts_per_round' => 1,
+                'config' => ['time_limit' => 300],
+                'verifier' => FlipAndPairVerifier::class,
+            ],
+        ];
     }
 }

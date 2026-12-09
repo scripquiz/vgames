@@ -22,7 +22,7 @@
             <dl class="mt-6 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
                 <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-100">
                     <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Mobile</dt>
-                    <dd class="mt-1 font-medium text-slate-900">{{ $user->mobile_e164 }}</dd>
+                    <dd class="mt-1 font-medium text-slate-900">{{ $user->mobile_e164 ?? 'Not provided' }}</dd>
                 </div>
                 <div class="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-100">
                     <dt class="text-xs font-medium uppercase tracking-wider text-slate-500">Country</dt>

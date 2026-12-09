@@ -19,7 +19,7 @@
                     Round ends in
                     <span class="font-mono font-semibold tabular-nums text-slate-900" data-countdown="{{ $round->ends_at->toIso8601String() }}">{{ Format::local($round->ends_at) }}</span>
                 </p>
-                @if ($mode === 'ranked')
+                @if ($canPlayLive)
                     <p data-attempts-left class="rounded-full bg-slate-900/5 px-3 py-1">
                         <span class="font-semibold text-slate-900">{{ $attemptsLeft }}</span>
                         {{ Str::plural('attempt', $attemptsLeft) }} left
@@ -63,6 +63,19 @@
             <div data-live-only class="notice border-amber-200 bg-amber-50/80 text-amber-900">
                 You get one attempt. It is used as soon as you press Start, so don't refresh or leave the page.
             </div>
+        @endif
+
+        {{-- Only players who can play Live have a choice. app.js removes it when a Live attempt starts. --}}
+        @if ($canPlayLive)
+            <nav data-mode-tabs aria-label="Play mode" class="grid grid-cols-2 gap-1 rounded-full bg-slate-900/5 p-1 text-center text-sm font-semibold">
+                @foreach (['ranked' => 'Live', 'practice' => 'Practice'] as $tab => $label)
+                    <a
+                        href="{{ route('games.show', $tab === 'practice' ? ['game' => $game, 'mode' => 'practice'] : ['game' => $game]) }}"
+                        @if ($mode === $tab) aria-current="page" @endif
+                        @class(['rounded-full px-4 py-2.5 transition', 'bg-white text-slate-900 shadow-sm' => $mode === $tab, 'text-slate-600 hover:text-slate-900' => $mode !== $tab])
+                    >{{ $label }}</a>
+                @endforeach
+            </nav>
         @endif
 
         <div data-game-frame>

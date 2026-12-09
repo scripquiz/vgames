@@ -127,6 +127,15 @@ if (mount) {
             resultSlot().appendChild(again);
         }
 
+        // After a Live attempt: straight on to practice.
+        function offerPractice() {
+            const link = document.createElement('a');
+            link.href = `${window.location.pathname}?mode=practice`;
+            link.className = 'mx-auto mt-3 block w-fit rounded-md bg-blue-700 px-5 py-2.5 text-base font-semibold text-white shadow hover:bg-blue-800';
+            link.textContent = 'Practise now';
+            resultSlot().appendChild(link);
+        }
+
         const play = (ctx) => {
             mount.className = 'rounded-lg border border-slate-200 bg-white p-4 shadow-sm';
             mount.replaceChildren();
@@ -135,7 +144,8 @@ if (mount) {
                 onFinish: async (result) => {
                     // Wait for the score to be saved, so a replay can't cut the request off.
                     await ctx.onFinish(result);
-                    if (ctx.mode !== 'ranked') offerReplay();
+                    if (ctx.mode === 'ranked') offerPractice();
+                    else offerReplay();
                     promptSignUp();
                 },
             });
@@ -171,6 +181,8 @@ if (mount) {
 
         button.addEventListener('click', async () => {
             button.disabled = true;
+            // A stray tap on a tab would abandon the attempt.
+            document.querySelector('[data-mode-tabs]')?.remove();
             let start;
             try {
                 start = await postJson(mount.dataset.startUrl, { game: mount.dataset.slug });
@@ -224,10 +236,9 @@ if (mount) {
                     status.remove();
                     if (r.status === 'under_review') {
                         note(`Score ${r.score} saved — it is under review.`);
-                    } else if (r.ranked && r.rank) {
-                        note(`Score ${r.score} saved. Current rank: #${r.rank}.`, 'success');
                     } else {
-                        note(`Score ${r.score} saved.`, 'success');
+                        // No rank here: it can still change before the leaderboard is published.
+                        note(`Score ${r.score} saved. Leaderboard will be published after the round ends.`, 'success');
                     }
                 },
             });

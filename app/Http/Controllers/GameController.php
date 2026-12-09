@@ -11,10 +11,11 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
 /**
- * Game page (PLAN.md §7 step 18). Picks the mode the visitor may play in:
- * ranked, shown to players as "Live" (approved player with attempts left in a
- * live round), or practice (everyone else, unlimited). Practice runs in the
- * browser and submits nothing.
+ * Game page (PLAN.md §7 step 18). Picks the play mode: ranked, shown to players
+ * as "Live" (approved player with attempts left in a live round), or practice
+ * (unlimited, open to everyone). A player who could play Live gets it by default
+ * and chooses practice with ?mode=practice. Practice runs in the browser and
+ * submits nothing.
  */
 class GameController extends Controller
 {
@@ -32,13 +33,15 @@ class GameController extends Controller
         // null: not a competitor, or nothing to compete in.
         $attemptsLeft = $round && $competitor ? PlayAttempts::left($round, $game, $user) : null;
 
-        $mode = $attemptsLeft > 0 ? 'ranked' : 'practice';
+        $canPlayLive = $attemptsLeft > 0;
+        $mode = $canPlayLive && $request->query('mode') !== 'practice' ? 'ranked' : 'practice';
 
         return view('games.show', [
             'game' => $game,
             'round' => $round,
             'next' => $next,
             'mode' => $mode,
+            'canPlayLive' => $canPlayLive,
             'attemptsLeft' => $attemptsLeft,
             'pendingApproval' => $user !== null && ! $user->isApproved(),
             'unverified' => $user !== null && ! $user->hasVerifiedEmail(),

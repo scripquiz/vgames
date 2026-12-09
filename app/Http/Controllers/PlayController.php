@@ -6,7 +6,6 @@ use App\Models\Game;
 use App\Models\PlaySession;
 use App\Models\Round;
 use App\Models\Score;
-use App\Services\RoundRanker;
 use App\Support\PlayAttempts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -76,7 +75,7 @@ class PlayController extends Controller
         ], 201);
     }
 
-    public function submit(Request $request, RoundRanker $ranker): JsonResponse
+    public function submit(Request $request): JsonResponse
     {
         if (strlen($request->getContent()) > (int) config('vgames.play.max_payload_bytes')) {
             return response()->json(['message' => 'Payload too large.'], 413);
@@ -155,20 +154,13 @@ class PlayController extends Controller
             return response()->json(['message' => 'This attempt was already submitted.'], 409);
         }
 
-        $ranked = $user->isApproved();
-
+        // No rank: places stay private until the round ends and the leaderboard is published.
         return response()->json([
             'score' => $saved->score,
             'duration_ms' => $saved->duration_ms,
             'verified' => $saved->verified,
             'status' => $saved->flagged ? 'under_review' : 'accepted',
-            'ranked' => $ranked,
-            // Approved players see their place; accounts awaiting approval see where they would be.
-            'rank' => $saved->flagged ? null : $ranker->provisionalRank($round, new Score([
-                'user_id' => $user->id,
-                'score' => $saved->score,
-                'duration_ms' => $saved->duration_ms,
-            ])),
+            'ranked' => $user->isApproved(),
         ], 201);
     }
 }

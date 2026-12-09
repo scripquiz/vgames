@@ -58,24 +58,6 @@ class RoundRanker
         return [$a->duration_ms, $a->created_at, $a->id] <=> [$b->duration_ms, $b->created_at, $b->id];
     }
 
-    /**
-     * Where a score would place among approved players right now ("You'd be #N").
-     * A tie on score and duration goes to the earlier submission, so a new
-     * score is placed after everyone it ties with.
-     */
-    public function provisionalRank(Round $round, Score $score): int
-    {
-        $direction = $round->game->sort_direction;
-        $ahead = $this->standings($round)
-            ->reject(fn (Score $s) => $s->user_id !== null && $s->user_id === $score->user_id)
-            ->filter(fn (Score $s) => $s->score === $score->score
-                ? $s->duration_ms <= $score->duration_ms
-                : $direction->better($s->score, $score->score))
-            ->count();
-
-        return $ahead + 1;
-    }
-
     /** Points for a final rank, from the admin-editable rank points table. */
     public function pointsFor(int $rank): int
     {

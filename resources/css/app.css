@@ -111,7 +111,7 @@
 
 /* Live vs Practice. Unlayered, so it wins over the utilities on the same elements. */
 .mode-banner > button {
-    @apply relative flex h-[30px] w-full cursor-pointer items-center justify-center rounded-t-2xl text-[13px] font-bold uppercase leading-none tracking-widest text-white;
+    @apply relative flex h-[40px] w-full cursor-pointer items-center justify-center rounded-t-2xl text-[13px] font-bold uppercase leading-none tracking-widest text-white;
 }
 
 .mode-banner[data-mode='ranked'] > button {

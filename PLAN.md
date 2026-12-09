@@ -13,7 +13,7 @@ Status: **Approved for build** · Last updated: 2026-12-06
 | Leaderboard visibility | A game's leaderboard becomes visible when its round ends and stays until that game's next round starts. During play, players see only their own score/rank. |
 | Who appears on leaderboards | Only users with status **approved** (leaderboard name assigned by an admin). |
 | Pending users | Scores are recorded from registration and become visible once the user is approved (admins can recalculate a round). |
-| Practice | One unranked mode for logged-out visitors and anyone who can't play Live (unverified, awaiting approval, out of attempts, or no live round). Unlimited, runs in the browser, saves nothing, and uses a different puzzle from the live round's. Logged-out visitors are invited to sign up. |
+| Practice | One unranked mode, always available to everyone. A player who can play Live gets Live by default and can switch to Practice with the Live / Practice tabs (`?mode=practice`); everyone else (logged out, unverified, awaiting approval, out of attempts, or no live round) gets Practice. Unlimited, runs in the browser, saves nothing, and uses a different puzzle from the live round's. Logged-out visitors are invited to sign up. |
 | Attempts | Limits apply to Live play only (practice is unlimited). Configurable per game (`attempts_per_round`, `score_rule` = best/first). Default: **1 attempt** (changed from 3) and `first` counts (changed from `best`), both on 2026-12-07. |
 | Tie-break | Equal score → shorter duration → earlier submission. |
 | Overall leaderboard | **Rank points** per round (configurable in settings). Default: 1st 100, 2nd 80, 3rd 65, 4th 55, 5th 50, 6th 45, 7th 40, 8th 35, 9th 30, 10th 25, any other finisher 10. Weekly / Monthly / All-time views. |
@@ -116,7 +116,7 @@ Score flow:
 
 1. `POST /api/play/start` → returns token, seed and attempts left (ranked only when logged in).
 2. `POST /api/play/submit` → checks the token, the round window, attempts, duration and the verifier, then saves the score.
-3. Response → the player's provisional rank (private until the round ends).
+3. Response → confirms the saved score and whether it is under review. No rank: places are published on the leaderboard after the round ends.
 
 ---
 
@@ -153,7 +153,7 @@ The exact games are confirmed at the start of Phase 4 (see §9, open item 1).
 
 ### Phase 3: Public site
 17. Home: today's game, a live countdown, and the latest finished leaderboards.
-18. Game page: Live (`ranked` in code) and Practice modes, visually distinct; attempts left; a sign-up invitation for logged-out visitors.
+18. Game page: Live (`ranked` in code) and Practice modes, visually distinct, with tabs to choose when Live is possible; attempts left; a sign-up invitation for logged-out visitors.
 19. Leaderboards: per game (visibility window) and overall (weekly / monthly / all-time), plus past winners.
 20. Profile: approval status, history, personal bests and streaks; account deletion.
 21. Pages: rules, privacy policy and terms. PWA manifest, installable on phones.

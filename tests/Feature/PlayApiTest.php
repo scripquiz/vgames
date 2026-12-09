@@ -5,6 +5,7 @@ use App\Models\PlaySession;
 use App\Models\Round;
 use App\Models\Score;
 use App\Models\User;
+use Illuminate\Testing\TestResponse;
 
 function liveGame(array $attributes = []): Game
 {
@@ -14,7 +15,7 @@ function liveGame(array $attributes = []): Game
     return $game;
 }
 
-function startPlay(Game $game): Illuminate\Testing\TestResponse
+function startPlay(Game $game): TestResponse
 {
     return test()->postJson(route('play.start'), ['game' => $game->slug]);
 }
@@ -100,7 +101,7 @@ it('rate limits starts per minute', function () {
     startPlay($game)->assertStatus(429)->assertJsonMissingPath('attempts_left');
 });
 
-it('accepts a submitted score and ranks it', function () {
+it('accepts a submitted score without revealing a rank', function () {
     $game = liveGame();
     $round = $game->rounds()->first();
     Score::factory()->for($round)->create(['score' => 500]);
@@ -113,7 +114,7 @@ it('accepts a submitted score and ranks it', function () {
         ->assertJsonPath('score', 900)
         ->assertJsonPath('status', 'accepted')
         ->assertJsonPath('ranked', true)
-        ->assertJsonPath('rank', 1);
+        ->assertJsonMissingPath('rank');
 
     expect(Score::query()->where('round_id', $round->id)->count())->toBe(2);
 });
@@ -125,8 +126,7 @@ it('does not rank a player awaiting approval', function () {
 
     $this->postJson(route('play.submit'), ['token' => $token, 'score' => 900, 'duration_ms' => 1000])
         ->assertCreated()
-        ->assertJsonPath('ranked', false)
-        ->assertJsonPath('rank', 1);
+        ->assertJsonPath('ranked', false);
 
     expect(Score::query()->sole()->score)->toBe(900);
 });
@@ -182,8 +182,7 @@ it('flags a duration longer than the time since start', function () {
 
     $this->postJson(route('play.submit'), ['token' => $token, 'score' => 10, 'duration_ms' => 600000])
         ->assertCreated()
-        ->assertJsonPath('status', 'under_review')
-        ->assertJsonPath('rank', null);
+        ->assertJsonPath('status', 'under_review');
 
     $score = Score::query()->sole();
     expect($score->flagged)->toBeTrue()

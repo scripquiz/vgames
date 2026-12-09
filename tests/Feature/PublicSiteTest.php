@@ -1,5 +1,7 @@
 <?php
 
+use App\Games\Verifiers\NameSearchVerifier;
+use App\Games\Verifiers\WordSearchVerifier;
 use App\Models\Game;
 use App\Models\Round;
 use App\Models\Score;
@@ -90,6 +92,42 @@ it('switches to practice once a player has used every attempt', function () {
         ->assertViewHas('mode', 'practice')
         ->assertSee("You've used all your attempts", false);
 });
+
+it('lets a player with attempts left choose practice instead of Live', function () {
+    $game = Game::factory()->create(['attempts_per_round' => 1]);
+    Round::factory()->for($game)->create();
+    $this->actingAs(User::factory()->approved()->create());
+
+    $this->get(route('games.show', $game))
+        ->assertOk()
+        ->assertViewHas('mode', 'ranked')
+        ->assertSee('data-mode-tabs', false);
+
+    $this->get(route('games.show', ['game' => $game, 'mode' => 'practice']))
+        ->assertOk()
+        ->assertViewHas('mode', 'practice')
+        ->assertSee('data-mode-banner data-mode="practice"', false)
+        ->assertSee('data-mode-tabs', false)
+        ->assertSee('data-attempts-left', false)
+        ->assertDontSee('You get one attempt');
+});
+
+it('shows no mode choice to anyone who cannot play Live', function (string $who) {
+    $game = Game::factory()->create(['attempts_per_round' => 1]);
+    $round = Round::factory()->for($game)->create();
+
+    if ($who !== 'guest') {
+        $user = User::factory()->approved()->create();
+        Score::factory()->for($round)->for($user)->create();
+        $this->actingAs($user);
+    }
+
+    // Asking for Live by URL changes nothing.
+    $this->get(route('games.show', ['game' => $game, 'mode' => 'ranked']))
+        ->assertOk()
+        ->assertViewHas('mode', 'practice')
+        ->assertDontSee('data-mode-tabs', false);
+})->with(['logged out' => 'guest', 'no attempts left' => 'spent']);
 
 it('warns before the start only when a round allows a single attempt', function (int $attempts, bool $warned) {
     $game = Game::factory()->create(['attempts_per_round' => $attempts]);
@@ -241,6 +279,6 @@ it('gives unranked play a different puzzle and keeps the round seed off the page
         expect($check->puzzleKey($response->viewData('practiceSeed')))->not->toBe($check->puzzleKey($round->seed));
     }
 })->with([
-    'word search' => ['word-search', App\Games\Verifiers\WordSearchVerifier::class],
-    'name search' => ['name-search', App\Games\Verifiers\NameSearchVerifier::class],
+    'word search' => ['word-search', WordSearchVerifier::class],
+    'name search' => ['name-search', NameSearchVerifier::class],
 ]);

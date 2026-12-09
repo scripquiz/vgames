@@ -194,7 +194,7 @@ export function init(el, ctx) {
         const available = Math.min(500, root.clientWidth || el.clientWidth || window.innerWidth - 10);
         cellSize = Math.floor((available - 8) / puzzle.size);
         root.style.setProperty('--ns-cell', `${cellSize}px`);
-        root.style.setProperty('--ns-font', `${Math.round(cellSize * 0.42)}px`);
+        root.style.setProperty('--ns-font', `${Math.round(cellSize * 0.42) - 2}px`);
         for (const { line, c } of s.lines) placeLine(line, ...c);
     };
     layout();

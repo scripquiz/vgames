@@ -135,12 +135,13 @@
 
 .bs-pop {
     position: absolute; z-index: 6; transform: translateX(-50%); pointer-events: none;
+    font-family: "Instrument Sans", system-ui, sans-serif;
     font-weight: 800; font-size: 1.4rem; text-shadow: 0 1px 0 #fff;
     animation: bs-float 0.9s ease-out forwards;
 }
 .bs-pop--good { color: #15803d; }
 .bs-pop--bad { color: #dc2626; }
-.bs-pop--miss { color: #78716c; font-size: 1.1rem; }
+.bs-pop--miss { color: #78716c; }
 @keyframes bs-float { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -2.5rem; } }
 
 .bs-overlay {
@@ -149,7 +150,7 @@
 }
 .bs-result { width: min(320px, 90%); padding: 1.25rem; border-radius: 1rem; background: #fff; text-align: center; }
 .bs-result-title { margin: 0; font-size: 1.25rem; font-weight: 700; }
-.bs-result-points { margin: 0.25rem 0 0.5rem; font-size: 2.75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bs-result-points { margin: 0.25rem 0 0.5rem; font-family: "Instrument Sans", system-ui, sans-serif; font-size: 2.75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .bs-result-best { margin-bottom: 0.5rem; font-weight: 700; color: #b45309; }
 .bs-result-list { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; margin: 0 0 0.75rem; text-align: left; }
 .bs-result-list dd { margin: 0; font-weight: 600; }
@@ -164,6 +165,11 @@
     .bs-banner--show { animation: bs-fade-out 1.4s forwards; opacity: 1; }
 }
 @keyframes bs-fade-out { to { opacity: 0; } }
+
+/* Card padding: tighter than the mount's default p-4 / sm:p-6. */
+[data-game-mount]:has(> .bs-root) {
+    padding: calc(var(--spacing) * 2);
+}
 
 /* Phones: stretch the game card to 5px from each screen edge, like Word Search and Name Search.
    16px is <main>'s px-4 padding in layouts/app.blade.php. */

@@ -264,9 +264,13 @@ export function init(el, ctx = {}) {
     /** A floating "+14" / "−10" / "−2" at the card's centre. */
     function floatPop(box, text, tone) {
         const pop = h('div', `bs-pop bs-pop--${tone}`, text);
-        pop.style.left = `${box.x + box.w / 2}px`;
-        pop.style.top = `${box.y}px`;
         field.append(pop);
+        // The card is often released at (or past) a field edge, which would clip the pop; keep it fully inside.
+        const half = pop.offsetWidth / 2 + 8;
+        const x = Math.min(Math.max(box.x + box.w / 2, half), Math.max(half, field.clientWidth - half));
+        const y = Math.min(Math.max(box.y, 48), Math.max(48, field.clientHeight - 48));
+        pop.style.left = `${x}px`;
+        pop.style.top = `${y}px`;
         pop.addEventListener('animationend', () => pop.remove(), { once: true });
         setTimeout(() => pop.remove(), 1200);
     }

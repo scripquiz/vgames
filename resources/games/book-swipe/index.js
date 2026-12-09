@@ -4,6 +4,7 @@
 // seed fixes the order books appear in, so BookSwipeVerifier can replay the swipe log.
 import books from './books.json';
 import { createRng } from '../word-search/generator.js';
+import { soundIcon } from '../icons.js';
 import './book-swipe.css';
 
 /** Keep every constant below in step with App\Games\Verifiers\BookSwipeVerifier. */
@@ -51,6 +52,118 @@ function h(tag, className, text) {
     return node;
 }
 
+const MUTE_KEY = 'vgames.book-swipe.muted';
+const BEST_KEY = 'vgames.book-swipe.best';
+const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const readStore = (key) => {
+    try {
+        return localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+};
+const writeStore = (key, value) => {
+    try {
+        localStorage.setItem(key, value);
+    } catch {
+        /* private mode: ignore */
+    }
+};
+
+/** Tiny WebAudio synth, so the game needs no sound files. Created on the first tap (browsers require a gesture). */
+function createSynth() {
+    let ac = null;
+    const tone = (freq, dur, { type = 'sine', delay = 0, vol = 0.12 } = {}) => {
+        if (!ac) return;
+        const t0 = ac.currentTime + delay;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(gain).connect(ac.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+    };
+    return {
+        unlock() {
+            if (!ac) {
+                const Ctor = window.AudioContext || window.webkitAudioContext;
+                if (Ctor) ac = new Ctor();
+            }
+            if (ac?.state === 'suspended') ac.resume();
+        },
+        correct: (streak) => {
+            const base = 520 + Math.min(streak, 8) * 30;
+            tone(base, 0.12, { type: 'triangle' });
+            tone(base * 1.5, 0.16, { type: 'triangle', delay: 0.07 });
+        },
+        wrong: () => {
+            tone(190, 0.22, { type: 'sawtooth', vol: 0.09 });
+            tone(140, 0.26, { type: 'sawtooth', delay: 0.1, vol: 0.09 });
+        },
+        missed: () => tone(260, 0.14, { type: 'sine', vol: 0.08 }),
+        finish: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, { type: 'triangle', delay: i * 0.11 })),
+        close() {
+            ac?.close?.();
+            ac = null;
+        },
+    };
+}
+
+/** Short confetti burst on a full-screen canvas. Returns a stop function. */
+function confetti() {
+    const canvas = h('canvas', 'bs-confetti');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    document.body.append(canvas);
+    const ctx2d = canvas.getContext('2d');
+    const colours = ['#f59e0b', '#3b82f6', '#22c55e', '#ef4444', '#a855f7', '#facc15'];
+    const bits = Array.from({ length: 110 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * canvas.height * 0.4,
+        vx: (Math.random() - 0.5) * 3,
+        vy: 2 + Math.random() * 3.5,
+        size: 5 + Math.random() * 6,
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 0.3,
+        colour: colours[Math.floor(Math.random() * colours.length)],
+    }));
+    let raf = 0;
+    const startedAt = performance.now();
+    const stop = () => {
+        cancelAnimationFrame(raf);
+        canvas.remove();
+    };
+    const frame = (t) => {
+        ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+        for (const b of bits) {
+            b.x += b.vx;
+            b.y += b.vy;
+            b.rot += b.vr;
+            ctx2d.save();
+            ctx2d.translate(b.x, b.y);
+            ctx2d.rotate(b.rot);
+            ctx2d.fillStyle = b.colour;
+            ctx2d.fillRect(-b.size / 2, -b.size / 4, b.size, b.size / 2);
+            ctx2d.restore();
+        }
+        if (t - startedAt > 3500) stop();
+        else raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return stop;
+}
+
+/** Restart a one-shot CSS animation class. */
+function replay(node, className) {
+    node.classList.remove(className);
+    void node.offsetWidth;
+    node.classList.add(className);
+}
+
 /**
  * Points for a list of outcomes: 'c' correct, 'w' wrong swipe, 'x' expired.
  * A correct swipe earns 10 plus 2 per correct swipe already in the streak (up to 10);
@@ -81,29 +194,81 @@ export function init(el, ctx = {}) {
     const root = h('div', 'bs-root');
     const bar = h('div', 'bs-bar');
     const scoreEl = h('span', 'bs-score', '0');
+    const scorePill = h('span', 'bs-pill bs-pill--score');
+    scorePill.append(scoreEl);
     const streakEl = h('span', 'bs-streak');
     const timerEl = h('span', 'bs-timer', clock(timeLimitMs));
-    bar.append(scoreEl, streakEl, timerEl);
+    const timerPill = h('span', 'bs-pill bs-pill--timer');
+    timerPill.append(timerEl);
+    const muteBtn = h('button', 'bs-mute');
+    muteBtn.type = 'button';
+    const lead = h('span', 'bs-lead');
+    lead.append(scorePill, streakEl);
+    const tools = h('span', 'bs-tools');
+    tools.append(muteBtn);
+    bar.append(lead, timerPill, tools);
     const field = h('div', 'bs-field');
     const left = h('div', 'bs-side bs-side--left', '← பழைய ஏற்பாடு');
     const right = h('div', 'bs-side bs-side--right', 'புதிய ஏற்பாடு →');
-    field.append(left, right);
+    const hint = h('div', 'bs-hint', '← swipe →');
+    const banner = h('div', 'bs-banner');
+    field.append(left, right, hint, banner);
     root.append(bar, field);
     el.append(root);
+
+    const reduced = prefersReducedMotion();
+    const synth = createSynth();
+    let muted = readStore(MUTE_KEY) === '1';
+    const paintMute = () => {
+        muteBtn.innerHTML = soundIcon(muted);
+        muteBtn.dataset.muted = String(muted);
+        muteBtn.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
+    };
+    paintMute();
+    muteBtn.addEventListener('click', () => {
+        muted = !muted;
+        writeStore(MUTE_KEY, muted ? '1' : '0');
+        paintMute();
+        synth.unlock();
+    });
+    root.addEventListener('pointerdown', () => synth.unlock());
+    const buzz = (pattern) => {
+        if (!muted) navigator.vibrate?.(pattern);
+    };
 
     const s = (state = {
         root, el, field, ctx, timeLimitMs, rng,
         startedAt: performance.now(),
-        queue: [], last: -1, outcomes: [], moves: [], streak: 0, spawned: 0,
+        queue: [], last: -1, outcomes: [], moves: [], streak: 0, bestStreak: 0, spawned: 0, pace: 0,
         spawnMs: BASE_SPAWN_MS, lifeMs: BASE_LIFE_MS,
-        active: new Set(), cleanups: [], timers: [], finished: false,
+        active: new Set(), cleanups: [() => synth.close()], timers: [], finished: false,
     });
 
     const now = () => Math.min(timeLimitMs, Math.round(performance.now() - s.startedAt));
 
+    function setTint(l, r) {
+        field.style.setProperty('--bs-l', String(l));
+        field.style.setProperty('--bs-r', String(r));
+    }
+
+    let shownStreak = 0;
     function render() {
         scoreEl.textContent = String(scoreFor(s.outcomes));
-        streakEl.textContent = s.streak >= 2 ? `🔥 ${s.streak}` : '';
+        replay(scorePill, 'bs-pill--bump');
+        streakEl.textContent = s.streak >= 2 ? `🔥 ×${s.streak}` : '';
+        streakEl.dataset.heat = s.streak >= 8 ? '3' : s.streak >= 5 ? '2' : s.streak >= 2 ? '1' : '0';
+        if (s.streak > shownStreak && s.streak >= 2) replay(streakEl, 'bs-streak--grow');
+        shownStreak = s.streak;
+    }
+
+    /** A floating "+14" / "−10" / "−2" at the card's centre. */
+    function floatPop(box, text, tone) {
+        const pop = h('div', `bs-pop bs-pop--${tone}`, text);
+        pop.style.left = `${box.x + box.w / 2}px`;
+        pop.style.top = `${box.y}px`;
+        field.append(pop);
+        pop.addEventListener('animationend', () => pop.remove(), { once: true });
+        setTimeout(() => pop.remove(), 1200);
     }
 
     function resolve(card, kind, dir) {
@@ -111,11 +276,31 @@ export function init(el, ctx = {}) {
         card.resolved = true;
         clearTimeout(card.expireTimer);
         s.active.delete(card);
+        const fieldBox = field.getBoundingClientRect();
+        const r = card.el.getBoundingClientRect();
+        const box = { x: r.left - fieldBox.left, y: r.top - fieldBox.top, w: r.width };
+        const gained = CORRECT_POINTS + STREAK_BONUS * Math.min(s.streak, STREAK_CAP);
         s.outcomes.push(kind);
         s.streak = kind === 'c' ? s.streak + 1 : 0;
+        s.bestStreak = Math.max(s.bestStreak, s.streak);
+        setTint(0, 0);
+        card.el.classList.remove('bs-book--drag');
+        if (kind === 'c') {
+            floatPop(box, `+${gained}`, 'good');
+            if (!muted) synth.correct(s.streak);
+            buzz(15);
+        } else if (kind === 'w') {
+            floatPop(box, `−${-WRONG_POINTS}`, 'bad');
+            if (!reduced) replay(field, 'bs-shake');
+            if (!muted) synth.wrong();
+            buzz([40, 30, 40]);
+        } else {
+            floatPop(box, `−${-EXPIRED_POINTS}`, 'miss');
+            if (!muted) synth.missed();
+        }
         s.moves.push({ n: card.n, d: kind === 'x' ? 'x' : dir, t: now() });
         card.el.classList.add(kind === 'c' ? 'bs-book--good' : 'bs-book--bad');
-        if (kind !== 'x') card.el.classList.add(dir === 'l' ? 'bs-book--out-left' : 'bs-book--out-right');
+        card.el.classList.add(kind === 'x' ? 'bs-book--out-expire' : dir === 'l' ? 'bs-book--out-left' : 'bs-book--out-right');
         card.el.addEventListener('animationend', () => card.el.remove(), { once: true });
         setTimeout(() => card.el.remove(), 700);
         render();
@@ -179,10 +364,17 @@ export function init(el, ctx = {}) {
             sx = e.clientX;
             sy = e.clientY;
             node.setPointerCapture?.(e.pointerId);
+            node.classList.add('bs-book--drag');
+            hint.remove();
         };
         const move = (e) => {
             if (!dragging || card.resolved) return;
-            node.style.transform = `translate(${e.clientX - sx}px, ${e.clientY - sy}px)`;
+            const dx = e.clientX - sx;
+            const dy = e.clientY - sy;
+            const tilt = reduced ? 0 : Math.max(-14, Math.min(14, dx / 8));
+            node.style.transform = `translate(${dx}px, ${dy}px) rotate(${tilt}deg) scale(1.04)`;
+            const pull = Math.min(1, Math.abs(dx) / (MIN_SWIPE_PX * 2));
+            setTint(dx < 0 ? pull : 0, dx > 0 ? pull : 0);
         };
         const up = (e) => {
             if (!dragging) return;
@@ -194,6 +386,8 @@ export function init(el, ctx = {}) {
                 resolve(card, card.book.ot === (dir === 'l') ? 'c' : 'w', dir);
             } else {
                 node.style.transform = '';
+                node.classList.remove('bs-book--drag');
+                setTint(0, 0);
             }
         };
         node.addEventListener('pointerdown', down);
@@ -227,12 +421,17 @@ export function init(el, ctx = {}) {
         const correct = s.outcomes.filter((o) => o === 'c').length;
         const wrong = s.outcomes.filter((o) => o === 'w').length;
         const missed = s.outcomes.filter((o) => o === 'x').length;
+        const previousBest = Number(readStore(BEST_KEY)) || 0;
+        const isBest = score > 0 && score > previousBest;
+        if (isBest) writeStore(BEST_KEY, String(score));
 
         const overlay = h('div', 'bs-overlay');
         const card = h('div', 'bs-result');
-        card.append(h('h2', 'bs-result-title', "Time's up!"), h('div', 'bs-result-points', String(score)));
+        const pointsEl = h('div', 'bs-result-points', reduced ? String(score) : '0');
+        card.append(h('h2', 'bs-result-title', "Time's up!"), pointsEl);
+        if (isBest) card.append(h('div', 'bs-result-best', '★ New personal best!'));
         const dl = h('dl', 'bs-result-list');
-        for (const [label, value] of [['Correct', correct], ['Wrong', wrong], ['Missed', missed]]) {
+        for (const [label, value] of [['Correct', correct], ['Wrong', wrong], ['Missed', missed], ['Best streak', s.bestStreak]]) {
             dl.append(h('dt', '', label), h('dd', '', String(value)));
         }
         const slot = h('div', 'bs-result-slot');
@@ -240,6 +439,20 @@ export function init(el, ctx = {}) {
         card.append(dl, slot);
         overlay.append(card);
         root.append(overlay);
+
+        if (!muted) synth.finish();
+        if (!reduced) {
+            let raf = 0;
+            const t0 = performance.now();
+            const count = (t) => {
+                const k = Math.min(1, (t - t0) / 900);
+                pointsEl.textContent = String(Math.round(score * (1 - (1 - k) ** 3)));
+                if (k < 1) raf = requestAnimationFrame(count);
+            };
+            raf = requestAnimationFrame(count);
+            s.cleanups.push(() => cancelAnimationFrame(raf));
+            if (isBest) s.cleanups.push(confetti());
+        }
 
         ctx.onFinish?.({ score, durationMs, moves: s.moves });
     }
@@ -249,7 +462,14 @@ export function init(el, ctx = {}) {
     s.tickTimer = setInterval(() => {
         const left = timeLimitMs - now();
         timerEl.textContent = clock(left);
-        timerEl.classList.toggle('bs-timer--low', left <= 10000);
+        timerPill.classList.toggle('bs-pill--low', left <= 10000);
+        const pace = Math.floor(ramp() * 4);
+        if (pace > s.pace) {
+            s.pace = pace;
+            field.dataset.pace = String(pace);
+            banner.replaceChildren(h('span', 'bs-banner-ta', 'வேகம்!'), h('span', 'bs-banner-en', 'Faster!'));
+            replay(banner, 'bs-banner--show');
+        }
         if (left <= 0) finish();
     }, 250);
 }
@@ -260,6 +480,7 @@ export function destroy() {
     clearTimeout(s.spawnTimer);
     clearInterval(s.tickTimer);
     s.active.forEach((c) => clearTimeout(c.expireTimer));
+    s.cleanups.forEach((fn) => fn());
     s.root.remove();
     state = null;
 }

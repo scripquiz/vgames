@@ -22,15 +22,13 @@
 }
 .ns-root [hidden] { display: none !important; }
 
-.ns-title { font-size: 1.25rem; font-weight: 700; text-align: center; }
-
 .ns-bar {
     width: 100%;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); /* equal sides keep the timer centred */
     align-items: center;
-    justify-content: space-between;
     gap: 0.5rem;
-    margin-block: -8px -5px; /* 0px to the title and 3px to the grid instead of the root gap's 8px */
+    margin-bottom: -5px; /* 3px to the grid instead of the root gap's 8px */
 }
 .ns-count, .ns-timer {
     font-family: "Instrument Sans", system-ui, sans-serif;
@@ -38,10 +36,15 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
-.ns-count { margin-left: 10px; font-weight: 400; }
-.ns-clock { display: inline-flex; align-items: center; gap: 0.35rem; }
+.ns-count { justify-self: start; margin-left: 10px; font-weight: 400; }
+.ns-clock { position: relative; }
 .ns-timer--low { color: #dc2626; }
+/* Out of the flow, so showing or hiding it never moves the timer. */
 .ns-bonus {
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 0.35rem);
+    transform: translateY(-50%);
     padding: 0 0.4rem;
     border-radius: 999px;
     background: #f59e0b;
@@ -49,7 +52,7 @@
     font-size: 0.8rem;
     font-weight: 700;
 }
-.ns-tools { display: flex; gap: 0.25rem; margin-right: 10px; }
+.ns-tools { display: flex; justify-self: end; gap: 0.25rem; margin-right: 10px; }
 
 /* Pill beside the round mute button, same height and colours. */
 .ns-hint {
@@ -90,6 +93,14 @@
 .ns-mute:hover { color: #4f46e5; }
 .ns-mute[data-muted='true'] { color: #94a3b8; }
 
+/* Narrow phones: tighten the tools so they fit beside the centred timer. */
+@media (max-width: 420px) {
+    .ns-count { margin-left: 0; }
+    .ns-tools { margin-right: 0; }
+    .ns-hint { padding: 0 0.6rem; }
+    .ns-mute { width: 30px; }
+}
+
 .ns-grid {
     position: relative;
     display: grid;
@@ -118,6 +129,7 @@
     border-radius: 999px;
     transform-origin: 0 50%;
     pointer-events: none;
+    mix-blend-mode: multiply; /* highlighter effect: letters stay dark under the colour */
 }
 
 .ns-note {

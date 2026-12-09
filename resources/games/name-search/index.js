@@ -13,7 +13,7 @@ const COLORS = [
     '255,255,0', '0,255,0', '255,0,0', '0,255,255', '255,165,0',
     '255,20,147', '147,112,219', '64,224,208', '255,127,80', '135,206,235',
 ];
-const DRAG_COLOR = 'rgba(76,175,80,0.6)';
+const DRAG_COLOR = 'rgba(76,175,80,0.5)';
 const MUTE_KEY = 'vgames.name-search.muted';
 
 /** Names found before hints may reveal JESUS or CHRIST. Keep in step with NameSearchVerifier. */
@@ -94,7 +94,6 @@ export function init(el, ctx) {
     const root = h('div', 'ns-root');
     el.appendChild(root);
 
-    const title = h('div', 'ns-title', 'Bible Name Search');
     const bar = h('div', 'ns-bar');
     const count = h('span', 'ns-count');
     const clockWrap = h('span', 'ns-clock');
@@ -146,7 +145,7 @@ export function init(el, ctx) {
     overlay.hidden = true;
     board.append(grid, overlay);
 
-    root.append(title, bar, board, note, h('div', 'ns-fade'), list, h('div', 'ns-fade'));
+    root.append(bar, board,note, h('div', 'ns-fade'), list, h('div', 'ns-fade'));
     s.root = root;
 
     const renderCount = () => { count.textContent = `${s.found.size} / ${playable.size}`; };
@@ -179,8 +178,8 @@ export function init(el, ctx) {
         const y1 = r1 * cellSize + cellSize / 2;
         const x2 = c2 * cellSize + cellSize / 2;
         const y2 = r2 * cellSize + cellSize / 2;
-        const thick = Math.max(4, cellSize / 2 - 4);
-        const ext = thick;
+        const thick = cellSize * 0.6;
+        const ext = thick / 2;
         const angle = Math.atan2(y2 - y1, x2 - x1);
         const length = Math.hypot(x2 - x1, y2 - y1) + ext * 2;
         Object.assign(line.style, {
@@ -255,7 +254,7 @@ export function init(el, ctx) {
         s.finds.push({ w: word, t });
         s.moves.push({ w: word, c: [r1, c1, r2, c2], t });
         const line = h('div', 'ns-line');
-        line.style.background = `rgba(${COLORS[(s.found.size - 1) % COLORS.length]},0.3)`;
+        line.style.background = `rgba(${COLORS[(s.found.size - 1) % COLORS.length]},0.5)`;
         grid.appendChild(line);
         s.lines.push({ line, c: [r1, c1, r2, c2] });
         placeLine(line, r1, c1, r2, c2);

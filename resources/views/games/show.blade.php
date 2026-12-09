@@ -6,11 +6,7 @@
     <div class="mx-auto max-w-3xl space-y-6">
         <header>
             <a href="{{ route('home') }}" class="eyebrow transition hover:text-indigo-800">&larr; All games</a>
-            <h1 class="mt-3 text-3xl font-extrabold text-slate-900 sm:text-4xl">{{ $game->name }}</h1>
-            @if ($game->description)
-                <p class="mt-2 leading-relaxed text-slate-600">{{ $game->description }}</p>
-            @endif
-        </header>
+            <h1 class="mt-3 text-3xl font-extrabold text-slate-900 sm:text-4xl">{{ $game->name }}</h1>        </header>
 
         <section class="card flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm text-slate-600">
             @if ($round)

@@ -119,7 +119,7 @@
 }
 
 .mode-banner[data-mode='practice'] > button {
-    @apply bg-blue-700;
+    @apply bg-[#777];
 }
 
 /* Joins the game card to the banner. app.js may replace the card's classes, so it is done here. */
@@ -128,7 +128,7 @@
 }
 
 .mode-info {
-    @apply absolute right-2 size-5;
+    @apply absolute right-[15px] size-5;
 }
 
 /* "How to Play" badge beside the game title; opens the #how-to-play popover. */

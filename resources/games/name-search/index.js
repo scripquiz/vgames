@@ -17,7 +17,7 @@ const DRAG_COLOR = 'rgba(76,175,80,0.5)';
 const MUTE_KEY = 'vgames.name-search.muted';
 
 /** Names found before hints may reveal JESUS or CHRIST. Keep in step with NameSearchVerifier. */
-export const SPECIAL_HINT_UNLOCK = 10;
+export const SPECIAL_HINT_UNLOCK = 8;
 const HINT_MS = 3000;
 const SPECIAL_POINTS = 100;
 const HINT_COST = 50;
@@ -122,6 +122,11 @@ export function init(el, ctx) {
     dragLine.style.background = DRAG_COLOR;
     dragLine.hidden = true;
     grid.appendChild(dragLine);
+    // The hint is one pill over the name, drawn like the found-word lines.
+    const hintLine = h('div', 'ns-line ns-line--hint');
+    hintLine.hidden = true;
+    grid.appendChild(hintLine);
+    let hintShown = null; // { word, c: [r1, c1, r2, c2] } while the pill is visible
 
     const note = h('div', 'ns-note');
     note.hidden = true;
@@ -195,6 +200,7 @@ export function init(el, ctx) {
         root.style.setProperty('--ns-cell', `${cellSize}px`);
         root.style.setProperty('--ns-font', `${Math.round(cellSize * 0.42) - 2}px`);
         for (const { line, c } of s.lines) placeLine(line, ...c);
+        if (hintShown) placeLine(hintLine, ...hintShown.c);
     };
     layout();
     on(window, 'resize', layout);
@@ -203,7 +209,8 @@ export function init(el, ctx) {
     const clearHint = () => {
         clearTimeout(s.hintTimer);
         s.hintTimer = null;
-        root.querySelectorAll('.ns-cell--hint').forEach((n) => n.classList.remove('ns-cell--hint'));
+        hintShown = null;
+        hintLine.hidden = true;
     };
     s.cleanups.push(clearHint);
 
@@ -233,7 +240,9 @@ export function init(el, ctx) {
         }
         clearHint();
         const [r1, c1, r2, c2] = playable.get(word).cells;
-        for (const [r, c] of lineCells(r1, c1, r2, c2)) cells[r][c].classList.add('ns-cell--hint');
+        hintShown = { word, c: [r1, c1, r2, c2] };
+        hintLine.hidden = false;
+        placeLine(hintLine, r1, c1, r2, c2);
         s.hintTimer = setTimeout(clearHint, HINT_MS);
     });
 
@@ -275,7 +284,7 @@ export function init(el, ctx) {
         slot.classList.add('ns-word--found');
         renderCount();
         showGain(wordPoints(word), r1, c1, r2, c2);
-        if (cells[r1][c1].classList.contains('ns-cell--hint')) clearHint();
+        if (hintShown?.word === word) clearHint();
 
         if (s.found.size === playable.size) {
             finish(true);
@@ -370,8 +379,9 @@ export function init(el, ctx) {
         result.dataset.resultSlot = '';
 
         message.replaceChildren(close);
-        message.appendChild(h('p', 'ns-message__title', completed ? 'Well done! All names found 🎉' : "Time's up! Game Over!!"));
-        message.appendChild(h('p', 'ns-message__points', `${points.toLocaleString()} points`));
+        message.appendChild(h('p', 'ns-message__title', completed ? '🎉 Well done 🎉' : "Time's up! Game Over!!"));
+        message.appendChild(h('span', 'ns-message__badge', 'SCORE'));
+        message.appendChild(h('p', 'ns-message__points', points.toLocaleString()));
         const breakdown = h('dl', 'ns-breakdown');
         for (const [label, value] of [
             ['Names', score.names],

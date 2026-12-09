@@ -1,5 +1,5 @@
 <p>
-    Find the 12 hidden Bible names in the grid before the clock runs out.
+    Find the 10 hidden Bible names in the grid before the clock runs out.
     Names can run in any direction: across, down, diagonally or backwards.
 </p>
 <p>

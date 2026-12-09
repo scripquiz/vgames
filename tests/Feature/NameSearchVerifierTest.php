@@ -38,13 +38,13 @@ function nsFinds(array $moves): array
     return array_map(fn ($m) => [$m['w'], $m['t']], array_values(array_filter($moves, fn ($m) => isset($m['w']))));
 }
 
-it('generates the same puzzle for the same seed with both specials and 12 names', function () {
+it('generates the same puzzle for the same seed with both specials and 10 names', function () {
     $verifier = new NameSearchVerifier;
 
     $a = $verifier->generate(NS_SEED);
 
     expect($a)->toBe($verifier->generate(NS_SEED))
-        ->and($a['placed'])->toHaveCount(12)
+        ->and($a['placed'])->toHaveCount(10)
         ->and(array_column($a['placed'], 'word'))->toContain('JESUS', 'CHRIST');
 
     foreach ($a['placed'] as $p) {
@@ -111,7 +111,7 @@ it('flags a name submitted twice', function () {
     expect($result->flag)->toBeTrue()->and($result->reason)->toContain('twice');
 });
 
-it('flags a special hinted before ten names are found', function () {
+it('flags a special hinted before eight names are found', function () {
     $moves = [...nsMoves(count: 3), ['h' => 'JESUS', 't' => 16_000]];
 
     $result = (new NameSearchVerifier)->verify(nsRound(), 0, 60_000, $moves);
@@ -119,8 +119,8 @@ it('flags a special hinted before ten names are found', function () {
     expect($result->flag)->toBeTrue()->and($result->reason)->toContain('before it unlocks');
 });
 
-it('allows a special hint after ten names', function () {
-    $moves = [...nsMoves(count: 10), ['h' => 'JESUS', 't' => 51_000]];
+it('allows a special hint after eight names', function () {
+    $moves = [...nsMoves(count: 8), ['h' => 'JESUS', 't' => 51_000]];
 
     $result = (new NameSearchVerifier)->verify(nsRound(), 0, 60_000, $moves);
 

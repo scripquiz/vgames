@@ -31,7 +31,7 @@ class GamesSeeder extends Seeder
 
         Game::updateOrCreate(['slug' => 'name-search'], [
             'name' => 'Name Search',
-            'description' => 'Find JESUS, CHRIST and ten more Bible names hidden in the grid. Longer names score more, and finding them all earns a point for every second left.',
+            'description' => 'Find JESUS, CHRIST and eight more Bible names hidden in the grid. Longer names score more, and finding them all earns a point for every second left.',
             'active' => true,
             'sort_direction' => SortDirection::Desc,
             'score_rule' => ScoreRule::First,

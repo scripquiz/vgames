@@ -284,8 +284,9 @@ export function init(el, ctx) {
         result.dataset.resultSlot = '';
 
         message.replaceChildren(close);
-        message.appendChild(h('p', 'ws-message__title', completed ? 'Well done! All words found 🎉' : "Time's up! Game Over!!"));
-        message.appendChild(h('p', 'ws-message__points', `${points.toLocaleString()} points`));
+        message.appendChild(h('p', 'ws-message__title', completed ? '🎉 Well done 🎉' : "Time's up! Game Over!!"));
+        message.appendChild(h('span', 'ws-message__badge', 'SCORE'));
+        message.appendChild(h('p', 'ws-message__points', points.toLocaleString()));
         message.appendChild(result);
         overlay.appendChild(message);
 

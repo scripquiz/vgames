@@ -55,6 +55,7 @@
     cursor: pointer;
     transition: background-color 0.15s, color 0.15s;
 }
+.ns-hint { margin-right: 15px; } /* space from the mute button */
 .ns-hint:hover:enabled { background: rgb(99 102 241 / 0.12); color: #4f46e5; }
 .ns-hint:disabled { opacity: 0.5; cursor: default; }
 
@@ -107,9 +108,9 @@
     cursor: pointer;
     transition: background-color 0.2s;
 }
-.ns-cell--hint { background: #fde68a; animation: ns-pulse 0.8s ease-in-out infinite alternate; }
+.ns-line--hint { background: #fde68a; animation: ns-pulse 0.8s ease-in-out infinite alternate; }
 @keyframes ns-pulse { to { background: #fcd34d; } }
-@media (prefers-reduced-motion: reduce) { .ns-cell--hint { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ns-line--hint { animation: none; } }
 
 .ns-line {
     position: absolute;
@@ -206,7 +207,23 @@
     text-align: center;
 }
 .ns-message__title, .ns-message__points { margin: 0.2rem 0; }
-.ns-message__title { font-size: 1.25rem; font-weight: 700; }
+.ns-message__title { font-size: 1rem; }
+.ns-message__badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 1.4rem;
+    padding: 0 0.6rem;
+    border-radius: 4px;
+    background: #2e7d32;
+    color: #fff;
+    font-family: "Nunito", system-ui, sans-serif; /* Noto Sans Tamil's tall metrics push capitals off-centre */
+    font-size: 0.7rem;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: 0.1em;
+    padding-top: 1px; /* capitals have no descenders, so they sit slightly high in the line box */
+}
 .ns-message__points { font-size: 1.75rem; font-weight: 700; color: #2e7d32; }
 
 /* Game over: a card over the grid. scroll-margin keeps it clear of the sticky header. */

@@ -14,12 +14,12 @@ use App\Models\Round;
  */
 class NameSearchVerifier implements Verifier
 {
-    public const SIZE = 9;
+    public const SIZE = 8;
 
     public const SPECIALS = ['JESUS', 'CHRIST'];
 
     /** Names found before hints may reveal JESUS or CHRIST. Keep in step with index.js. */
-    public const SPECIAL_HINT_UNLOCK = 10;
+    public const SPECIAL_HINT_UNLOCK = 8;
 
     /** Fastest plausible average time per found name. */
     public const MIN_MS_PER_WORD = 1500;
@@ -49,8 +49,8 @@ class NameSearchVerifier implements Verifier
 
     public const BURST_MS = 1000;
 
-    /** Ordinary names per length; JESUS and CHRIST fill the third 5- and 6-letter slots (12 names in all). */
-    private const QUOTA = [[3, 3], [4, 3], [5, 2], [6, 2]];
+    /** Ordinary names per length; JESUS and CHRIST fill the third 5- and 6-letter slots (10 names in all). */
+    private const QUOTA = [[3, 2], [4, 3], [5, 2], [6, 1]];
 
     private const DIRECTIONS = [
         [0, 1], [1, 0], [1, 1], [0, -1],

@@ -5,11 +5,11 @@ import { createRng } from '../word-search/generator.js';
 
 export { lineCells } from '../word-search/generator.js';
 
-export const SIZE = 9;
+export const SIZE = 8;
 export const SPECIALS = ['JESUS', 'CHRIST'];
 
-/** Ordinary names per length; JESUS and CHRIST fill the third 5- and 6-letter slots (12 names in all). */
-export const QUOTA = [[3, 3], [4, 3], [5, 2], [6, 2]];
+/** Ordinary names per length; JESUS and CHRIST fill the third 5- and 6-letter slots (10 names in all). */
+export const QUOTA = [[3, 2], [4, 3], [5, 2], [6, 1]];
 
 export const DIRECTIONS = [
     [0, 1], [1, 0], [1, 1], [0, -1],

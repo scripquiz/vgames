@@ -89,3 +89,14 @@
 .bs-result-points { margin: 0.25rem 0 0.75rem; font-size: 2.5rem; font-weight: 800; }
 .bs-result-list { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; margin: 0 0 0.75rem; text-align: left; }
 .bs-result-list dd { margin: 0; font-weight: 600; }
+
+/* Phones: stretch the game card to 5px from each screen edge, like Word Search and Name Search.
+   16px is <main>'s px-4 padding in layouts/app.blade.php. */
+@media (max-width: 639px) {
+    [data-game-frame]:has(.bs-root) {
+        margin-inline: calc(5px - 16px);
+    }
+    [data-game-mount]:has(> .bs-root) {
+        padding-inline: 0;
+    }
+}

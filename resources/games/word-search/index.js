@@ -12,7 +12,7 @@ const COLORS = [
     '255,255,0', '0,255,0', '255,0,0', '0,255,255', '255,165,0',
     '255,20,147', '147,112,219', '64,224,208', '255,127,80', '135,206,235',
 ];
-const DRAG_COLOR = 'rgba(76,175,80,0.6)';
+const DRAG_COLOR = 'rgba(76,175,80,0.5)';
 const MUTE_KEY = 'vgames.word-search.muted';
 
 let state = null;
@@ -156,8 +156,8 @@ export function init(el, ctx) {
         const y1 = r1 * cellSize + cellSize / 2;
         const x2 = c2 * cellSize + cellSize / 2;
         const y2 = r2 * cellSize + cellSize / 2;
-        const thick = Math.max(4, cellSize / 2 - 4);
-        const ext = thick;
+        const thick = cellSize * 0.6;
+        const ext = thick / 2;
         const angle = Math.atan2(y2 - y1, x2 - x1);
         const length = Math.hypot(x2 - x1, y2 - y1) + ext * 2;
         Object.assign(line.style, {
@@ -195,7 +195,7 @@ export function init(el, ctx) {
         s.found.add(word);
         s.moves.push({ w: word, c: [r1, c1, r2, c2], t: Math.min(timeLimitMs, Math.round(performance.now() - s.startedAt)) });
         const line = h('div', 'ws-line');
-        line.style.background = `rgba(${COLORS[(s.found.size - 1) % COLORS.length]},0.3)`;
+        line.style.background = `rgba(${COLORS[(s.found.size - 1) % COLORS.length]},0.5)`;
         grid.appendChild(line);
         s.lines.push({ line, c: [r1, c1, r2, c2] });
         placeLine(line, r1, c1, r2, c2);

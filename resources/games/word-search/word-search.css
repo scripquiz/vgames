@@ -87,6 +87,7 @@
     position: absolute;
     border-radius: 999px;
     transform-origin: 0 50%;
+    mix-blend-mode: multiply; /* highlighter effect: letters stay dark under the colour */
     pointer-events: none;
 }
 

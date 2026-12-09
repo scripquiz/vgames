@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\ScoreRule;
 use App\Enums\SortDirection;
+use App\Games\Verifiers\BookSwipeVerifier;
 use App\Games\Verifiers\FlipAndPairVerifier;
 use App\Games\Verifiers\NameSearchVerifier;
 use App\Games\Verifiers\WordSearchVerifier;
@@ -69,6 +70,16 @@ class GamesSeeder extends Seeder
                 'attempts_per_round' => 1,
                 'config' => ['time_limit' => 300],
                 'verifier' => NameSearchVerifier::class,
+            ],
+            'book-swipe' => [
+                'name' => 'Book Swipe',
+                'description' => 'Swipe each Bible book left for the Old Testament or right for the New. Build a streak for bonus points, but a wrong swipe or a missed book costs you.',
+                'active' => true,
+                'sort_direction' => SortDirection::Desc,
+                'score_rule' => ScoreRule::First,
+                'attempts_per_round' => 1,
+                'config' => ['time_limit' => 180],
+                'verifier' => BookSwipeVerifier::class,
             ],
             'flip-and-pair' => [
                 'name' => 'Flip and Pair',

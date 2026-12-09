@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VIVILIAM Name Swipe</title>
+
+  <!-- Google Fonts: Anek Tamil + existing Latin fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- You can adjust weights as needed; 400 and 700 cover regular/bold -->
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@400;600;700&display=swap" rel="stylesheet">
+
+ <style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+body {
+  font-family: "Anek Tamil", "Roboto", "Noto Sans", "Open Sans", "Source Sans 3", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  background: #c0c0c0;
+  overflow: hidden;
+  height: 100vh;
+  touch-action: pan-y pinch-zoom; /* Changed from 'none' to allow vertical scrolling */
+}
+body.game-active {
+  touch-action: none;
+}
+
+body.modal-open {
+  touch-action: auto;
+}
+
+    #gameContainer {
+        position: relative;
+        width: 100%;
+        height: 100vh;
+        overflow: hidden;
+    }
+
+    #header {
+        position: fixed;
+        top: 0;
+        width: 100%;
+        background: #333;
+        color: yellow;
+        padding: 15px 10px;
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        z-index: 1000;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    .stat {
+        font-size: 18px;
+        font-weight: bold;
+        text-align: center;
+    }
+
+    .stat-label {
+        font-size: 11px;
+        opacity: 0.8;
+        margin-bottom: 3px;
+        text-transform: uppercase;
+    }
+
+    .player-name-display {
+        position: fixed;
+        top: 80px;
+        left: 50%;
+        transform: translateX(-50%);
+        text-transform: uppercase;
+        color: #000;
+        padding: 4px 10px;
+        border-radius: 8px;
+        font-weight: bold;
+        z-index: 1001;
+        font-size: 14px;
+    }
+
+    @media (min-width: 768px) {
+        .stat {
+            font-size: 24px;
+        }
+        .stat-label {
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+        #header {
+            padding: 20px;
+        }
+        .player-name-display {
+            font-size: 16px;
+            padding: 10px 25px;
+            top: 100px;
+        }
+    }
+
+.book {
+    position: absolute;
+    background: linear-gradient(145deg, #fde047, #f59e0b);
+    color: #222;
+    padding: 12px 20px;
+    border-radius: 12px;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    border: 3px solid #d97706;
+    min-width: 160px;
+    text-align: center;
+    font-weight: bold;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    opacity: 0;
+    transform: scale(0);
+    animation: popIn 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+    z-index: 100;
+    transition: transform 0.3s ease, background 0.3s ease;
+}
+
+@media (min-width: 768px) {
+    .book {
+        min-width: 200px;
+        padding: 15px 25px;
+    }
+}
+
+@keyframes popIn {
+    0% {
+        opacity: 0;
+        transform: scale(0) rotate(-180deg);
+    }
+    70% {
+        transform: scale(1.1) rotate(10deg);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1) rotate(0deg);
+    }
+}
+
+.book-name {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+@media (min-width: 768px) {
+    .book-name {
+        font-size: 18px;
+    }
+}
+
+.book-info {
+    font-size: 13px;
+    margin-top: 5px;
+    display: none;
+}
+
+@media (min-width: 768px) {
+    .book-info {
+        font-size: 15px;
+    }
+}
+
+/* Swipe animations */
+.book.swiping {
+    pointer-events: none;
+    z-index: 200;
+    transition: none;
+}
+
+.book.swiped {
+    pointer-events: none;
+    z-index: 200;
+}
+
+.book.swipe-right {
+    animation: swipeRight 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+}
+
+.book.swipe-left {
+    animation: swipeLeft 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+}
+
+.book.swipe-down {
+    animation: swipeDown 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+}
+
+@keyframes swipeRight {
+    0% {
+        transform: translateX(0) rotate(0deg) scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: translateX(150vw) rotate(30deg) scale(0.8);
+        opacity: 0;
+    }
+}
+
+@keyframes swipeLeft {
+    0% {
+        transform: translateX(0) rotate(0deg) scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: translateX(-150vw) rotate(-30deg) scale(0.8);
+        opacity: 0;
+    }
+}
+
+@keyframes swipeDown {
+    0% {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: translateY(150vh) scale(0.8);
+        opacity: 0;
+    }
+}
+
+.book.correct-swipe {
+    background: linear-gradient(145deg, #10b981, #059669) !important;
+    border-color: #047857 !important;
+}
+
+.book.wrong-swipe {
+    background: linear-gradient(145deg, #ef4444, #dc2626) !important;
+    border-color: #991b1b !important;
+}
+
+.book.expired {
+    animation: fadeOut 0.5s ease-out forwards;
+}
+
+@keyframes fadeOut {
+    0% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(0.5);
+    }
+}
+
+/* Remove desktop hint */
+.book::after {
+    display: none !important;
+}
+
+.click-effect {
+    position: absolute;
+    font-size: 24px;
+    font-weight: bold;
+    pointer-events: none;
+    animation: floatUp 1s ease-out forwards;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+    z-index: 999;
+}
+
+@media (min-width: 768px) {
+    .click-effect {
+        font-size: 32px;
+    }
+}
+
+.click-effect.correct {
+    color: #10b981;
+}
+
+.click-effect.wrong {
+    color: #ef4444;
+}
+
+@keyframes floatUp {
+    0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-80px) scale(1.5);
+    }
+}
+
+    #gameOver {
+        display: none;
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: white;
+        padding: 20px 15px;
+        border-radius: 20px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        text-align: center;
+        z-index: 2000;
+        width: 90%;
+        max-width: 400px;
+        max-height: 90vh;
+        overflow-y: auto;
+    }
+
+    #gameOver h1 {
+        color: #333;
+        margin-bottom: 20px;
+        font-size: 28px;
+    }
+
+    @media (min-width: 768px) {
+        #gameOver h1 {
+            font-size: 24px;
+        }
+        #gameOver {
+            padding: 20px;
+        }
+    }
+
+    #gameOver p {
+        font-size: 18px;
+        margin: 12px 0;
+        color: #333;
+    }
+
+    @media (min-width: 768px) {
+        #gameOver p {
+            font-size: 22px;
+            margin: 15px 0;
+        }
+    }
+
+    .stats-section {
+        background: #f3f4f6;
+        padding: 10px;
+        border-radius: 10px;
+        margin: 10px 0;
+    }
+
+    .stats-section h3 {
+        color: #667eea;
+        margin-bottom: 8px;
+        font-size: 16px;
+        line-height: 1.2;
+    }
+
+    .stats-section p {
+        font-size: 14px;
+        margin: 6px 0;
+        line-height: 1.3;
+    }
+
+    @media (min-width: 768px) {
+        .stats-section {
+            padding: 12px;
+        }
+        
+        .stats-section h3 {
+            font-size: 18px;
+        }
+        
+        .stats-section p {
+            font-size: 16px;
+            margin: 8px 0;
+        }
+    }
+
+    .restart-btn {
+        background: #28a745;
+        color: white;
+        border: none;
+        border-radius: 25px;
+        padding: 15px 30px;
+        font-size: 16px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        margin: 10px;
+        display: inline-block;
+    }
+
+    .restart-btn:hover {
+        background: #218838;
+        transform: translateY(-2px);
+    }
+
+    .restart-btn:active {
+        transform: scale(0.95);
+    }
+
+    @media (max-width: 480px) {
+        .restart-btn {
+            width: 100%;
+            margin: 5px 0;
+        }
+    }
+
+    .click-effect {
+        position: absolute;
+        font-size: 24px;
+        font-weight: bold;
+        pointer-events: none;
+        animation: floatUp 1s ease-out forwards;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+        z-index: 999;
+    }
+
+    @media (min-width: 768px) {
+        .click-effect {
+            font-size: 32px;
+        }
+    }
+
+    .click-effect.new-testament {
+        color: #10b981;
+    }
+
+    .click-effect.old-testament {
+        color: #ef4444;
+    }
+
+    @keyframes floatUp {
+        0% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+        100% {
+            opacity: 0;
+            transform: translateY(-80px) scale(1.5);
+        }
+    }
+
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 3000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        overflow: auto;
+        background-color: rgba(0,0,0,0.5);
+        justify-content: center;
+        align-items: center;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .modal-content {
+        background-color: white;
+        padding: 10px;
+        border-radius: 20px;
+        max-width: 400px;
+        width: 90%;
+        text-align: center;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        touch-action: auto;
+    }
+
+    .modal-input {
+        width: 90%;
+        padding: 10px;
+        margin: 20px 0;
+        border: 1px solid #ddd;
+        border-radius: 10px;
+        font-size: 25px;
+    }
+
+    .modal-btn {
+        background: #667eea;
+        color: white;
+        border: none;
+        border-radius: 25px;
+        padding: 10px 20px;
+        font-size: 16px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        margin: 5px;
+    }
+
+    .modal-btn:hover {
+        background: #5a6fd8;
+    }
+
+    .instructions-modal .modal-content {
+        max-width: 600px;
+        text-align: left;
+        font-family: arial;
+    }
+
+    .instructions-title {
+        text-align: center;
+        color: #333;
+        font-size: 28px;
+        margin-bottom: 25px;
+        font-weight: bold;
+    }
+
+    .instructions-list {
+        list-style: none;
+        padding: 0;
+        margin: 20px 0;
+    }
+
+    .instructions-list li {
+        margin: 15px 0;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 10px;
+        border-left: 4px solid #667eea;
+        font-size: 16px;
+        line-height: 1.5;
+    }
+
+    .instructions-list li strong {
+        color: #667eea;
+        display: block;
+        margin-bottom: 5px;
+    }
+
+    .start-game-btn {
+        background: #28a745;
+        color: white;
+        border: none;
+        border-radius: 25px;
+        padding: 15px 30px;
+        font-size: 18px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        margin-top: 5px;
+        width: 100%;
+    }
+
+    .start-game-btn:hover {
+        background: #218838;
+        transform: translateY(-2px);
+    }
+
+    .good-choice {
+        color: #10b981;
+        font-weight: bold;
+    }
+
+    .bad-choice {
+        color: #ef4444;
+        font-weight: bold;
+    }
+
+    .warning-text {
+        color: #f59e0b;
+        font-weight: bold;
+    }
+
+    .score-positive {
+        color: #10b981;
+    }
+
+    .score-negative {
+        color: #ef4444;
+    }
+
+    .playstore-section {
+        margin-top: 10px;
+        background: #f8f9fa;
+        border-radius: 15px;
+        padding: 20px;
+        text-align: center;
+    }
+
+    .app-name {
+        font-size: 24px;
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 10px;
+    }
+
+    .playstore-link {
+        display: inline-block;
+        background: #28a745;
+        color: white;
+        padding: 12px 25px;
+        text-decoration: none;
+        border-radius: 25px;
+        font-weight: bold;
+        transition: all 0.3s ease;
+        margin-top: 10px;
+    }
+
+    .playstore-link:hover {
+        background: #218838;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+    }
+
+/* SMOOTH SCROLLING LEADERBOARD - MOBILE OPTIMIZED */
+
+/* Leaderboard Modal */
+#leaderboardModal {
+    display: none;
+    position: fixed;
+    z-index: 3000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.6);
+    justify-content: center;
+    align-items: center;
+    padding: 0;
+}
+
+#leaderboardModal .modal-content {
+    background: white;
+    border-radius: 20px;
+    width: 90%;
+    max-width: 500px;
+    height: 85vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 10px 50px rgba(0, 0, 0, 0.3);
+    position: relative;
+    margin: auto;
+}
+
+#leaderboardModal h2 {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 20px;
+    margin: 0;
+    text-align: center;
+    font-size: 24px;
+    font-weight: bold;
+    border-radius: 20px 20px 0 0;
+    flex-shrink: 0;
+}
+
+.leaderboard-container {
+    flex: 1 1 auto;
+    overflow-y: scroll;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    position: relative;
+    background: #f8f9fa;
+}
+
+.leaderboard-wrapper {
+    padding: 0px;
+    min-height: 100%;
+}
+
+.leaderboard-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: white;
+    border-radius: 0px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.leaderboard-table thead {
+    background: #667eea;
+}
+
+.leaderboard-table th {
+    background: #fff;
+    color: #333;
+    padding: 15px 10px;
+    text-align: center;
+    font-weight: bold;
+    font-size: 14px;
+    text-transform: uppercase;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+}
+
+.leaderboard-table tbody tr {
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.leaderboard-table td {
+    padding: 16px 10px;
+    text-align: center;
+    font-size: 15px;
+    color: #333;
+    background: white;
+    font-family: Arial;
+}
+
+/* Rank Column */
+.leaderboard-table td:first-child {
+    font-weight: 900;
+    font-size: 16px;
+    color: #666;
+    width: 60px;
+}
+
+/* Name Column */
+.leaderboard-table td:nth-child(2) {
+    font-weight: 600;
+    color: #333;
+    text-align: left;
+    padding-left: 5px;
+}
+
+/* Score Column */
+.leaderboard-table td:last-child {
+    font-weight: bold;
+    font-size: 17px;
+    color: #53318f;
+    width: 80px;
+}
+
+/* Top 3 Rows Styling - Brighter Gradients */
+.leaderboard-table tbody tr:nth-child(1) {
+    background: linear-gradient(135deg, #ffe680 0%, #fff4b3 100%);
+}
+
+.leaderboard-table tbody tr:nth-child(1) td {
+    background: transparent;
+}
+
+.leaderboard-table tbody tr:nth-child(1) td:first-child {
+    color: #333;
+    font-size: 18px;
+}
+
+.leaderboard-table tbody tr:nth-child(2) {
+    background: linear-gradient(135deg, #e0e0e0 0%, #efefef 100%);
+}
+
+.leaderboard-table tbody tr:nth-child(2) td {
+    background: transparent;
+}
+
+.leaderboard-table tbody tr:nth-child(2) td:first-child {
+    color: #333;
+    font-size: 17px;
+}
+
+.leaderboard-table tbody tr:nth-child(3) {
+    background: linear-gradient(135deg, #f4c896 0%, #f9dbb8 100%);
+}
+
+.leaderboard-table tbody tr:nth-child(3) td {
+    background: transparent;
+}
+
+.leaderboard-table tbody tr:nth-child(3) td:first-child {
+    color: #333;
+    font-size: 16px;
+}
+
+/* Alternating rows */
+.leaderboard-table tbody tr:nth-child(even):not(:nth-child(2)) td {
+    background: #fafafa;
+}
+
+/* Empty State */
+.leaderboard-table tbody tr td[colspan='3'] {
+    padding: 40px 20px;
+    text-align: center;
+    color: #9ca3af;
+    font-style: italic;
+}
+
+/* Close Button */
+.leaderboard-close-btn {
+    margin: 15px;
+    background: #667eea;
+    color: white;
+    border: none;
+    border-radius: 25px;
+    padding: 14px 30px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    flex-shrink: 0;
+    width: calc(100% - 30px);
+    touch-action: manipulation;
+}
+
+.leaderboard-close-btn:active {
+    background: #5a67d8;
+    transform: scale(0.98);
+}
+
+/* Custom Scrollbar */
+.leaderboard-container::-webkit-scrollbar {
+    width: 6px;
+}
+
+.leaderboard-container::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.leaderboard-container::-webkit-scrollbar-thumb {
+    background: #667eea;
+    border-radius: 10px;
+}
+
+/* Mobile Responsive */
+@media (max-width: 480px) {
+    #leaderboardModal .modal-content {
+        width: 95%;
+        height: 90vh;
+        border-radius: 15px;
+    }
+
+    #leaderboardModal h2 {
+        font-size: 20px;
+        padding: 15px 10px;
+    }
+
+    .leaderboard-wrapper {
+        padding: 0px;
+    }
+
+    .leaderboard-table th {
+        padding: 12px 8px;
+        font-size: 13px;
+    }
+
+    .leaderboard-table td {
+        padding: 14px 8px;
+        font-size: 14px;
+    }
+
+    .leaderboard-table td:first-child {
+        font-size: 15px;
+        width: 50px;
+    }
+
+    .leaderboard-table td:nth-child(2) {
+        padding-left: 10px;
+    }
+
+    .leaderboard-table td:last-child {
+        font-size: 15px;
+        width: 70px;
+    }
+
+    .leaderboard-close-btn {
+        margin: 10px;
+        padding: 12px 20px;
+        font-size: 15px;
+        width: calc(100% - 20px);
+    }
+
+    .playstore-section {
+        padding: 15px;
+        margin-top: 20px;
+    }
+    
+    .app-name {
+        font-size: 20px;
+    }
+    
+    .playstore-link {
+        padding: 10px 20px;
+        font-size: 14px;
+    }
+}
+</style>
+</head>
+<body>
+    <!-- Instructions Modal -->
+    <div id="instructionsModal" class="modal instructions-modal" style="display:flex;">
+        <div class="modal-content">
+            <h2 class="instructions-title">📚 Name Swipe</h2>
+
+            <ul class="instructions-list">
+                <li>
+ <strong>🎯 Objective:</strong>
+                    Swipe the Bible Book names to the right direction.<br/><br/>
+                    <strong class="good-choice">✅ Gain 10 points.</strong>
+                    Swipe OT Book Names to the Left side and NT Book Names to the Right side.<br/><br/>
+		   
+                    <strong class="bad-choice">❌ Lose 10 points</strong>
+                    You will lose points for Wrong Swipes.<br/>
+                </li>
+
+                <li>
+                    <strong>⏱️ Game Rules:</strong>
+                    Books disappear after 3 seconds. 3 minutes Duration. Speed increases every 30 seconds. Choose wisely and Swipe correctly!<br/>
+                     
+                </li>
+            </ul>
+
+            <button onclick="showNameModal()" class="start-game-btn">🚀 Let's Play</button>
+        </div>
+    </div>
+
+    <!-- Name Input Modal -->
+    <div id="nameModal" class="modal" style="display:none;">
+        <div class="modal-content">
+            <h2>📚 Name Swipe</h2>
+            <input 
+                type="text" 
+                id="nameInput" 
+                class="modal-input" 
+                placeholder="Your Name" 
+                maxlength="20"
+            >
+            <button onclick="registerName()" class="modal-btn">Start Game</button>
+        </div>
+    </div>
+
+<!-- Leaderboard Modal -->
+<div id="leaderboardModal" class="modal" style="display:none;">
+    <div class="modal-content">
+        <h2>🏆 Leaderboard</h2>
+        <div class="leaderboard-container">
+            <div class="leaderboard-wrapper">
+                <table class="leaderboard-table">
+                    <thead>
+                        <tr><th>Rank</th><th>Name</th><th>Score</th></tr>
+                    </thead>
+                    <tbody id="leaderboardBody"></tbody>
+                </table>
+            </div>
+        </div>
+        <button onclick="closeLeaderboard()" class="leaderboard-close-btn">Close</button>
+    </div>
+</div>
+
+    <div id="gameContainer">
+        <div class="player-name-display" id="playerNameDisplay" style="display:none;"></div>
+        
+        <div id="header">
+            <div class="stat">
+                <div class="stat-label">Score</div>
+                <div id="score">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Time Left</div>
+                <div id="timer">3:00</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Swiped</div>
+                <div id="booksClicked">0</div>
+            </div>
+        </div>
+
+<div id="gameOver">
+    <h1>🎮 Game Over</h1>
+    <div style="font-size: 48px; color: #667eea; font-weight: bold; margin: 20px 0;" id="finalScore">0</div>
+    
+    <div class="stats-section">
+        <p class="warning-text">Books Swiped: <strong id="finalBooks">0</strong></p>
+        <p class="good-choice">NT Books Swiped: <strong id="ntBooksSwiped">0</strong></p>
+        <p class="bad-choice">OT Books Swiped: <strong id="otBooksSwiped">0</strong></p>
+        <p class="warning-text">NT Books Missed: <strong id="ntBooksMissed">0</strong></p>
+        <p class="warning-text">OT Books Missed: <strong id="otBooksMissed">0</strong></p>
+    </div>
+    
+    <button class="restart-btn" onclick="restartGame()">Play Again</button>
+    <button class="restart-btn" onclick="showLeaderboard()">Leaderboard</button> 
+
+    <!-- PlayStore Section in Game Over -->
+    <div class="playstore-section">
+        <div class="app-name">Viviliam Tamil Bible App</div>
+        <a href="https://play.google.com/store/apps/details?id=com.fredfrank.viviliam" target="_blank" class="playstore-link">
+            Download Now
+        </a>
+    </div>
+</div>
+    </div>
+
+<script>
+// ============================================
+// GAME VARIABLES
+// ============================================
+let allNames = [];
+let score = 0;
+let namesSwipedCount = 0;
+let ntBooksSwiped = 0;  // Changed from correctSwipes
+let otBooksSwiped = 0;  // Changed from wrongSwipes
+let ntBooksMissed = 0;  // Changed from missedSwipes
+let otBooksMissed = 0;  // NEW variable
+let gameTime = 180;
+let baseSpawnInterval = 1500;
+let currentSpawnInterval = baseSpawnInterval;
+let nameLifetime = 3000;
+let timerInterval;
+let speedInterval;
+let spawnInterval;
+let gameStarted = false;
+let activeNames = new Set();
+let activeNamesData = new Map();
+let currentUsername = '';
+let occupiedPositions = [];
+
+const gameContainer = document.getElementById('gameContainer');
+const scoreDisplay = document.getElementById('score');
+const timerDisplay = document.getElementById('timer');
+const namesSwipedDisplay = document.getElementById('booksClicked');
+const gameOverScreen = document.getElementById('gameOver');
+const finalScoreDisplay = document.getElementById('finalScore');
+const finalNamesDisplay = document.getElementById('finalBooks');
+const ntBooksSwipedDisplay = document.getElementById('ntBooksSwiped');
+const otBooksSwipedDisplay = document.getElementById('otBooksSwiped');
+const ntBooksMissedDisplay = document.getElementById('ntBooksMissed');
+const otBooksMissedDisplay = document.getElementById('otBooksMissed');
+
+// ============================================
+// SWIPE DETECTION
+// ============================================
+let touchStartX = 0;
+let touchStartY = 0;
+let touchEndX = 0;
+let touchEndY = 0;
+let currentSwipeElement = null;
+
+function handleTouchStart(e, element) {
+    if (element.classList.contains('swiped') || element.classList.contains('swiping')) return;
+    
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    touchEndX = 0; // Reset end coordinates
+    touchEndY = 0; // Reset end coordinates
+    currentSwipeElement = element;
+}
+
+function handleTouchMove(e, element) {
+    if (!currentSwipeElement || element.classList.contains('swiped')) return;
+    
+    e.preventDefault();
+    
+    touchEndX = e.touches[0].clientX;
+    touchEndY = e.touches[0].clientY;
+    
+    const deltaX = touchEndX - touchStartX;
+    const deltaY = touchEndY - touchStartY;
+    
+    // Visual feedback during swipe
+    if (Math.abs(deltaX) > Math.abs(deltaY)) {
+        element.style.transform = `translateX(${deltaX}px) rotate(${deltaX * 0.1}deg)`;
+    } else {
+        element.style.transform = `translateY(${deltaY}px)`;
+    }
+}
+
+function handleTouchEnd(e, element, name) {
+    if (!currentSwipeElement || element.classList.contains('swiped')) return;
+    
+    const deltaX = touchEndX - touchStartX;
+    const deltaY = touchEndY - touchStartY;
+    const minSwipeDistance = 80;
+    
+    let swiped = false;
+    
+    // Check if there was actual movement (not just a tap)
+    if (touchEndX === 0 && touchEndY === 0) {
+        // No movement detected - this was just a tap, not a swipe
+        element.style.transform = '';
+        currentSwipeElement = null;
+        return;
+    }
+    
+    // Determine swipe direction
+    if (Math.abs(deltaX) > Math.abs(deltaY)) {
+        // Horizontal swipe
+        if (Math.abs(deltaX) > minSwipeDistance) {
+            if (deltaX > 0) {
+                swipeName(element, name, 'right');
+                swiped = true;
+            } else {
+                swipeName(element, name, 'left');
+                swiped = true;
+            }
+        }
+    } else {
+        // Vertical swipe
+        if (Math.abs(deltaY) > minSwipeDistance) {
+            if (deltaY > 0) {
+                swipeName(element, name, 'down');
+                swiped = true;
+            }
+        }
+    }
+    
+    // Reset position if swipe was too short
+    if (!swiped) {
+        element.style.transform = '';
+    }
+    
+    // Reset touch coordinates
+    touchEndX = 0;
+    touchEndY = 0;
+    currentSwipeElement = null;
+}
+
+// ============================================
+// PREVENT SCROLLING DURING GAME
+// ============================================
+document.body.addEventListener('touchmove', function(e) {
+    if (gameStarted && !document.body.classList.contains('modal-open')) {
+        e.preventDefault();
+    }
+}, { passive: false });
+
+// ============================================
+// MODAL FUNCTIONS
+// ============================================
+function showNameModal() {
+    document.getElementById('instructionsModal').style.display = 'none';
+    document.getElementById('nameModal').style.display = 'flex';
+}
+
+async function registerName() {
+    const nameInput = document.getElementById('nameInput');
+    const name = nameInput.value.trim();
+
+    if(name.length < 2 || name.length > 20){
+        alert('Min. 2 Chars, Max. 20 Chars.');
+        return;
+    }
+
+    try {
+        const response = await fetch('save_name.php', {
+            method:'POST',
+            headers:{'Content-Type':'application/x-www-form-urlencoded'},
+            body:`name=${encodeURIComponent(name)}`
+        });
+        
+        const data = await response.json();
+        
+        if(data.success){
+            currentUsername = data.name;
+            document.getElementById('nameModal').style.display = 'none';
+            document.getElementById('playerNameDisplay').textContent = ` ${data.name}`;
+            document.getElementById('playerNameDisplay').style.display = 'block';
+            await loadNamesAndStart();
+        } else {
+            alert(data.message);
+        }
+    } catch (error) {
+        console.error(error);
+        alert('Name saving error. You can still play.');
+        currentUsername = name;
+        document.getElementById('nameModal').style.display = 'none';
+        document.getElementById('playerNameDisplay').textContent = ` ${name}`;
+        document.getElementById('playerNameDisplay').style.display = 'block';
+        await loadNamesAndStart();
+    }
+}
+
+// ============================================
+// LOAD NAMES FROM SERVER
+// ============================================
+async function loadNamesAndStart() {
+    try {
+        console.log('Attempting to load names from game_engine.php...');
+        
+const response = await fetch('game_engine.php', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'get_books' })
+});
+        
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        const text = await response.text();
+        console.log('Raw response:', text);
+        
+        let result = JSON.parse(text);
+        console.log('Parsed result:', result);
+        
+if (result.status === 'success' && result.books) {
+    allNames = result.books;
+    console.log('✅ Loaded books:', allNames.length);
+    startGame();
+} else {
+            throw new Error(result.message || 'Failed to load names');
+        }
+    } catch (error) {
+        console.error('❌ Error loading names:', error);
+        alert('Failed to load game: ' + error.message);
+    }
+}
+
+// ============================================
+// START GAME
+// ============================================
+async function startGame() {
+    document.body.classList.add('game-active');
+    document.body.classList.remove('modal-open');
+    
+    try {
+        const response = await fetch('game_engine.php', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                action: 'start_game',
+                username: currentUsername
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+            gameStarted = true;
+            score = 0;
+            namesSwipedCount = 0;
+            ntBooksSwiped = 0;
+            otBooksSwiped = 0;
+            ntBooksMissed = 0;
+            otBooksMissed = 0;
+            gameTime = result.game_duration;
+            currentSpawnInterval = baseSpawnInterval;
+            activeNames.clear();
+            activeNamesData.clear();
+            occupiedPositions = [];
+            
+            updateDisplay();
+            spawnNames();
+            
+            timerInterval = setInterval(() => {
+                gameTime--;
+                updateDisplay();
+                
+                if (gameTime <= 0) {
+                    endGame();
+                }
+            }, 1000);
+            
+            speedInterval = setInterval(() => {
+                currentSpawnInterval = Math.max(800, currentSpawnInterval - 200);
+                nameLifetime = Math.max(2000, nameLifetime - 200);
+                clearInterval(spawnInterval);
+                spawnNames();
+            }, 30000);
+        } else {
+            alert('Failed to start game: ' + result.message);
+        }
+    } catch (error) {
+        console.error('Failed to start game:', error);
+        alert('Failed to start game. Please try again.');
+    }
+}
+
+// ============================================
+// SPAWN NAMES
+// ============================================
+function spawnNames() {
+    spawnInterval = setInterval(spawnName, currentSpawnInterval);
+}
+
+function isPositionOccupied(x, y, width, height) {
+    const padding = 30;
+    
+    for (let pos of occupiedPositions) {
+        const horizontalOverlap = x < pos.x + pos.width + padding && x + width + padding > pos.x;
+        const verticalOverlap = y < pos.y + pos.height + padding && y + height + padding > pos.y;
+        
+        if (horizontalOverlap && verticalOverlap) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function getRandomPosition() {
+    const headerHeight = 120;
+    const margin = 20;
+    const nameWidth = window.innerWidth < 768 ? 180 : 220;
+    const nameHeight = 80;
+    
+    const maxX = window.innerWidth - nameWidth - margin;
+    const maxY = window.innerHeight - nameHeight - margin;
+    const minY = headerHeight + margin;
+    
+    let x, y, attempts = 0;
+    const maxAttempts = 50;
+    
+    do {
+        x = Math.random() * Math.max(maxX, 100) + margin;
+        y = Math.random() * (maxY - minY) + minY;
+        attempts++;
+        
+        if (attempts >= maxAttempts) {
+            if (occupiedPositions.length > 0) {
+                occupiedPositions.shift();
+            }
+            break;
+        }
+    } while (isPositionOccupied(x, y, nameWidth, nameHeight));
+    
+    return { x, y, width: nameWidth, height: nameHeight };
+}
+
+function getAvailableName() {
+    if (allNames.length === 0) {
+        console.error('No names loaded!');
+        return null;
+    }
+    
+    const availableNames = allNames.filter(nameData => !activeNamesData.has(nameData.name));
+    
+    if (availableNames.length === 0) {
+        return allNames[Math.floor(Math.random() * allNames.length)];
+    }
+    
+    return availableNames[Math.floor(Math.random() * availableNames.length)];
+}
+
+function spawnName() {
+    if (!gameStarted) return;
+    
+    const maxConcurrentNames = window.innerWidth < 768 ? 3 : 5;
+    if (activeNames.size >= maxConcurrentNames) {
+        return;
+    }
+    
+    const nameData = getAvailableName();
+    if (!nameData) return;
+    
+    const nameElement = document.createElement('div');
+    nameElement.className = 'book';
+    
+    const position = getRandomPosition();
+    nameElement.style.left = position.x + 'px';
+    nameElement.style.top = position.y + 'px';
+    
+    occupiedPositions.push(position);
+    
+    // All cards start as yellow
+    nameElement.style.background = 'linear-gradient(145deg, #fde047, #f59e0b)';
+    nameElement.style.border = '3px solid #d97706';
+    
+    nameElement.innerHTML = `
+        <div class="book-name">${nameData.name}</div>
+        <div class="book-info"></div>
+    `;
+    
+    nameElement.dataset.name = nameData.name;
+    nameElement.dataset.type = nameData.type;
+    
+    activeNames.add(nameElement);
+    activeNamesData.set(nameData.name, nameElement);
+    
+    // Touch events for swipe
+    nameElement.addEventListener('touchstart', (e) => {
+        handleTouchStart(e, nameElement);
+    }, { passive: false });
+    
+    nameElement.addEventListener('touchmove', (e) => {
+        handleTouchMove(e, nameElement);
+    }, { passive: false });
+    
+    nameElement.addEventListener('touchend', (e) => {
+        handleTouchEnd(e, nameElement, nameData.name);
+    }, { passive: false });
+    
+    gameContainer.appendChild(nameElement);
+    
+    const expireTimeout = setTimeout(() => {
+        if (!nameElement.classList.contains('swiped')) {
+            expireName(nameElement, nameData.name);
+        }
+    }, nameLifetime);
+    
+    nameElement.dataset.expireTimeout = expireTimeout;
+}
+
+// ============================================
+// SWIPE NAME (SERVER VALIDATION)
+// ============================================
+async function swipeName(element, name, direction) {
+    if (element.classList.contains('swiped') || element.classList.contains('swiping')) return;
+    
+    clearTimeout(element.dataset.expireTimeout);
+    element.classList.add('swiping');
+    element.classList.add('swiped');
+    removeNameFromTracking(element);
+    
+    try {
+        const response = await fetch('game_engine.php', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                action: 'validate_swipe',
+                name: name,
+                direction: direction
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+            const isCorrect = result.is_correct;
+            const type = result.type;
+            const scoreChange = result.score_change;
+            
+            // Change color based on correctness
+            if (isCorrect) {
+                element.classList.add('correct-swipe');
+            } else {
+                element.classList.add('wrong-swipe');
+            }
+            
+            // Add swipe animation
+            element.classList.add(`swipe-${direction}`);
+            
+            const directionText = direction === 'right' ? '→' : direction === 'left' ? '←' : '↓';
+            const scoreText = scoreChange > 0 ? `+${scoreChange}` : scoreChange;
+            element.querySelector('.book-info').textContent = `${type} | ${directionText} | ${scoreText}`;
+            element.querySelector('.book-info').style.display = 'block';
+            
+            score = result.total_score;
+            namesSwipedCount = result.names_swiped;
+            updateDisplay();
+            
+            // Visual effect
+            const effect = document.createElement('div');
+            effect.className = 'click-effect';
+            effect.classList.add(isCorrect ? 'correct' : 'wrong');
+            effect.textContent = scoreText;
+            effect.style.left = element.style.left;
+            effect.style.top = element.style.top;
+            gameContainer.appendChild(effect);
+            
+            setTimeout(() => effect.remove(), 1000);
+        } else {
+            if (result.message === 'Too fast! Slow down.') {
+                showWarning('⚠️ Too Fast! Slow Down!');
+                element.style.transform = '';
+                element.classList.remove('swiping');
+                element.classList.remove('swiped');
+                return;
+            }
+        }
+    } catch (error) {
+        console.error('Swipe validation error:', error);
+    }
+    
+    setTimeout(() => element.remove(), 600);
+}
+
+// ============================================
+// EXPIRE NAME (SERVER VALIDATION)
+// ============================================
+async function expireName(element, name) {
+    element.classList.add('expired');
+    removeNameFromTracking(element);
+    
+    try {
+        const response = await fetch('game_engine.php', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                action: 'name_expired',
+                name: name  // MAKE SURE THIS IS INCLUDED
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+            score = result.total_score;
+            ntBooksMissed = result.nt_books_missed || 0;  // ADD THIS
+            otBooksMissed = result.ot_books_missed || 0;  // ADD THIS
+            updateDisplay();
+        }
+    } catch (error) {
+        console.error('Expire validation error:', error);
+    }
+    
+    setTimeout(() => element.remove(), 500);
+}
+
+// ============================================
+// HELPER FUNCTIONS
+// ============================================
+function removeNameFromTracking(element) {
+    activeNames.delete(element);
+    
+    const name = element.dataset.name;
+    if (name) {
+        activeNamesData.delete(name);
+    }
+    
+    const rect = element.getBoundingClientRect();
+    occupiedPositions = occupiedPositions.filter(pos => {
+        return !(Math.abs(pos.x - rect.left) < 10 && Math.abs(pos.y - rect.top) < 10);
+    });
+}
+
+function showWarning(message) {
+    const warning = document.createElement('div');
+    warning.style.position = 'fixed';
+    warning.style.top = '50%';
+    warning.style.left = '50%';
+    warning.style.transform = 'translate(-50%, -50%)';
+    warning.style.background = 'rgba(255, 0, 0, 0.9)';
+    warning.style.color = 'white';
+    warning.style.padding = '20px';
+    warning.style.borderRadius = '10px';
+    warning.style.zIndex = '9999';
+    warning.style.fontSize = '20px';
+    warning.style.fontWeight = 'bold';
+    warning.textContent = message;
+    document.body.appendChild(warning);
+    setTimeout(() => warning.remove(), 1000);
+}
+
+// ============================================
+// UPDATE DISPLAY
+// ============================================
+function updateDisplay() {
+    scoreDisplay.textContent = score;
+    scoreDisplay.className = score >= 0 ? 'score-positive' : 'score-negative';
+    namesSwipedDisplay.textContent = namesSwipedCount;
+    
+    const minutes = Math.floor(gameTime / 60);
+    const seconds = gameTime % 60;
+    timerDisplay.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
+
+// ============================================
+// END GAME (SERVER VALIDATION)
+// ============================================
+async function endGame() {
+    document.body.classList.remove('game-active');
+    
+    gameStarted = false;
+    clearInterval(timerInterval);
+    clearInterval(speedInterval);
+    clearInterval(spawnInterval);
+    
+    document.querySelectorAll('.book').forEach(nameEl => {
+        clearTimeout(nameEl.dataset.expireTimeout);
+        nameEl.remove();
+    });
+    activeNames.clear();
+    activeNamesData.clear();
+    occupiedPositions = [];
+    
+    try {
+        const response = await fetch('game_engine.php', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                action: 'end_game'
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+            score = result.final_score;
+            namesSwipedCount = result.names_swiped;
+            ntBooksSwiped = result.nt_books_swiped || result.correct_swipes || 0;
+            otBooksSwiped = result.ot_books_swiped || result.wrong_swipes || 0;
+            ntBooksMissed = result.nt_books_missed || result.missed_swipes || 0;
+            otBooksMissed = result.ot_books_missed || 0;
+            
+            finalScoreDisplay.textContent = score;
+            finalScoreDisplay.className = score >= 0 ? 'score-positive' : 'score-negative';
+            finalNamesDisplay.textContent = namesSwipedCount;
+            ntBooksSwipedDisplay.textContent = ntBooksSwiped;
+            otBooksSwipedDisplay.textContent = otBooksSwiped;
+            ntBooksMissedDisplay.textContent = ntBooksMissed;
+            otBooksMissedDisplay.textContent = otBooksMissed;
+            
+            gameOverScreen.style.display = 'block';
+            
+            await saveScoreToLeaderboard();
+        }
+    } catch (error) {
+        console.error('End game error:', error);
+        finalScoreDisplay.textContent = score;
+        finalScoreDisplay.className = score >= 0 ? 'score-positive' : 'score-negative';
+        finalNamesDisplay.textContent = namesSwipedCount;
+        ntBooksSwipedDisplay.textContent = ntBooksSwiped;
+        otBooksSwipedDisplay.textContent = otBooksSwiped;
+        ntBooksMissedDisplay.textContent = ntBooksMissed;
+        otBooksMissedDisplay.textContent = otBooksMissed;
+        gameOverScreen.style.display = 'block';
+    }
+}
+
+// ============================================
+// SAVE SCORE TO LEADERBOARD
+// ============================================
+async function saveScoreToLeaderboard() {
+    if (!currentUsername || score < 0) {
+        console.log('Score not saved: username=' + currentUsername + ', score=' + score);
+        return;
+    }
+
+    const scoreData = {
+        action: 'save_score',
+        username: currentUsername,
+        score: score
+    };
+
+    try {
+        const response = await fetch('leaderboard.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(scoreData)
+        });
+
+        const responseText = await response.text();
+        console.log('Leaderboard response:', responseText);
+        
+        let result;
+        try {
+            result = JSON.parse(responseText);
+        } catch (e) {
+            console.error('Failed to parse leaderboard response:', responseText);
+            return;
+        }
+
+        if (result.status === 'success') {
+            console.log('Score saved successfully to leaderboard!');
+        } else {
+            console.error('Error saving score:', result.message);
+        }
+        
+    } catch (error) {
+        console.error('Score saving failed:', error.message);
+    }
+}
+
+// ============================================
+// LEADERBOARD FUNCTIONS
+// ============================================
+function enableSmoothScroll() {
+    const leaderboardContainer = document.querySelector('.leaderboard-container');
+    if (leaderboardContainer) {
+        leaderboardContainer.addEventListener('touchstart', function(e) {
+            e.stopPropagation();
+        }, { passive: true });
+        
+        leaderboardContainer.addEventListener('touchmove', function(e) {
+            e.stopPropagation();
+        }, { passive: true });
+    }
+}
+
+async function showLeaderboard() {
+    document.body.classList.add('modal-open');
+    document.body.classList.remove('game-active');
+    
+    try {
+        const response = await fetch('leaderboard.php?action=get_leaderboard');
+        if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+
+        const leaderboard = await response.json();
+        console.log('Leaderboard data:', leaderboard);
+
+        const leaderboardBody = document.getElementById('leaderboardBody');
+        leaderboardBody.innerHTML = '';
+
+        if (leaderboard && Array.isArray(leaderboard) && leaderboard.length > 0) {
+            leaderboard.forEach(entry => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${entry.rank}</td>
+                    <td>${entry.username}</td>
+                    <td>${entry.score}</td>
+                `;
+                leaderboardBody.appendChild(row);
+            });
+        } else {
+            const row = document.createElement('tr');
+            row.innerHTML = `<td colspan='3' style='text-align:center; padding:20px; color:#666;'>No entries found</td>`;
+            leaderboardBody.appendChild(row);
+        }
+
+        document.getElementById('leaderboardModal').style.display = 'flex';
+        
+        setTimeout(enableSmoothScroll, 100);
+
+    } catch (error) {
+        console.error('Leaderboard error:', error);
+        alert('Unable to load leaderboard. Please try later.');
+    }
+}
+
+function closeLeaderboard() {
+    document.getElementById('leaderboardModal').style.display = 'none';
+    document.body.classList.remove('modal-open');
+}
+
+// ============================================
+// RESTART GAME
+// ============================================
+function restartGame() {
+    gameOverScreen.style.display = 'none';
+    startGame();
+}
+
+// ============================================
+// ORIENTATION CHANGE HANDLER
+// ============================================
+window.addEventListener('orientationchange', () => {
+    setTimeout(() => {
+        window.scrollTo(0, 0);
+    }, 100);
+});
+
+// ============================================
+// PAGE LOAD
+// ============================================
+window.onload = function() {
+    document.getElementById('instructionsModal').style.display = 'flex';
+};
+</script>
+</body>
+</html>

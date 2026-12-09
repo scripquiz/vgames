@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Name Swipe - Leaderboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Anek Tamil", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 50px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        h1 {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            font-size: 32px;
+            margin: 0;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: #f8f9fa;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .refresh-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .refresh-btn:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .stat-item strong {
+            color: #333;
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        .leaderboard-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .leaderboard-table thead {
+            background: #f8f9fa;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .leaderboard-table th {
+            padding: 15px 10px;
+            text-align: center;
+            font-weight: bold;
+            color: #333;
+            border-bottom: 2px solid #dee2e6;
+            font-size: 14px;
+            text-transform: uppercase;
+        }
+
+        .leaderboard-table td {
+            padding: 15px 10px;
+            text-align: center;
+            border-bottom: 1px solid #e9ecef;
+            color: #333;
+        }
+
+        .leaderboard-table tbody tr:hover {
+            background: #f8f9fa;
+        }
+
+        /* Rank Column */
+        .leaderboard-table td:nth-child(1) {
+            font-weight: bold;
+            font-size: 18px;
+            color: #667eea;
+            width: 70px;
+        }
+
+        /* Name Column */
+        .leaderboard-table td:nth-child(2) {
+            font-weight: 600;
+            text-align: left;
+            padding-left: 20px;
+            min-width: 150px;
+        }
+
+        /* Score Column */
+        .leaderboard-table td:nth-child(3) {
+            font-weight: bold;
+            font-size: 18px;
+            color: #333;
+            width: 100px;
+        }
+
+        /* Attempts Column */
+        .leaderboard-table td:nth-child(4) {
+            font-weight: 600;
+            color: #667eea;
+            width: 100px;
+            font-size: 16px;
+        }
+
+        /* Date Column */
+        .leaderboard-table td:nth-child(5) {
+            color: #666;
+            font-size: 13px;
+            width: 120px;
+        }
+
+        /* Top 3 styling */
+        .leaderboard-table tbody tr:nth-child(1) {
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+        }
+
+        .leaderboard-table tbody tr:nth-child(1) td:nth-child(1) {
+            color: #d4af37;
+            font-size: 20px;
+        }
+
+        .leaderboard-table tbody tr:nth-child(2) {
+            background: linear-gradient(135deg, #c0c0c0 0%, #e8e8e8 100%);
+        }
+
+        .leaderboard-table tbody tr:nth-child(2) td:nth-child(1) {
+            color: #808080;
+            font-size: 19px;
+        }
+
+        .leaderboard-table tbody tr:nth-child(3) {
+            background: linear-gradient(135deg, #cd7f32 0%, #e6a157 100%);
+        }
+
+        .leaderboard-table tbody tr:nth-child(3) td:nth-child(1) {
+            color: #8b4513;
+            font-size: 18px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            font-size: 18px;
+        }
+
+        .error {
+            text-align: center;
+            padding: 40px;
+            color: #dc3545;
+            font-size: 18px;
+        }
+
+        .last-updated {
+            text-align: center;
+            padding: 15px;
+            color: #666;
+            font-size: 14px;
+            background: #f8f9fa;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 15px;
+            width:40px;
+        }
+
+        .badge-attempts {
+            background: #333;
+            color: #fff;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 24px;
+                padding: 20px;
+            }
+
+            .controls {
+                padding: 15px;
+            }
+
+            .stats {
+                flex-direction: column;
+                gap: 10px;
+                width: 100%;
+            }
+
+            .leaderboard-table th,
+            .leaderboard-table td {
+                padding: 10px 5px;
+                font-size: 13px;
+            }
+
+            .leaderboard-table td:nth-child(2) {
+                padding-left: 10px;
+                min-width: 120px;
+            }
+
+            .leaderboard-table td:nth-child(1) {
+                font-size: 16px;
+                width: 50px;
+            }
+
+            .leaderboard-table td:nth-child(3) {
+                font-size: 16px;
+                width: 80px;
+            }
+
+            .leaderboard-table td:nth-child(4) {
+                font-size: 14px;
+                width: 80px;
+            }
+
+            .leaderboard-table td:nth-child(5) {
+                display: none; /* Hide date on mobile */
+            }
+
+            .leaderboard-table th:nth-child(5) {
+                display: none; /* Hide date header on mobile */
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏆 Name Swipe - Leaderboard</h1>
+        
+        <div class="controls">
+            <button class="refresh-btn" onclick="loadLeaderboard()">Refresh</button>
+            <div class="stats">
+                <div class="stat-item">
+                    <span>👥 Players:</span>
+                    <strong id="totalPlayers">-</strong>
+                </div>
+                <div class="stat-item">
+                    <span>🎮 Games:</span>
+                    <strong id="totalGames">-</strong>
+                </div>
+                <div class="stat-item">
+                    <span>🏅 Highest:</span>
+                    <strong id="topScore">-</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table class="leaderboard-table">
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Player</th>
+                        <th>Score</th>
+                        <th>#</th>
+                        <th>Last</th>
+                    </tr>
+                </thead>
+                <tbody id="leaderboardBody">
+                    <tr>
+                        <td colspan="5" class="loading">Loading leaderboard...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="last-updated" id="lastUpdated"></div>
+    </div>
+
+    <script>
+        async function loadLeaderboard() {
+            const tbody = document.getElementById('leaderboardBody');
+            tbody.innerHTML = '<tr><td colspan="5" class="loading">Loading...</td></tr>';
+
+            try {
+                const response = await fetch('leaderboard.php?action=get_leaderboard');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                tbody.innerHTML = '';
+                
+                if (data && data.length > 0) {
+                    let totalGames = 0;
+                    
+                    data.forEach(entry => {
+                        totalGames += entry.attempts;
+                        
+                        const row = document.createElement('tr');
+                        const date = new Date(entry.game_date);
+                        const formattedDate = date.toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                        });
+                        
+                        row.innerHTML = `
+                            <td>${entry.rank}</td>
+                            <td>${entry.username}</td>
+                            <td>${entry.score}</td>
+                            <td><span class="badge badge-attempts">${entry.attempts}</span></td>
+                            <td>${formattedDate}</td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+                    
+                    // Update stats
+                    document.getElementById('totalPlayers').textContent = data.length;
+                    document.getElementById('totalGames').textContent = totalGames;
+                    document.getElementById('topScore').textContent = data[0].score;
+                    
+                    // Update last updated time
+                    const now = new Date();
+                    document.getElementById('lastUpdated').textContent = 
+                        `Last updated: ${now.toLocaleTimeString()}`;
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="5" class="loading">No entries found</td></tr>';
+                    document.getElementById('totalPlayers').textContent = '0';
+                    document.getElementById('totalGames').textContent = '0';
+                    document.getElementById('topScore').textContent = '-';
+                }
+            } catch (error) {
+                console.error('Error loading leaderboard:', error);
+                tbody.innerHTML = '<tr><td colspan="5" class="error">Error loading leaderboard. Please try again.</td></tr>';
+            }
+        }
+
+        // Load on page load
+        loadLeaderboard();
+
+        // Auto-refresh every 30 seconds
+        setInterval(loadLeaderboard, 600000);
+    </script>
+</body>
+</html>

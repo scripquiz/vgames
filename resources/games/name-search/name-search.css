@@ -40,21 +40,18 @@
 .ns-timer--low { color: #dc2626; }
 .ns-tools { display: flex; justify-self: end; gap: 0.25rem; margin-right: 10px; }
 
-/* Pill beside the round mute button, same height and colours. */
+/* Round icon-only button beside the mute button, same size and colours. */
 .ns-hint {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    justify-content: center;
+    width: 36px;
     height: 36px;
-    padding: 0 0.85rem 0 0.7rem;
+    padding: 0;
     border: 0;
-    border-radius: 999px;
+    border-radius: 50%;
     background: rgb(15 23 42 / 0.05);
     color: #475569;
-    font: inherit;
-    font-size: 0.9rem;
-    font-weight: 600;
-    white-space: nowrap;
     cursor: pointer;
     transition: background-color 0.15s, color 0.15s;
 }
@@ -84,8 +81,7 @@
 @media (max-width: 420px) {
     .ns-count { margin-left: 0; }
     .ns-tools { margin-right: 0; }
-    .ns-hint { padding: 0 0.5rem; font-size: 0.8rem; }
-    .ns-hint svg { display: none; } /* room for the price in the label */
+    .ns-hint { width: 32px; height: 32px; }
     .ns-mute { width: 30px; }
 }
 

@@ -11,7 +11,10 @@
     <li>Every name scores <strong>10 points per letter</strong>, so longer names are worth more.</li>
     <li><strong>JESUS</strong> and <strong>CHRIST</strong> are worth <strong>100 points</strong> each.</li>
     <li>Find all the names and every second left on the clock is <strong>+1 bonus point</strong>.</li>
-    <li>The first hint is <strong>free</strong>. Each hint after that costs <strong>50 points</strong>.</li>
+    <li>
+        Tap the <strong>light bulb</strong> icon above the grid for a hint.
+        The first hint is <strong>free</strong>. Each hint after that costs <strong>50 points</strong>.
+    </li>
 </ul>
 <p class="text-slate-500">
     You have {{ intdiv((int) ($game->config['time_limit'] ?? 300), 60) }} minutes. The time bonus only counts if you find every name.

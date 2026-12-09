@@ -76,8 +76,7 @@
             </div>
         @elseif ($round && $attemptsLeft === 0)
             <div class="notice border-slate-200 bg-white/70 text-slate-700">
-                You've used all your attempts for this round. Practice mode doesn't count towards the leaderboard.
-            </div>
+                You've used all your attempts for this round.            </div>
         @endif
 
         @if ($mode === 'ranked' && $game->attempts_per_round === 1)

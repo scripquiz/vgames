@@ -39,13 +39,6 @@ function h(tag, className, text) {
     return node;
 }
 
-/** The scoring in the player's words, shown before and during a game. */
-export const rules = [
-    `Longer names score more. JESUS and CHRIST are worth ${SPECIAL_POINTS}.`,
-    'Find them all, and every second left is a bonus point.',
-    `One free hint, then ${HINT_COST} points each.`,
-];
-
 const wordPoints = (word) => (isSpecial(word) ? SPECIAL_POINTS : word.length * 10);
 
 /**
@@ -105,10 +98,10 @@ export function init(el, ctx) {
     clockWrap.append(timer);
     const tools = h('span', 'ns-tools');
     const hintBtn = h('button', 'ns-hint');
-    hintBtn.innerHTML = `${hintIcon()}<span></span>`;
+    hintBtn.innerHTML = hintIcon();
     hintBtn.type = 'button';
     const renderHint = () => {
-        hintBtn.lastElementChild.textContent = s.hinted.size === 0 ? 'Hint (free)' : `Hint (−${HINT_COST})`;
+        hintBtn.title = hintBtn.ariaLabel = s.hinted.size === 0 ? 'Hint (free)' : `Hint (−${HINT_COST})`;
     };
     renderHint();
     const mute = h('button', 'ns-mute');
@@ -151,10 +144,7 @@ export function init(el, ctx) {
     overlay.hidden = true;
     board.append(grid, overlay);
 
-    const help = h('ul', 'ns-rules');
-    for (const rule of rules) help.appendChild(h('li', '', rule));
-
-    root.append(bar, board,note, h('div', 'ns-fade'), list, h('div', 'ns-fade'), help);
+    root.append(bar, board,note, h('div', 'ns-fade'), list, h('div', 'ns-fade'));
     s.root = root;
 
     const renderCount = () => { count.textContent = `${s.found.size} / ${playable.size}`; };

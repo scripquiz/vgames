@@ -134,7 +134,7 @@
     line-height: 1;
     letter-spacing: 0.1em;
 }
-.ws-message__points { font-size: 1.25rem; font-weight: 800; margin-bottom: 0.25rem; }
+.ws-message__points { margin: 0.2rem 0; font-size: 1.75rem; font-weight: 700; color: #2e7d32; }
 
 /* Game over: a card over the grid. scroll-margin keeps it clear of the sticky header. */
 .ws-board { position: relative; scroll-margin: 5rem 0 1rem; }

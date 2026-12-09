@@ -59,6 +59,7 @@ class UsersTable
                 self::approveAction(),
                 ActionGroup::make([
                     self::renameAction(),
+                    self::emailVerificationAction(),
                     self::statusAction('reject', 'Reject', UserStatus::Rejected, Heroicon::OutlinedXCircle, 'gray', Permission::UsersApprove),
                     self::statusAction('ban', 'Ban', UserStatus::Banned, Heroicon::OutlinedNoSymbol, 'danger', Permission::UsersManage),
                     self::statusAction('reinstate', 'Reinstate', UserStatus::Approved, Heroicon::OutlinedArrowUturnLeft, 'success', Permission::UsersManage)
@@ -156,6 +157,24 @@ class UsersTable
                 $record->forceFill(['leaderboard_name' => trim($data['leaderboard_name'])])->save();
 
                 Notification::make()->success()->title('Leaderboard name updated')->send();
+            });
+    }
+
+    private static function emailVerificationAction(): Action
+    {
+        return Action::make('toggleEmailVerification')
+            ->label(fn (User $record): string => $record->hasVerifiedEmail() ? 'Mark email unverified' : 'Mark email verified')
+            ->icon(fn (User $record): Heroicon => $record->hasVerifiedEmail() ? Heroicon::OutlinedEnvelope : Heroicon::OutlinedEnvelopeOpen)
+            ->requiresConfirmation()
+            ->visible(fn (User $record): bool => ! $record->trashed() && (bool) auth()->user()?->isSuperAdmin())
+            ->action(function (User $record): void {
+                $verified = $record->hasVerifiedEmail();
+
+                $record->forceFill(['email_verified_at' => $verified ? null : now()])->save();
+
+                Notification::make()->success()
+                    ->title($verified ? "Email marked unverified: {$record->full_name}" : "Email marked verified: {$record->full_name}")
+                    ->send();
             });
     }
 

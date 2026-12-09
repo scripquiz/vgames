@@ -69,3 +69,29 @@ it('shows the profile to verified users', function () {
 
     $this->actingAs($user)->get('/profile')->assertOk()->assertSee($user->full_name);
 });
+
+it('verifies the email from the signed link without a session', function () {
+    $user = User::factory()->unverified()->create();
+
+    $url = URL::temporarySignedRoute('verification.confirm', now()->addHour(), [
+        'id' => $user->getKey(),
+        'hash' => sha1($user->getEmailForVerification()),
+    ]);
+
+    $this->get($url)->assertRedirect(route('login'))->assertSessionHas('status', 'email-verified');
+
+    expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+});
+
+it('rejects a verification link with a wrong hash', function () {
+    $user = User::factory()->unverified()->create();
+
+    $url = URL::temporarySignedRoute('verification.confirm', now()->addHour(), [
+        'id' => $user->getKey(),
+        'hash' => sha1('someone-else@example.com'),
+    ]);
+
+    $this->get($url)->assertForbidden();
+
+    expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
+});

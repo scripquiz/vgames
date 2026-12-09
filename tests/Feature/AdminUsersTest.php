@@ -55,3 +55,28 @@ it('never offers to ban a super admin', function () {
     Livewire::test(ListUsers::class)
         ->assertActionHidden(TestAction::make('ban')->table($super));
 });
+
+it('lets a super admin toggle a player email verification', function () {
+    $player = User::factory()->unverified()->create();
+
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    Livewire::test(ListUsers::class)
+        ->callAction(TestAction::make('toggleEmailVerification')->table($player));
+
+    expect($player->fresh()->hasVerifiedEmail())->toBeTrue();
+
+    Livewire::test(ListUsers::class)
+        ->callAction(TestAction::make('toggleEmailVerification')->table($player));
+
+    expect($player->fresh()->hasVerifiedEmail())->toBeFalse();
+});
+
+it('hides the email verification toggle from non-super admins', function () {
+    $player = User::factory()->unverified()->create();
+
+    $this->actingAs(adminUser(Role::Admin, [Permission::UsersManage]));
+
+    Livewire::test(ListUsers::class)
+        ->assertActionHidden(TestAction::make('toggleEmailVerification')->table($player));
+});

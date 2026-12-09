@@ -9,6 +9,15 @@
     --font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Bigger text on phones. Only the text sizes change, so layout and spacing stay the same. */
+@media (width < 40rem) {
+    :root {
+        --text-xs: 0.875rem;
+        --text-sm: 1rem;
+        --text-base: 1.125rem;
+    }
+}
+
 @layer base {
     html {
         scroll-behavior: smooth;
@@ -55,7 +64,7 @@
     }
 
     .btn {
-        @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2;
+        @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold max-sm:py-3 transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2;
     }
 
     .btn-primary {
@@ -79,11 +88,16 @@
     }
 
     .input {
-        @apply mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-2.5 text-slate-900 shadow-xs transition placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/15;
+        @apply mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-slate-900 max-sm:py-3 shadow-xs transition placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/15;
+    }
+
+    /* Larger password dots. The line height keeps these fields as tall as the others. */
+    .input[type='password'] {
+        @apply text-2xl leading-6 tracking-widest max-sm:leading-[1.6875rem];
     }
 
     .checkbox {
-        @apply size-4 rounded border-slate-300 text-indigo-600 accent-indigo-600;
+        @apply size-4 shrink-0 rounded border-slate-300 max-sm:size-5 text-indigo-600 accent-indigo-600;
     }
 
     .rank-badge {

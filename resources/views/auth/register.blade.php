@@ -43,7 +43,7 @@
         </form>
 
         <p class="notice mt-6 border-slate-200 bg-slate-50 text-slate-600">
-            New accounts are reviewed by our team. Once approved you can play and appear on the leaderboard.
+            New accounts will be reviewed and approved by our team. Once approved you can appear on the leaderboard.
         </p>
         <p class="mt-5 text-center text-sm text-slate-600">
             Already registered? <a href="{{ route('login') }}" class="link">Log in</a>

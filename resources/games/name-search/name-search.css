@@ -98,6 +98,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
     border: 1px solid var(--ns-cell-border);
     font-family: "Nunito", system-ui, sans-serif;
     font-size: var(--ns-font);
@@ -242,6 +243,18 @@
 .ns-close:hover { color: #4f46e5; }
 
 .ns-root--done .ns-cell { cursor: default; }
+
+/* Phones: stretch the game card to 5px from each screen edge (same as Word Search) so the grid gets the full width.
+   16px is <main>'s px-4 padding in layouts/app.blade.php. */
+@media (max-width: 639px) {
+    [data-game-frame]:has(.ns-root) {
+        margin-inline: calc(5px - 16px);
+    }
+    [data-game-mount]:has(> .ns-root) {
+        padding-inline: 0;
+    }
+    .ns-bar, .ns-words { box-sizing: border-box; padding-inline: 0.5rem; }
+}
 
 .ns-confetti {
     position: fixed;

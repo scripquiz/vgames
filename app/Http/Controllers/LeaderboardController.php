@@ -22,7 +22,7 @@ class LeaderboardController extends Controller
             'periods' => OverallPeriod::cases(),
             'rows' => $ranker->overall($period),
             'winners' => $ranker->pastWinners(),
-            'games' => Game::query()->where('active', true)->orderBy('name')->get(['id', 'slug', 'name']),
+            'games' => Game::query()->where('active', true)->where('retired', false)->orderBy('name')->get(['id', 'slug', 'name']),
         ]);
     }
 

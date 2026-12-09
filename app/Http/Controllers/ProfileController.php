@@ -26,9 +26,10 @@ class ProfileController extends Controller
             ->join('rounds', 'rounds.id', '=', 'round_results.round_id')
             ->join('games', 'games.id', '=', 'rounds.game_id')
             ->orderByDesc('rounds.play_date')
+            ->orderByDesc('rounds.starts_at')
             ->limit(20)
             ->get(['round_results.rank', 'round_results.score', 'round_results.duration_ms', 'round_results.overall_points',
-                'rounds.play_date', 'games.name as game_name', 'games.slug as game_slug']);
+                'rounds.play_date', 'rounds.starts_at', 'games.name as game_name', 'games.slug as game_slug']);
 
         $stats = RoundResult::query()
             ->where('user_id', $user->id)
@@ -67,7 +68,7 @@ class ProfileController extends Controller
     /**
      * The user's best counting score in each game they have played.
      *
-     * @return list<array{game: string, slug: string, score: int, duration_ms: int, play_date: string}>
+     * @return list<array{game: string, slug: string, score: int, duration_ms: int, starts_at: CarbonImmutable}>
      */
     private function bests(User $user): array
     {
@@ -75,7 +76,7 @@ class ProfileController extends Controller
             ->where('scores.user_id', $user->id)
             ->counting()
             ->join('rounds', 'rounds.id', '=', 'scores.round_id')
-            ->get(['scores.score', 'scores.duration_ms', 'rounds.game_id', 'rounds.play_date']);
+            ->get(['scores.score', 'scores.duration_ms', 'rounds.game_id', 'rounds.starts_at']);
 
         $games = Game::query()->whereIn('id', $scores->pluck('game_id')->unique())->get()->keyBy('id');
 
@@ -91,7 +92,7 @@ class ProfileController extends Controller
                     'slug' => $game->slug,
                     'score' => (int) $best->score,
                     'duration_ms' => (int) $best->duration_ms,
-                    'play_date' => CarbonImmutable::parse($best->play_date)->toDateString(),
+                    'starts_at' => CarbonImmutable::parse($best->starts_at, 'UTC'),
                 ];
             })
             ->sortBy('game')

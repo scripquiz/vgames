@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\ScoreRule;
 use App\Enums\SortDirection;
+use App\Games\Verifiers\FlipAndPairVerifier;
 use App\Games\Verifiers\NameSearchVerifier;
 use App\Games\Verifiers\WordSearchVerifier;
 use App\Models\Game;
@@ -37,6 +38,17 @@ class GamesSeeder extends Seeder
             'attempts_per_round' => 1,
             'config' => ['time_limit' => 300],
             'verifier' => NameSearchVerifier::class,
+        ]);
+
+        Game::updateOrCreate(['slug' => 'flip-and-pair'], [
+            'name' => 'Flip and Pair',
+            'description' => 'Flip the cards and match all twelve pairs of disciples. Chain matches for a combo bonus, and steer clear of the thirty pieces of silver.',
+            'active' => true,
+            'sort_direction' => SortDirection::Desc,
+            'score_rule' => ScoreRule::First,
+            'attempts_per_round' => 1,
+            'config' => ['time_limit' => 300],
+            'verifier' => FlipAndPairVerifier::class,
         ]);
     }
 }

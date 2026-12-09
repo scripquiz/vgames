@@ -22,6 +22,28 @@
         </div>
     </section>
 
+    <section aria-labelledby="today-heading" class="mb-8">
+        <h2 id="today-heading" class="text-2xl font-bold text-slate-900">Today's games</h2>
+        @if ($today->isEmpty())
+            <p class="mt-3 rounded-2xl border border-dashed border-slate-300 bg-white/60 p-6 text-center text-sm text-slate-500">No game today</p>
+        @else
+            <ul class="mt-3 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+                @foreach ($today as $event)
+                    <li class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                        <div>
+                            <a href="{{ route('games.show', $event->game) }}" class="font-semibold text-slate-900 hover:text-indigo-700">{{ $event->game->name }}</a>
+                            <p class="mt-0.5 text-slate-600">{{ Format::range($event->starts_at, $event->ends_at) }}</p>
+                        </div>
+                        @if ($event->starts_at <= now())
+                            <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">Live</span>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+            <p class="mt-2 text-xs text-slate-500">All times are in IST</p>
+        @endif
+    </section>
+
     <section aria-labelledby="games-heading">
         <div class="mb-5 flex items-end justify-between gap-4">
             <h2 id="games-heading" class="text-2xl font-bold text-slate-900">Games</h2>
@@ -88,7 +110,7 @@
                         <h3 class="text-lg font-bold">
                             <a href="{{ route('leaderboards.show', $board['round']->game) }}" class="transition hover:text-indigo-700">{{ $board['round']->game->name }}</a>
                         </h3>
-                        <p class="mt-0.5 text-xs text-slate-500">Round of {{ $board['round']->play_date->format('j M Y') }}</p>
+                        <p class="mt-0.5 text-xs text-slate-500">Round of {{ \App\Support\Format::local($board['round']->starts_at) }}</p>
 
                         @if ($board['rows'] === [])
                             <p class="mt-4 text-sm text-slate-500">Nobody was ranked in this round.</p>

@@ -42,6 +42,7 @@ class GameScope
 
         return Game::query()
             ->when($ids !== null, fn (Builder $q) => $q->whereIn('id', $ids))
+            ->where('retired', false)
             ->orderBy('name')
             ->pluck('name', 'id')
             ->all();

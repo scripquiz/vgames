@@ -25,4 +25,16 @@ class Format
     {
         return $moment->copy()->setTimezone(config('vgames.site_timezone'))->format($format).' IST';
     }
+
+    /** "9 Dec, 1:00 PM – 3:00 PM"; the end repeats the date only when it is another day. No timezone label. */
+    public static function range(CarbonInterface $start, CarbonInterface $end): string
+    {
+        $tz = config('vgames.site_timezone');
+        $start = $start->copy()->setTimezone($tz);
+        $end = $end->copy()->setTimezone($tz);
+
+        $endFormat = $start->isSameDay($end) ? 'g:i A' : 'j M, g:i A';
+
+        return $start->format('j M, g:i A').' – '.$end->format($endFormat);
+    }
 }

@@ -254,6 +254,44 @@ it('shows a player their stats, bests and streaks', function () {
         ->assertSee('Streak Puzzle');
 });
 
+it('lists two rounds of one game on the same day separately', function () {
+    $user = User::factory()->approved()->create();
+    $game = Game::factory()->create(['name' => 'Twice Daily']);
+    $day = now(config('vgames.site_timezone'))->subDay()->toDateString();
+
+    foreach ([6, 3] as $hoursAgo) {
+        finishedRoundFor($game, $user, [
+            'play_date' => $day,
+            'starts_at' => now()->subHours($hoursAgo + 2),
+            'ends_at' => now()->subHours($hoursAgo),
+        ]);
+    }
+
+    $this->actingAs($user)->get('/profile')
+        ->assertOk()
+        ->assertViewHas('history', fn ($history) => $history->count() === 2);
+
+    expect(app(RoundRanker::class)->pastWinners())->toHaveCount(2);
+});
+
+it('shows every live round on home, including two of the same game', function () {
+    $twice = Game::factory()->create(['name' => 'Twice Daily']);
+    $other = Game::factory()->create(['name' => 'Other Game']);
+
+    foreach ([$twice, $twice, $other] as $game) {
+        Round::factory()->create([
+            'game_id' => $game->id,
+            'play_date' => now(config('vgames.site_timezone'))->toDateString(),
+            'starts_at' => now()->subHour()->addMinutes(random_int(0, 20)),
+            'ends_at' => now()->addHours(2),
+        ]);
+    }
+
+    $this->get('/')
+        ->assertOk()
+        ->assertViewHas('games', fn ($games) => $games->where('isLive', true)->count() === 3);
+});
+
 it('lets a player delete their account with their password', function () {
     $user = User::factory()->approved()->create(['password' => 'Secret-pass-123']);
 

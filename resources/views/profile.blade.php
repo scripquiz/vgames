@@ -58,7 +58,7 @@
                             <a href="{{ route('games.show', $best['slug']) }}" class="font-medium text-slate-800 transition hover:text-indigo-700">{{ $best['game'] }}</a>
                             <span class="text-right">
                                 <strong class="font-mono tabular-nums text-slate-900">{{ number_format($best['score']) }}</strong>
-                                <span class="text-slate-500">· {{ \Carbon\CarbonImmutable::parse($best['play_date'])->format('j M Y') }}</span>
+                                <span class="text-slate-500">· {{ \App\Support\Format::local($best['starts_at'], 'j M Y') }}</span>
                             </span>
                         </li>
                     @endforeach
@@ -91,7 +91,7 @@
                         <tbody class="divide-y divide-slate-100">
                             @foreach ($history as $row)
                                 <tr class="transition hover:bg-slate-50/70">
-                                    <td class="whitespace-nowrap px-6 py-3 text-slate-500 sm:pl-8">{{ \Carbon\CarbonImmutable::parse($row->play_date)->format('j M') }}</td>
+                                    <td class="whitespace-nowrap px-6 py-3 text-slate-500 sm:pl-8">{{ \App\Support\Format::local(\Carbon\CarbonImmutable::parse($row->starts_at, 'UTC'), 'j M, g:i A') }}</td>
                                     <td class="px-2 py-3"><a href="{{ route('games.show', $row->game_slug) }}" class="font-medium text-slate-800 transition hover:text-indigo-700">{{ $row->game_name }}</a></td>
                                     <td class="px-2 py-3 text-right tabular-nums text-slate-600">{{ $row->rank }}</td>
                                     <td class="px-2 py-3 text-right font-mono font-semibold tabular-nums text-slate-900">{{ number_format($row->score) }}</td>

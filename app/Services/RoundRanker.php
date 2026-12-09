@@ -263,7 +263,7 @@ class RoundRanker
     /**
      * Winners of the most recent finalized rounds, newest first.
      *
-     * @return list<array{game: string, slug: string, play_date: string, name: string, score: int, duration_ms: int}>
+     * @return list<array{game: string, slug: string, starts_at: Carbon, name: string, score: int, duration_ms: int}>
      */
     public function pastWinners(int $limit = 20): array
     {
@@ -277,11 +277,11 @@ class RoundRanker
             ->orderByDesc('rounds.ends_at')
             ->orderBy('games.name')
             ->limit($limit)
-            ->get(['games.name as game_name', 'games.slug', 'rounds.play_date', 'users.leaderboard_name', 'round_results.score', 'round_results.duration_ms'])
+            ->get(['games.name as game_name', 'games.slug', 'rounds.starts_at', 'users.leaderboard_name', 'round_results.score', 'round_results.duration_ms'])
             ->map(fn ($r) => [
                 'game' => (string) $r->game_name,
                 'slug' => (string) $r->slug,
-                'play_date' => Carbon::parse($r->play_date)->toDateString(),
+                'starts_at' => Carbon::parse($r->starts_at, 'UTC'),
                 'name' => (string) $r->leaderboard_name,
                 'score' => (int) $r->score,
                 'duration_ms' => (int) $r->duration_ms,

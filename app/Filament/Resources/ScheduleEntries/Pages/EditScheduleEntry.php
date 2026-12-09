@@ -1,15 +1,15 @@
 <?php
 
-namespace App\Filament\Resources\ScheduleOverrides\Pages;
+namespace App\Filament\Resources\ScheduleEntries\Pages;
 
-use App\Filament\Resources\ScheduleOverrides\ScheduleOverrideResource;
+use App\Filament\Resources\ScheduleEntries\ScheduleEntryResource;
 use App\Services\RoundScheduler;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 
-class EditScheduleOverride extends EditRecord
+class EditScheduleEntry extends EditRecord
 {
-    protected static string $resource = ScheduleOverrideResource::class;
+    protected static string $resource = ScheduleEntryResource::class;
 
     protected function getHeaderActions(): array
     {

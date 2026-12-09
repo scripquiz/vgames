@@ -16,14 +16,19 @@ class HomeController extends Controller
         $now = CarbonImmutable::instance(now())->utc();
 
         $games = Game::query()
-            ->where('active', true)
+            ->where('active', true)->where('retired', false)
             ->with(['rounds' => fn ($q) => $q->where('ends_at', '>', $now)->orderBy('starts_at')])
             ->orderBy('name')
             ->get()
-            ->map(function (Game $game) use ($now): array {
-                $round = $game->rounds->first();
+            // One card per live round (a game can run twice at once), else one card for its next round.
+            ->flatMap(function (Game $game) use ($now): array {
+                $live = $game->rounds->filter(fn (Round $round): bool => $round->starts_at <= $now);
 
-                return ['game' => $game, 'round' => $round, 'isLive' => $round !== null && $round->starts_at <= $now];
+                if ($live->isNotEmpty()) {
+                    return $live->map(fn (Round $round): array => ['game' => $game, 'round' => $round, 'isLive' => true])->all();
+                }
+
+                return [['game' => $game, 'round' => $game->rounds->first(), 'isLive' => false]];
             })
             // Live games first, then the soonest next round, unscheduled last. Ties keep name order.
             ->sortBy(fn (array $card): array => match (true) {
@@ -37,7 +42,7 @@ class HomeController extends Controller
             ->whereNotNull('finalized_at')
             ->where('ends_at', '<=', $now)
             ->where(fn ($q) => $q->whereNull('leaderboard_until')->orWhere('leaderboard_until', '>', $now))
-            ->whereHas('game', fn ($q) => $q->where('active', true))
+            ->whereHas('game', fn ($q) => $q->where('active', true)->where('retired', false))
             ->with('game')
             ->orderByDesc('ends_at')
             ->get()
@@ -49,6 +54,14 @@ class HomeController extends Controller
             ])
             ->values();
 
-        return view('home', ['games' => $games, 'boards' => $boards]);
+        $today = Round::query()
+            ->whereHas('game', fn ($q) => $q->where('active', true)->where('retired', false))
+            ->where('ends_at', '>', $now)
+            ->whereDate('play_date', $now->setTimezone(config('vgames.site_timezone'))->toDateString())
+            ->with('game')
+            ->orderBy('starts_at')
+            ->get();
+
+        return view('home', ['games' => $games, 'boards' => $boards, 'today' => $today]);
     }
 }

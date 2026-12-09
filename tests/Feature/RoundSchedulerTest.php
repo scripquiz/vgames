@@ -1,10 +1,10 @@
 <?php
 
+use App\Games\Verifiers\WordSearchVerifier;
 use App\Models\Game;
 use App\Models\PlaySession;
 use App\Models\Round;
-use App\Models\ScheduleOverride;
-use App\Models\ScheduleSlot;
+use App\Models\ScheduleEntry;
 use App\Services\RoundScheduler;
 use Carbon\CarbonImmutable;
 
@@ -14,16 +14,13 @@ function scheduleNow(): CarbonImmutable
     return CarbonImmutable::parse('2026-12-07 10:00', 'Asia/Kolkata');
 }
 
-function slotEveryDay(Game $game, string $start = '18:00', int $minutes = 1440): void
+function slotEveryDay(Game $game, string $start = '18:00', int $minutes = 1440): ScheduleEntry
 {
-    foreach (range(1, 7) as $weekday) {
-        ScheduleSlot::query()->create([
-            'weekday' => $weekday,
-            'game_id' => $game->id,
-            'start_time' => $start,
-            'duration_minutes' => $minutes,
-        ]);
-    }
+    return ScheduleEntry::factory()->create([
+        'game_id' => $game->id,
+        'start_time' => $start,
+        'duration_minutes' => $minutes,
+    ]);
 }
 
 function roundOn(string $date): ?Round
@@ -56,22 +53,24 @@ it('stores 18:00 IST as 12:30 UTC and goes live exactly at the start', function 
         ->and(Round::query()->liveAt($atStart)->exists())->toBeTrue();
 });
 
-it('lets a date override replace the slot', function () {
+it('runs a special event alongside the daily game', function () {
     slotEveryDay(Game::factory()->create());
     $special = Game::factory()->create();
-    ScheduleOverride::query()->create(['date' => '2026-12-08', 'game_id' => $special->id, 'start_time' => '20:00', 'duration_minutes' => 60]);
+    ScheduleEntry::factory()->special('2026-12-08', $special)->create(['start_time' => '20:00', 'duration_minutes' => 60]);
 
     app(RoundScheduler::class)->generate(scheduleNow(), 2);
 
-    $round = roundOn('2026-12-08');
-    expect($round->game_id)->toBe($special->id)
+    $rounds = Round::query()->whereDate('play_date', '2026-12-08')->get();
+    expect($rounds)->toHaveCount(2);
+    $round = $rounds->firstWhere('game_id', $special->id);
+    expect($round)->not->toBeNull()
         ->and($round->starts_at->utc()->format('H:i'))->toBe('14:30')
         ->and($round->starts_at->diffInMinutes($round->ends_at))->toEqual(60);
 });
 
 it('skips a date whose override has no game', function () {
     slotEveryDay(Game::factory()->create());
-    ScheduleOverride::query()->create(['date' => '2026-12-08', 'game_id' => null]);
+    ScheduleEntry::factory()->special('2026-12-08')->create();
 
     app(RoundScheduler::class)->generate(scheduleNow(), 2);
 
@@ -81,15 +80,15 @@ it('skips a date whose override has no game', function () {
 
 it('removes and moves future rounds when the schedule changes', function () {
     $game = Game::factory()->create();
-    slotEveryDay($game);
+    $entry = slotEveryDay($game);
     app(RoundScheduler::class)->generate(scheduleNow(), 2);
 
-    ScheduleOverride::query()->create(['date' => '2026-12-08', 'game_id' => null]);
-    ScheduleSlot::query()->where('weekday', 3)->update(['start_time' => '19:00']);
+    ScheduleEntry::factory()->special('2026-12-08')->create();
+    $entry->update(['start_time' => '19:00']);
 
     $stats = app(RoundScheduler::class)->generate(scheduleNow(), 2);
 
-    expect($stats)->toBe(['created' => 0, 'updated' => 1, 'removed' => 1])
+    expect($stats)->toBe(['created' => 0, 'updated' => 2, 'removed' => 1])
         ->and(roundOn('2026-12-09')->starts_at->utc()->format('H:i'))->toBe('13:30');
 });
 
@@ -102,7 +101,7 @@ it('never changes a round that has started or been played', function () {
     PlaySession::query()->create(['round_id' => $played->id, 'token_hash' => hash('sha256', 'x'), 'started_at' => now(),
         'ip_hash' => hash('sha256', 'ip'), 'user_agent_hash' => hash('sha256', 'ua')]);
 
-    ScheduleSlot::query()->update(['start_time' => '21:00']);
+    ScheduleEntry::query()->update(['start_time' => '21:00']);
 
     // Later the same evening the 7 Dec round has started.
     $later = CarbonImmutable::parse('2026-12-07 19:00', 'Asia/Kolkata');
@@ -124,6 +123,31 @@ it('keeps each leaderboard up until the game next round starts', function () {
         ->and(roundOn('2026-12-09')->leaderboard_until)->toBeNull();
 });
 
+it('runs several games on one day, even the same game twice and overlapping', function () {
+    $game = Game::factory()->create();
+    $other = Game::factory()->create();
+    slotEveryDay($game, '18:00');
+    slotEveryDay($game, '20:00', 60);
+    slotEveryDay($other, '18:30');
+
+    $stats = app(RoundScheduler::class)->generate(scheduleNow(), 0);
+
+    expect($stats['created'])->toBe(3)
+        ->and(Round::query()->where('game_id', $game->id)->count())->toBe(2);
+
+    expect(app(RoundScheduler::class)->generate(scheduleNow(), 0))->toBe(['created' => 0, 'updated' => 0, 'removed' => 0]);
+});
+
+it('skips retired games and inactive entries', function () {
+    $retired = Game::factory()->create(['retired' => true]);
+    slotEveryDay($retired);
+    ScheduleEntry::factory()->create(['game_id' => Game::factory()->create()->id, 'active' => false]);
+
+    app(RoundScheduler::class)->generate(scheduleNow(), 1);
+
+    expect(Round::query()->count())->toBe(0);
+});
+
 it('generates from the artisan command', function () {
     slotEveryDay(Game::factory()->create());
 
@@ -136,7 +160,7 @@ it('generates from the artisan command', function () {
 
 function wordSearchSlot(): Game
 {
-    $game = Game::factory()->create(['verifier' => App\Games\Verifiers\WordSearchVerifier::class]);
+    $game = Game::factory()->create(['verifier' => WordSearchVerifier::class]);
     slotEveryDay($game);
 
     return $game;
@@ -144,7 +168,7 @@ function wordSearchSlot(): Game
 
 function livePuzzles(): array
 {
-    return (new App\Games\Verifiers\WordSearchVerifier)->livePuzzleIds();
+    return (new WordSearchVerifier)->livePuzzleIds();
 }
 
 /** @return list<int|null> */

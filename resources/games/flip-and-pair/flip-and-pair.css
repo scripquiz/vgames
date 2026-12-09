@@ -1,0 +1,228 @@
+/* Flip and Pair — scoped under .fp-root */
+.fp-root {
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    color: #1e293b;
+    font-family: system-ui, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.fp-root [hidden] { display: none !important; }
+
+.fp-bar {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+}
+.fp-count, .fp-timer {
+    font-family: "Instrument Sans", system-ui, sans-serif;
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.fp-count { justify-self: start; margin-left: 10px; font-weight: 400; }
+.fp-timer--low { color: #dc2626; }
+.fp-tools { display: flex; justify-self: end; margin-right: 10px; }
+
+.fp-mute {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #475569;
+    cursor: pointer;
+    transition: color 0.15s;
+}
+.fp-mute svg { width: 1.5rem; height: 1.5rem; }
+.fp-mute:hover { color: #4f46e5; }
+.fp-mute[data-muted='true'] { color: #94a3b8; }
+
+@media (max-width: 420px) {
+    .fp-count { margin-left: 0; }
+    .fp-tools { margin-right: 0; }
+    .fp-mute { width: 30px; }
+}
+
+.fp-board { position: relative; width: 100%; scroll-margin: 5rem 0 1rem; }
+.fp-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
+    gap: clamp(5px, 1.6vw, 9px);
+    width: 100%;
+}
+
+.fp-card {
+    aspect-ratio: 3 / 4;
+    padding: 0;
+    border: 0;
+    background: none;
+    perspective: 800px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    animation: fp-deal 0.4s ease-out backwards;
+    animation-delay: var(--delay, 0ms);
+}
+.fp-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+}
+.fp-card--flipped .fp-inner,
+.fp-card--matched .fp-inner { transform: rotateY(180deg); }
+
+.fp-face {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: clamp(6px, 1.6vw, 12px);
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.3);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+
+/* Bible-themed back: indigo with a cross and a gold frame. */
+.fp-back {
+    background:
+        linear-gradient(#f5d58a, #f5d58a) center / 4px 46% no-repeat,
+        linear-gradient(#f5d58a, #f5d58a) center 38% / 30% 4px no-repeat,
+        radial-gradient(circle at 50% 40%, #4f46e5, #1e1b4b 80%);
+    border: 2px solid #f5d58a;
+    box-shadow: inset 0 0 0 3px #1e1b4b, 0 3px 8px rgba(15, 23, 42, 0.3);
+}
+
+.fp-front {
+    transform: rotateY(180deg);
+    background: linear-gradient(160deg, #fffdf7, #f4e9d3);
+    border: 2px solid #e7d4ae;
+}
+.fp-img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.fp-front--trap { background: linear-gradient(160deg, #fff7d6, #f5d58a); }
+.fp-emoji { font-size: clamp(1.6rem, 8vw, 2.6rem); line-height: 1; }
+
+.fp-card--matched .fp-front {
+    border-color: #4caf50;
+    box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.55), 0 3px 8px rgba(15, 23, 42, 0.3);
+}
+.fp-card--matched { cursor: default; }
+.fp-card--miss .fp-front {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.55);
+}
+.fp-card--miss { animation: fp-shake 0.4s; }
+.fp-card--spent { cursor: default; }
+.fp-card--spent .fp-front { filter: grayscale(0.7) brightness(0.85); border-color: #dc2626; }
+
+@keyframes fp-deal {
+    from { opacity: 0; transform: translateY(-14px) scale(0.9); }
+}
+@keyframes fp-shake {
+    20%, 60% { transform: translateX(-4px); }
+    40%, 80% { transform: translateX(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .fp-card, .fp-card--miss { animation: none; }
+    .fp-inner { transition: none; }
+}
+
+/* Name (or penalty) popping up over the cards just matched. */
+.fp-gain {
+    position: absolute;
+    z-index: 2;
+    transform: translate(-50%, -50%);
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    background: #2e7d32;
+    color: #fff;
+    font-size: 0.95rem;
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+    animation: fp-rise 1.2s ease-out forwards;
+}
+.fp-gain--loss { background: #c62828; }
+@keyframes fp-rise {
+    60% { opacity: 1; }
+    to { opacity: 0; transform: translate(-50%, -150%); }
+}
+@media (prefers-reduced-motion: reduce) { .fp-gain { animation: none; } }
+
+.fp-breakdown {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.15rem 1rem;
+    margin: 0.5rem 0;
+    font-size: 0.9rem;
+    text-align: left;
+}
+.fp-breakdown dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+.fp-message {
+    width: 100%;
+    padding: 0.75rem;
+    border-radius: 12px;
+    background: rgba(76, 175, 80, 0.12);
+    text-align: center;
+}
+.fp-message__title, .fp-message__points { margin: 0.2rem 0; }
+.fp-message__title { font-size: 1.25rem; font-weight: 700; }
+.fp-message__points { font-size: 1.75rem; font-weight: 700; color: #2e7d32; }
+
+.fp-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    overflow: auto;
+    padding: 0.75rem;
+    background: rgba(15, 23, 42, 0.45);
+    border-radius: 8px;
+}
+.fp-overlay > .fp-message {
+    position: relative;
+    max-width: 18rem;
+    margin: auto;
+    padding: 2.25rem 1rem 1rem;
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.3);
+}
+.fp-close {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #475569;
+    font-size: 1.125rem;
+    cursor: pointer;
+}
+.fp-close:hover { color: #4f46e5; }
+
+.fp-root--done .fp-card { cursor: default; }
+
+.fp-confetti {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+}

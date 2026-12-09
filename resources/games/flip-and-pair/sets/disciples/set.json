@@ -1,0 +1,19 @@
+{
+    "id": "disciples",
+    "title": "The Twelve Disciples",
+    "pairs": [
+        { "name": "Peter", "image": "peter.webp" },
+        { "name": "Andrew", "image": "andrew.webp" },
+        { "name": "James (son of Zebedee)", "image": "james-zebedee.webp" },
+        { "name": "John", "image": "john.webp" },
+        { "name": "Philip", "image": "philip.webp" },
+        { "name": "Bartholomew", "image": "bartholomew.webp" },
+        { "name": "Matthew", "image": "matthew.webp" },
+        { "name": "Thomas", "image": "thomas.webp" },
+        { "name": "James (son of Alphaeus)", "image": "james-alphaeus.webp" },
+        { "name": "Thaddaeus", "image": "thaddeus.webp" },
+        { "name": "Simon the Zealot", "image": "simon.webp" },
+        { "name": "Judas Iscariot", "image": "judas.webp" }
+    ],
+    "trap": { "name": "Thirty pieces of silver", "emoji": "💰" }
+}

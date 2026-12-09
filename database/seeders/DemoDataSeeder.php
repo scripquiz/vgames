@@ -216,12 +216,14 @@ class DemoDataSeeder extends Seeder
         while (count($rounds) < self::PAST_DAYS) {
             $date = $date->subDay();
 
-            if (Round::query()->whereDate('play_date', $date->toDateString())->exists()) {
+            $game = $games[count($rounds) % count($games)];
+
+            if (Round::query()->where('game_id', $game->id)->where('starts_at', $date->utc())->exists()) {
                 continue;
             }
 
             $rounds[] = Round::query()->create([
-                'game_id' => $games[count($rounds) % count($games)]->id,
+                'game_id' => $game->id,
                 'play_date' => $date->toDateString(),
                 'seed' => 'demo'.bin2hex(random_bytes(6)),
                 'starts_at' => $date->utc(),

@@ -4,14 +4,13 @@ namespace App\Services;
 
 use App\Models\Game;
 use App\Models\Round;
-use App\Models\ScheduleOverride;
-use App\Models\ScheduleSlot;
+use App\Models\ScheduleEntry;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Creates the daily rounds from the weekday schedule and date overrides
+ * Creates the daily rounds from the schedule entries
  * (PLAN.md §7 step 12). Safe to run any number of times: a round that has
  * started or has play sessions is never changed.
  *
@@ -29,49 +28,49 @@ class RoundScheduler
         $today = ($from ?? CarbonImmutable::now($tz))->setTimezone($tz)->startOfDay();
         $daysAhead ??= (int) config('vgames.generate_days_ahead');
 
-        $slots = ScheduleSlot::query()->with('game')->get()->keyBy('weekday');
-        $overrides = ScheduleOverride::query()
-            ->whereBetween('date', [$today->toDateString(), $today->addDays($daysAhead)->toDateString()])
-            ->with('game')
-            ->get()
-            ->keyBy(fn (ScheduleOverride $o) => $o->date->toDateString());
+        $entries = ScheduleEntry::query()->where('active', true)->with('game')->get();
 
         $stats = ['created' => 0, 'updated' => 0, 'removed' => 0];
 
-        DB::transaction(function () use ($today, $daysAhead, $slots, $overrides, &$stats) {
+        DB::transaction(function () use ($today, $daysAhead, $entries, &$stats) {
             for ($i = 0; $i <= $daysAhead; $i++) {
                 $date = $today->addDays($i);
-                $plan = $this->planFor($date, $slots, $overrides);
-                $existing = Round::query()->whereDate('play_date', $date->toDateString())->first();
+                $plans = $this->plansFor($date, $entries);
+                $existing = Round::query()->whereDate('play_date', $date->toDateString())->get();
 
-                if ($existing && ! $this->isMutable($existing)) {
-                    continue;
-                }
+                $kept = [];
+                foreach ($plans as $plan) {
+                    $round = $existing->first(fn (Round $r) => ! isset($kept[$r->id]) && $r->game_id === $plan['game_id'] && $r->starts_at->equalTo($plan['starts_at']))
+                        ?? $existing->first(fn (Round $r) => ! isset($kept[$r->id]) && $r->game_id === $plan['game_id'] && $this->isMutable($r) && ! $this->planMatchesAny($plans, $r));
 
-                if ($plan === null) {
-                    if ($existing) {
-                        $existing->delete();
-                        $stats['removed']++;
+                    if ($round === null) {
+                        Round::query()->create($plan + [
+                            'puzzle_id' => $this->puzzleIdFor($plan['game_id']),
+                            'play_date' => $date->toDateString(),
+                            'seed' => bin2hex(random_bytes(8)),
+                        ]);
+                        $stats['created']++;
+
+                        continue;
                     }
 
-                    continue;
+                    $kept[$round->id] = true;
+                    if (! $this->isMutable($round)) {
+                        continue;
+                    }
+
+                    $round->fill($plan + ['puzzle_id' => $this->puzzleIdFor($plan['game_id'], $round)]);
+                    if ($round->isDirty()) {
+                        $round->save();
+                        $stats['updated']++;
+                    }
                 }
 
-                if ($existing === null) {
-                    Round::query()->create($plan + [
-                        'puzzle_id' => $this->puzzleIdFor($plan['game_id']),
-                        'play_date' => $date->toDateString(),
-                        'seed' => bin2hex(random_bytes(8)),
-                    ]);
-                    $stats['created']++;
-
-                    continue;
-                }
-
-                $existing->fill($plan + ['puzzle_id' => $this->puzzleIdFor($plan['game_id'], $existing)]);
-                if ($existing->isDirty()) {
-                    $existing->save();
-                    $stats['updated']++;
+                foreach ($existing as $round) {
+                    if (! isset($kept[$round->id]) && $this->isMutable($round)) {
+                        $round->delete();
+                        $stats['removed']++;
+                    }
                 }
             }
 
@@ -82,44 +81,55 @@ class RoundScheduler
     }
 
     /**
-     * What should run on this site-timezone date: the override if there is
-     * one, otherwise the weekday slot. Null means no round.
+     * What should run on this site-timezone date, in start order. Entries
+     * overlap freely; only a special with no game means no game that day.
      *
-     * @param  Collection<int, ScheduleSlot>  $slots
-     * @param  Collection<string, ScheduleOverride>  $overrides
-     * @return array{game_id: int, starts_at: CarbonImmutable, ends_at: CarbonImmutable}|null
+     * @param  Collection<int, ScheduleEntry>  $entries  active entries only
+     * @return list<array{game_id: int, starts_at: CarbonImmutable, ends_at: CarbonImmutable}>
      */
-    public function planFor(CarbonImmutable $date, Collection $slots, Collection $overrides): ?array
+    public function plansFor(CarbonImmutable $date, Collection $entries): array
     {
-        $slot = $slots->get($date->isoWeekday());
-        $override = $overrides->get($date->toDateString());
+        $matching = $entries->filter(fn (ScheduleEntry $e) => $e->occursOn($date));
+        $closed = $matching->contains(fn (ScheduleEntry $e) => $e->isSpecial() && $e->game_id === null);
+        $chosen = $closed ? collect() : $matching;
 
-        if ($override) {
-            if ($override->game_id === null || ! $override->game?->active) {
-                return null;
+        $plans = [];
+        foreach ($chosen->sortBy([['priority', 'desc'], ['start_time', 'asc']]) as $entry) {
+            $game = $entry->game;
+            if ($game === null || ! $game->active || $game->retired) {
+                continue;
             }
 
-            $game = $override->game;
-            $startTime = $override->start_time ?? $slot?->start_time ?? config('vgames.round_start');
-            $duration = $override->duration_minutes ?? $slot?->duration_minutes ?? 1440;
-        } else {
-            if ($slot === null || ! $slot->game?->active) {
-                return null;
-            }
+            [$h, $m] = array_map('intval', explode(':', $entry->start_time ?: config('vgames.round_start')));
+            $starts = $date->setTime($h, $m)->utc();
 
-            $game = $slot->game;
-            $startTime = $slot->start_time;
-            $duration = $slot->duration_minutes;
+            $plans[$game->id.'@'.$starts->timestamp] = [
+                'game_id' => $game->id,
+                'starts_at' => $starts,
+                'ends_at' => $starts->addMinutes($entry->duration_minutes ?: 1440),
+            ];
         }
 
-        [$h, $m] = array_map('intval', explode(':', $startTime));
-        $starts = $date->setTime($h, $m)->utc();
+        $plans = array_values($plans);
+        usort($plans, fn (array $a, array $b) => $a['starts_at'] <=> $b['starts_at']);
 
-        return [
-            'game_id' => $game->id,
-            'starts_at' => $starts,
-            'ends_at' => $starts->addMinutes($duration),
-        ];
+        return $plans;
+    }
+
+    /**
+     * Whether some plan still wants this round at its exact start time.
+     *
+     * @param  list<array{game_id: int, starts_at: CarbonImmutable, ends_at: CarbonImmutable}>  $plans
+     */
+    private function planMatchesAny(array $plans, Round $round): bool
+    {
+        foreach ($plans as $plan) {
+            if ($plan['game_id'] === $round->game_id && $round->starts_at->equalTo($plan['starts_at'])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -142,7 +152,7 @@ class RoundScheduler
             ->where('game_id', $gameId)
             ->whereNotNull('puzzle_id')
             ->when($round, fn ($q) => $q->whereKeyNot($round->id))
-            ->orderBy('play_date')
+            ->orderBy('starts_at')
             ->pluck('puzzle_id')
             ->map(fn ($id) => (int) $id)
             ->all();
@@ -190,8 +200,8 @@ class RoundScheduler
         Game::query()->pluck('id')->each(function (int $gameId) {
             $rounds = Round::query()->where('game_id', $gameId)->orderBy('starts_at')->get();
 
-            foreach ($rounds as $i => $round) {
-                $round->leaderboard_until = $rounds->get($i + 1)?->starts_at;
+            foreach ($rounds as $round) {
+                $round->leaderboard_until = $rounds->first(fn (Round $next) => $next->starts_at->gt($round->starts_at))?->starts_at;
                 if ($round->isDirty('leaderboard_until')) {
                     $round->saveQuietly();
                 }

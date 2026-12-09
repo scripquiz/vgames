@@ -24,6 +24,9 @@ class GamesTable
                     ->color('gray'),
                 IconColumn::make('active')
                     ->boolean(),
+                IconColumn::make('retired')
+                    ->boolean()
+                    ->toggleable(),
                 TextColumn::make('sort_direction')
                     ->label('Better')
                     ->formatStateUsing(fn (SortDirection $state): string => $state->label()),
@@ -42,6 +45,7 @@ class GamesTable
             ])
             ->filters([
                 TernaryFilter::make('active'),
+                TernaryFilter::make('retired'),
             ])
             ->recordActions([
                 EditAction::make(),

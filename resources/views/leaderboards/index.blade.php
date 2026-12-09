@@ -82,7 +82,7 @@
                                 </span>
                                 <div class="min-w-0">
                                     <p class="truncate font-semibold text-slate-800">{{ $w['name'] }}</p>
-                                    <p class="text-xs text-slate-500">{{ $w['game'] }} · {{ \Carbon\Carbon::parse($w['play_date'])->format('j M Y') }}</p>
+                                    <p class="text-xs text-slate-500">{{ $w['game'] }} · {{ \App\Support\Format::local($w['starts_at']) }}</p>
                                 </div>
                             </div>
                             <div class="shrink-0 text-right">

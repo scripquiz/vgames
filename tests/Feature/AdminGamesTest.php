@@ -5,8 +5,7 @@ use App\Enums\Role;
 use App\Filament\Pages\Settings;
 use App\Filament\Resources\Games\Pages\ListGames;
 use App\Filament\Resources\Rounds\Pages\ListRounds;
-use App\Filament\Resources\ScheduleOverrides\Pages\ListScheduleOverrides;
-use App\Filament\Resources\ScheduleSlots\Pages\ListScheduleSlots;
+use App\Filament\Resources\ScheduleEntries\Pages\ListScheduleEntries;
 use App\Filament\Resources\Scores\Pages\ListScores;
 use App\Models\Game;
 use App\Models\GameAdmin;
@@ -19,6 +18,7 @@ use App\Services\RoundRanker;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 
 beforeEach(fn () => Filament::setCurrentPanel(Filament::getPanel('admin')));
 
@@ -37,8 +37,7 @@ it('renders the game screens for a super admin', function (string $page) {
     Livewire::test($page)->assertOk();
 })->with([
     ListGames::class,
-    ListScheduleSlots::class,
-    ListScheduleOverrides::class,
+    ListScheduleEntries::class,
     ListRounds::class,
     ListScores::class,
 ]);
@@ -171,7 +170,7 @@ it('saves the rules text and logs the settings change', function () {
 
     expect(Setting::get('rules'))->toBe("Play fair.\n\nHave fun.");
 
-    $log = \Spatie\Activitylog\Models\Activity::query()->where('log_name', 'settings')->sole();
+    $log = Activity::query()->where('log_name', 'settings')->sole();
     expect($log->causer_id)->toBe($admin->id)
         ->and($log->properties['attributes'])->toBe(['rules' => "Play fair.\n\nHave fun."]);
 });

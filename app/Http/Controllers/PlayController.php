@@ -29,8 +29,8 @@ class PlayController extends Controller
             return response()->json(['message' => 'Verify your email to play.'], 403);
         }
 
-        $game = Game::query()->where('slug', $data['game'])->where('active', true)->first();
-        $round = $game ? Round::query()->where('game_id', $game->id)->liveAt(now())->first() : null;
+        $game = Game::query()->where('slug', $data['game'])->where('active', true)->where('retired', false)->first();
+        $round = $game ? Round::query()->where('game_id', $game->id)->liveAt(now())->orderBy('starts_at')->first() : null;
         if ($round === null) {
             return response()->json(['message' => 'This game is not live right now.'], 404);
         }

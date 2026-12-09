@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0b2a1f">
+  <meta name="description" content="Flip & Pair - Christmas Game">
+  <title>Flip &amp; Pair · Viviliam</title>
+  <!-- Open Graph / social share preview. For best results on Facebook/X/LinkedIn,
+       change og-image.png below to the full URL, e.g. https://yourdomain.com/og-image.png -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Flip &amp; Pair · Viviliam">
+  <meta property="og:description" content="A festive Christmas memory game with combos, power cards and a global leaderboard.">
+  <meta property="og:image" content="og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Flip &amp; Pair: Christmas memory game">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Flip &amp; Pair · Viviliam">
+  <meta name="twitter:description" content="A festive Christmas memory game with combos, power cards and a global leaderboard.">
+  <meta name="twitter:image" content="og-image.png">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <!-- ============ MENU ============ -->
+  <section id="menu" class="screen active">
+    <div class="lights" aria-hidden="true"></div>
+    <h1 class="title">
+      <span class="t1">Flip &amp; Pair</span>
+      <span class="t2">VIVILIAM</span>
+    </h1>
+    <div class="menu-card">
+      <label class="field">
+        <span>Your Name</span>
+        <input id="playerName" maxlength="16" autocomplete="nickname" autocapitalize="characters" placeholder="E.G. JOHN JOSEPH" style="text-transform:uppercase" />
+      </label>
+
+      <div class="diff-grid" role="radiogroup" aria-label="Difficulty">
+        <button class="diff" data-diff="easy" role="radio">
+          <span class="diff-emoji">🍪</span><b>Easy</b><small>12 cards · 60s</small>
+        </button>
+        <button class="diff" data-diff="medium" role="radio">
+          <span class="diff-emoji">🎁</span><b>Medium</b><small>20 cards · 120s · ×1.5</small>
+        </button>
+        <button class="diff" data-diff="hard" role="radio">
+          <span class="diff-emoji">🦌</span><b>Hard</b><small>30 cards · 180s · ×2.2</small>
+        </button>
+      </div>
+
+      <button id="playBtn" class="btn btn-primary btn-big">Play 🎄</button>
+      <div class="row">
+        <button id="boardBtn" class="btn btn-ghost">🏆 Leaderboard</button>
+        <button id="howBtn" class="btn btn-ghost">📜 How to play</button>
+      </div>
+    </div>
+    <!-- Play Store link: replace YOUR.APP.ID with your app's package name -->
+    <a class="icon-btn play-link" href="https://play.google.com/store/apps/details?id=com.fredfrank.viviliam" target="_blank" rel="noopener" aria-label="Get it on Google Play">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#34a853" d="M3.6 1.8 13.5 12l-9.9 10.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1z"/><path fill="#fbbc04" d="m16.8 8.7-3.3 3.3 3.3 3.3 3.8-2.2c.9-.5.9-1.7 0-2.2z"/><path fill="#4285f4" d="M3.6 1.8c.3-.2.8-.2 1.2 0l12 6.9-3.3 3.3z"/><path fill="#ea4335" d="m13.5 12 3.3 3.3-12 6.9c-.4.2-.9.2-1.2 0z"/></svg>
+    </a>
+    <button id="musicBtn" class="icon-btn music-toggle" aria-label="Mute music">🎵</button>
+    <button id="soundBtn" class="icon-btn sound-toggle" aria-label="Toggle sound effects">🔊</button>
+    <p class="best" id="bestLine"></p>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section id="game" class="screen">
+    <header class="hud">
+      <button id="quitBtn" class="icon-btn" aria-label="Back to menu">✕</button>
+      <div class="stats">
+        <div class="stat"><small>Moves</small><b id="moves">0</b></div>
+        <div class="stat"><small>Pairs</small><b id="pairs">0/0</b></div>
+        <div class="stat combo-stat"><small>Combo</small><b id="combo">×0</b></div>
+        <div class="stat"><small>Time</small><b id="time">0</b></div>
+      </div>
+      <button id="peekBtn" class="icon-btn peek" aria-label="Santa's peek (one use)">🎅<span class="badge">1</span></button>
+    </header>
+    <div class="timebar"><div id="timefill"></div></div>
+    <div id="banner" class="banner" aria-live="polite"></div>
+    <main class="board-wrap">
+      <div id="board" class="board"></div>
+    </main>
+  </section>
+
+  <!-- ============ MODALS ============ -->
+  <div id="resultModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="modal-card">
+      <div class="result-emoji" id="resultEmoji">🎉</div>
+      <h2 id="resultTitle">Merry Matching!</h2>
+      <div class="score-big" id="resultScore">0</div>
+      <div class="result-stats" id="resultStats"></div>
+      <p class="result-msg" id="resultMsg"></p>
+      <div class="row">
+        <button id="againBtn" class="btn btn-primary">Play again</button>
+        <button id="resultBoardBtn" class="btn btn-ghost">🏆 Leaderboard</button>
+      </div>
+      <button id="menuBtn" class="btn btn-link">Main menu</button>
+    </div>
+  </div>
+
+  <div id="boardModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+    <div class="modal-card lb-card">
+      <button class="icon-btn close" data-close aria-label="Close">✕</button>
+      <h2 id="lbTitle">🏆 Nice List</h2>
+      <div class="tabs" id="lbDiff">
+        <button data-diff="easy">Easy</button>
+        <button data-diff="medium">Medium</button>
+        <button data-diff="hard">Hard</button>
+      </div>
+      <div class="tabs small" id="lbPeriod">
+        <button data-period="today">Today</button>
+        <button data-period="week">This week</button>
+        <button data-period="all">All time</button>
+      </div>
+      <ol id="lbList" class="lb-list"></ol>
+    </div>
+  </div>
+
+  <div id="howModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="howTitle">
+    <div class="modal-card">
+      <button class="icon-btn close" data-close aria-label="Close">✕</button>
+      <h2 id="howTitle">📜 How to play</h2>
+      <ul class="how">
+        <li><span>👀</span>Memorise the cards during the short preview, then find every pair before the clock runs out.</li>
+        <li><span>🔥</span>Match pairs back-to-back to build a <b>combo</b>. Your best combo earns big bonus points.</li>
+        <li><span>⭐</span><b>Star pair</b>: lights up the whole board for a moment.</li>
+        <li><span>❄️</span><b>Snowflake pair</b>: freezes in +10 seconds.</li>
+        <li><span>🪨</span><b>Lump of coal</b>: a trap! Costs 5 seconds, breaks your combo and shuffles the hidden cards.</li>
+        <li><span>🎅</span><b>Santa's peek</b>: one free look at all cards per game.</li>
+        <li><span>🏆</span>Score = pairs + time left + few moves + best combo, times the difficulty bonus.</li>
+      </ul>
+      <button class="btn btn-primary" data-close>Got it!</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="game.js"></script>
+</body>
+</html>

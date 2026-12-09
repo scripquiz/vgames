@@ -63,10 +63,9 @@ class ScoreResource extends Resource
             ->columns([
                 TextColumn::make('round.game.name')
                     ->label('Game'),
-                TextColumn::make('round.play_date')
+                TextColumn::make('round.starts_at')
                     ->label('Round')
-                    ->date('d M Y')
-                    ->sortable(),
+                    ->dateTime('d M H:i', $tz),
                 TextColumn::make('user.leaderboard_name')
                     ->label('Player')
                     ->searchable(),

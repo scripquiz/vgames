@@ -8,6 +8,7 @@ use App\Models\Score;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\RoundRanker;
+use App\Support\Format;
 
 /** An ended round of $game with one ranked score by $user, already finalized. */
 function finishedRoundFor(Game $game, User $user, array $attributes = []): Round
@@ -36,9 +37,47 @@ it('shows live games and the latest leaderboards on the home page', function () 
         ->assertSee($player->leaderboard_name);
 });
 
-it('tells visitors when nothing is running', function () {
-    $this->get('/')->assertOk()->assertSee('No games are running right now');
+it('tells visitors when no game is available', function () {
+    $this->get('/')->assertOk()->assertSee('No games are available yet');
 });
+
+it('offers practice for a game with no round scheduled', function () {
+    Game::factory()->create(['name' => 'Idle Puzzle']);
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSeeInOrder(['Practice', 'Idle Puzzle', 'Next round not scheduled yet', 'Play']);
+});
+
+it('lists live games first, then the soonest next round, then unscheduled games', function () {
+    Game::factory()->create(['name' => 'Alpha Unscheduled']);
+    $later = Game::factory()->create(['name' => 'Bravo Later']);
+    Round::factory()->for($later)->between(now()->addDays(3), now()->addDays(3)->addHour())->create();
+    Round::factory()->for(Game::factory()->create(['name' => 'Charlie Soon']))->upcoming()->create();
+    Round::factory()->for(Game::factory()->create(['name' => 'Delta Live']))->create();
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSeeInOrder(['Delta Live', 'Charlie Soon', 'Live starts in', 'Bravo Later', 'Alpha Unscheduled']);
+});
+
+it('counts down to a round only within a week of its start', function (int $minutesPastAWeek, bool $countsDown) {
+    $this->freezeSecond();
+    $game = Game::factory()->create();
+    $starts = now()->addWeek()->addMinutes($minutesPastAWeek);
+    $round = Round::factory()->for($game)->between($starts, $starts->copy()->addHour())->create();
+
+    foreach ([route('home'), route('games.show', $game)] as $url) {
+        $response = $this->get($url)->assertOk();
+
+        $countsDown
+            ? $response->assertSee('data-countdown="'.$round->starts_at->toIso8601String().'"', false)
+            : $response->assertDontSee('data-countdown="', false)->assertSee(Format::local($round->starts_at));
+    }
+})->with([
+    'exactly a week away' => [0, true],
+    'just over a week away' => [1, false],
+]);
 
 it('hides inactive games from the home page', function () {
     Round::factory()->for(Game::factory()->create(['name' => 'Hidden Puzzle', 'active' => false]))->create();

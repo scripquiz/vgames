@@ -14,7 +14,7 @@
 
         <section class="card flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm text-slate-600">
             @if ($round)
-                <p class="flex items-center gap-2">
+                <p class="flex items-center gap-2" data-countdown-done="This round has ended.">
                     <span class="size-2 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
                     Round ends in
                     <span class="font-mono font-semibold tabular-nums text-slate-900" data-countdown="{{ $round->ends_at->toIso8601String() }}">{{ Format::local($round->ends_at) }}</span>
@@ -25,10 +25,16 @@
                         {{ Str::plural('attempt', $attemptsLeft) }} left
                     </p>
                 @endif
-            @elseif ($next)
-                <p>
+            @elseif ($next?->showsCountdown())
+                <p data-countdown-done="The round is now live. Reload to play.">
                     The next round starts in
                     <span class="font-mono font-semibold tabular-nums text-slate-900" data-countdown="{{ $next->starts_at->toIso8601String() }}">{{ Format::local($next->starts_at) }}</span>.
+                    You can practise until then.
+                </p>
+            @elseif ($next)
+                <p>
+                    The next round is on
+                    <span class="font-semibold text-slate-900">{{ Format::local($next->starts_at) }}</span>.
                     You can practise until then.
                 </p>
             @else

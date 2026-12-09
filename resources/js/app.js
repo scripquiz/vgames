@@ -1,8 +1,15 @@
 // Live countdowns: <span data-countdown="ISO-8601 time">fallback text</span>
-// shows the time remaining as h:mm:ss (or "Nd h:mm:ss"). The server-rendered
-// fallback stays in place when JavaScript is off.
+// shows the time remaining as "Nd Nh" for a day or more, then h:mm:ss. The
+// server-rendered fallback stays in place when JavaScript is off.
+// At zero, data-countdown-reload reloads the page, and an ancestor's
+// data-countdown-done text replaces that ancestor's content.
 const countdowns = [...document.querySelectorAll('[data-countdown]')]
-    .map((el) => ({ el, target: Date.parse(el.dataset.countdown) }))
+    .map((el) => {
+        const target = Date.parse(el.dataset.countdown);
+
+        // Only a countdown still running at load acts at zero, so a fast device clock can't cause a reload loop.
+        return { el, target, running: target > Date.now() };
+    })
     .filter(({ target }) => !Number.isNaN(target));
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -13,15 +20,33 @@ function format(ms) {
     const hours = Math.floor((total % 86400) / 3600);
     const clock = `${hours}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
 
-    return days > 0 ? `${days}d ${clock}` : clock;
+    return days > 0 ? `${days}d ${hours}h` : clock;
+}
+
+function finish(el) {
+    if (el.hasAttribute('data-countdown-reload')) {
+        window.location.reload();
+        return;
+    }
+
+    const holder = el.closest('[data-countdown-done]');
+    if (holder) {
+        holder.textContent = holder.dataset.countdownDone;
+    }
 }
 
 function tick() {
     const now = Date.now();
 
-    for (const { el, target } of countdowns) {
+    for (const countdown of countdowns) {
+        const { el, target } = countdown;
         el.textContent = format(target - now);
         el.title = new Date(target).toLocaleString();
+
+        if (countdown.running && target <= now) {
+            countdown.running = false;
+            finish(el);
+        }
     }
 }
 

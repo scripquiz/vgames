@@ -78,6 +78,12 @@ class Round extends Model
             && ($this->leaderboard_until === null || $at->lt($this->leaderboard_until));
     }
 
+    /** Rounds starting within a week get a countdown; later ones show their date. */
+    public function showsCountdown(): bool
+    {
+        return $this->starts_at <= now()->addWeek();
+    }
+
     /** @param Builder<Round> $query */
     public function scopeLiveAt(Builder $query, ?CarbonInterface $at = null): void
     {

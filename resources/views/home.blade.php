@@ -4,12 +4,12 @@
     @use('App\Support\Format')
 
     <section class="relative py-10 text-center sm:py-16">
-        <p class="eyebrow">A new puzzle every day</p>
+        <p class="eyebrow">Live puzzle rounds</p>
         <h1 class="mt-4 text-4xl font-extrabold text-slate-900 sm:text-6xl">
             Viviliam <span class="bg-gradient-to-r from-indigo-600 via-violet-600 to-pink-500 bg-clip-text text-transparent">Games</span>
         </h1>
         <p class="mx-auto mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
-            A new puzzle every day. Play each round from 6 PM to 6 PM IST and climb the leaderboard.
+            Join the scheduled Live rounds, practise any time and climb the leaderboard.
         </p>
 
         <div class="mt-8 flex flex-wrap justify-center gap-3">
@@ -22,33 +22,47 @@
         </div>
     </section>
 
-    <section aria-labelledby="today-heading">
+    <section aria-labelledby="games-heading">
         <div class="mb-5 flex items-end justify-between gap-4">
-            <h2 id="today-heading" class="text-2xl font-bold text-slate-900">Today's games</h2>
+            <h2 id="games-heading" class="text-2xl font-bold text-slate-900">Games</h2>
         </div>
 
-        @if ($live->isEmpty())
+        @if ($games->isEmpty())
             <p class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center text-sm text-slate-500">
-                No games are running right now. The next round starts at 6 PM IST.
+                No games are available yet.
             </p>
         @else
             <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                @foreach ($live as $round)
-                    <a href="{{ route('games.show', $round->game) }}"
+                @foreach ($games as ['game' => $game, 'round' => $round, 'isLive' => $isLive])
+                    <a href="{{ route('games.show', $game) }}"
                         class="card group relative flex flex-col overflow-hidden p-6 transition duration-200 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-[0_20px_40px_-20px_rgb(79_70_229/0.35)]">
                         <span class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-pink-400 opacity-80" aria-hidden="true"></span>
-                        <span class="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
-                            <span class="size-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
-                            Live
-                        </span>
-                        <h3 class="mt-4 text-xl font-bold text-slate-900 transition group-hover:text-indigo-700">{{ $round->game->name }}</h3>
-                        @if ($round->game->description)
-                            <p class="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600">{{ $round->game->description }}</p>
+                        @if ($isLive)
+                            <span class="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
+                                <span class="size-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
+                                Live
+                            </span>
+                        @else
+                            <span class="inline-flex w-fit items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-blue-200">Practice</span>
+                        @endif
+                        <h3 class="mt-4 text-xl font-bold text-slate-900 transition group-hover:text-indigo-700">{{ $game->name }}</h3>
+                        @if ($game->description)
+                            <p class="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600">{{ $game->description }}</p>
                         @endif
                         <div class="mt-auto flex items-end justify-between gap-3 pt-6">
                             <p class="text-xs text-slate-500">
-                                Ends in
-                                <span class="mt-0.5 block font-mono text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $round->ends_at->toIso8601String() }}">{{ Format::local($round->ends_at) }}</span>
+                                @if ($isLive)
+                                    Ends in
+                                    <span class="mt-0.5 block font-mono text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $round->ends_at->toIso8601String() }}" data-countdown-reload>{{ Format::local($round->ends_at) }}</span>
+                                @elseif ($round?->showsCountdown())
+                                    Live starts in
+                                    <span class="mt-0.5 block font-mono text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $round->starts_at->toIso8601String() }}" data-countdown-reload>{{ Format::local($round->starts_at) }}</span>
+                                @elseif ($round)
+                                    Next live:
+                                    <span class="mt-0.5 block text-sm font-semibold text-slate-900">{{ Format::local($round->starts_at) }}</span>
+                                @else
+                                    Next round not scheduled yet
+                                @endif
                             </p>
                             <span class="btn btn-primary px-4 py-2 group-hover:bg-indigo-600">
                                 Play

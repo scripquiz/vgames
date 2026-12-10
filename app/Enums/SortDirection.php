@@ -16,6 +16,14 @@ enum SortDirection: string
         };
     }
 
+    public function shortLabel(): string
+    {
+        return match ($this) {
+            self::Desc => 'Higher',
+            self::Asc => 'Lower',
+        };
+    }
+
     /** True if $a ranks ahead of $b on score alone. */
     public function better(int $a, int $b): bool
     {

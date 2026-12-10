@@ -26,6 +26,7 @@ class GamesTable
                 IconColumn::make('active')
                     ->boolean(),
                 IconColumn::make('retired')
+                    ->label('Rtd')
                     ->boolean()
                     ->toggleable(),
                 TextColumn::make('practice_availability')
@@ -40,14 +41,16 @@ class GamesTable
                     }),
                 TextColumn::make('sort_direction')
                     ->label('Better')
-                    ->formatStateUsing(fn (SortDirection $state): string => $state->label()),
+                    ->formatStateUsing(fn (SortDirection $state): string => $state->shortLabel())
+                    ->tooltip(fn (SortDirection $state): string => $state->label()),
                 TextColumn::make('score_rule')
                     ->label('Counts')
-                    ->formatStateUsing(fn (ScoreRule $state): string => $state->label()),
+                    ->formatStateUsing(fn (ScoreRule $state): string => $state->shortLabel())
+                    ->tooltip(fn (ScoreRule $state): string => $state->label()),
                 TextColumn::make('attempts_per_round')
-                    ->label('Attempts'),
+                    ->label('Att'),
                 TextColumn::make('game_admins_count')
-                    ->label('Admins')
+                    ->label('Adm')
                     ->counts('gameAdmins'),
                 TextColumn::make('updated_at')
                     ->dateTime()

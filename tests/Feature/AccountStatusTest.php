@@ -2,6 +2,8 @@
 
 use App\Enums\UserStatus;
 use App\Models\User;
+use App\Notifications\AccountApprovedNotification;
+use Illuminate\Support\Facades\Notification;
 
 it('lets pending and approved players sign in', function (string $state) {
     $user = User::factory()->{$state}()->create(['email' => 'p@example.com', 'password' => 'Secret-pass-123']);
@@ -45,3 +47,27 @@ it('records the last login time without touching updated_at', function () {
     expect($user->last_login_at)->not->toBeNull()
         ->and($user->updated_at->equalTo($updatedAt))->toBeTrue();
 });
+
+it('emails a pending player once when they are approved', function () {
+    Notification::fake();
+    $user = User::factory()->unverified()->create();
+
+    $user->status = UserStatus::Approved;
+    $user->save();
+    $user->update(['leaderboard_name' => 'Asha']);
+
+    Notification::assertSentToTimes($user, AccountApprovedNotification::class, 1);
+});
+
+it('does not send the approval email for other status changes', function (string $from, string $to) {
+    Notification::fake();
+    $user = User::factory()->create(['status' => $from]);
+
+    $user->status = UserStatus::from($to);
+    $user->save();
+
+    Notification::assertNothingSent();
+})->with([
+    'reinstated' => ['banned', 'approved'],
+    'rejected' => ['pending', 'rejected'],
+]);

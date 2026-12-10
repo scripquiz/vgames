@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Enums\UserStatus;
 use App\Models\User;
+use App\Notifications\AccountApprovedNotification;
 use App\Services\RoundRanker;
 
 /**
@@ -19,6 +20,12 @@ class UserObserver
         if ($user->wasChanged('status')) {
             $before = $user->getOriginal('status');
             $wasApproved = ($before instanceof UserStatus ? $before : UserStatus::tryFrom((string) $before)) === UserStatus::Approved;
+
+            $wasPending = ($before instanceof UserStatus ? $before : UserStatus::tryFrom((string) $before)) === UserStatus::Pending;
+
+            if ($wasPending && $user->isApproved()) {
+                $user->notify(new AccountApprovedNotification);
+            }
 
             if ($wasApproved !== $user->isApproved()) {
                 $this->ranker->recalculateForUser($user);

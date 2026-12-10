@@ -10,22 +10,25 @@ use App\Models\QuizQuestion;
  */
 class QuizMarker
 {
-    public const BASE_POINTS = 100;
+    public const BASE_POINTS = 50;
 
-    public const MAX_SPEED_BONUS = 50;
+    public const MAX_SPEED_BONUS = 15;
+
+    /** One bonus point for every this many whole seconds left on the timer. */
+    public const SECONDS_PER_BONUS_POINT = 2;
 
     public const MAX_NUMBER_DIGITS = 7;
 
     private const DEFAULT_SECONDS = [
-        QuizQuestion::TRUE_FALSE => 15,
-        QuizQuestion::SINGLE => 20,
+        QuizQuestion::TRUE_FALSE => 30,
+        QuizQuestion::SINGLE => 30,
         QuizQuestion::MULTI => 30,
         QuizQuestion::NUMBER => 30,
     ];
 
     public static function defaultSeconds(string $type): int
     {
-        return self::DEFAULT_SECONDS[$type] ?? 20;
+        return self::DEFAULT_SECONDS[$type] ?? 30;
     }
 
     /**
@@ -44,20 +47,24 @@ class QuizMarker
 
     /**
      * Points for one answer: nothing when wrong, otherwise the base points
-     * times the question weight plus a speed bonus that falls linearly to zero
-     * over the time allowed.
+     * times the question weight plus a speed bonus of one point per two whole
+     * seconds left (at most MAX_SPEED_BONUS). A skipped question gets no bonus.
      */
-    public static function points(QuizQuestion $question, mixed $response, int $elapsedMs): int
+    public static function points(QuizQuestion $question, mixed $response, int $elapsedMs, bool $skipped = false): int
     {
         if (! self::isCorrect($question->type, $question->answer, $response)) {
             return 0;
         }
 
-        $allowedMs = $question->secondsAllowed() * 1000;
-        $left = max(0.0, 1 - max(0, $elapsedMs) / $allowedMs);
+        $base = (int) round(self::BASE_POINTS * $question->points_weight);
+        if ($skipped) {
+            return $base;
+        }
 
-        return (int) round(self::BASE_POINTS * $question->points_weight)
-            + (int) round(self::MAX_SPEED_BONUS * $left);
+        $leftMs = max(0, $question->secondsAllowed() * 1000 - max(0, $elapsedMs));
+        $bonus = intdiv($leftMs, self::SECONDS_PER_BONUS_POINT * 1000);
+
+        return $base + min(self::MAX_SPEED_BONUS, $bonus);
     }
 
     /**

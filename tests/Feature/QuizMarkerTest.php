@@ -54,22 +54,27 @@ it('treats an unknown type as wrong', function () {
 it('scores a correct answer with a speed bonus that fades over the time allowed', function () {
     $question = new QuizQuestion(['type' => 'single', 'answer' => 1, 'points_weight' => 1]);
 
-    expect(QuizMarker::points($question, 1, 0))->toBe(150)
-        ->and(QuizMarker::points($question, 1, 10_000))->toBe(125)
-        ->and(QuizMarker::points($question, 1, 20_000))->toBe(100)
-        ->and(QuizMarker::points($question, 1, 90_000))->toBe(100)
-        ->and(QuizMarker::points($question, 1, -500))->toBe(150)
+    expect(QuizMarker::points($question, 1, 0))->toBe(65)
+        ->and(QuizMarker::points($question, 1, 10_000))->toBe(60)
+        ->and(QuizMarker::points($question, 1, 11_000))->toBe(59)
+        ->and(QuizMarker::points($question, 1, 28_000))->toBe(51)
+        ->and(QuizMarker::points($question, 1, 30_000))->toBe(50)
+        ->and(QuizMarker::points($question, 1, 90_000))->toBe(50)
+        ->and(QuizMarker::points($question, 1, -500))->toBe(65)
         ->and(QuizMarker::points($question, 0, 0))->toBe(0);
+
+    expect(QuizMarker::points($question, 1, 0, skipped: true))->toBe(50)
+        ->and(QuizMarker::points($question, 0, 0, skipped: true))->toBe(0);
 });
 
 it('weights true/false lower and honours a per-question time limit', function () {
     $tf = new QuizQuestion(['type' => 'tf', 'answer' => true, 'points_weight' => 0.5]);
     $slow = new QuizQuestion(['type' => 'number', 'answer' => 7, 'points_weight' => 1, 'time_limit' => 60]);
 
-    expect(QuizMarker::points($tf, true, 0))->toBe(100)
-        ->and(QuizMarker::maxPoints($tf))->toBe(100)
-        ->and(QuizMarker::points($slow, '7', 30_000))->toBe(125)
-        ->and(QuizMarker::maxPoints($slow))->toBe(150);
+    expect(QuizMarker::points($tf, true, 0))->toBe(40)
+        ->and(QuizMarker::maxPoints($tf))->toBe(40)
+        ->and(QuizMarker::points($slow, '7', 30_000))->toBe(65)
+        ->and(QuizMarker::maxPoints($slow))->toBe(65);
 });
 
 it('builds a ten-question quiz with the factory and hides answers from the public payload', function () {
@@ -80,7 +85,7 @@ it('builds a ten-question quiz with the factory and hides answers from the publi
 
     $payload = $quiz->questions->first()->publicPayload();
     expect($payload)->not->toHaveKeys(['answer', 'explanation'])
-        ->and($payload['seconds'])->toBe(20);
+        ->and($payload['seconds'])->toBe(30);
 });
 
 it('does not offer inactive or incomplete quizzes', function () {

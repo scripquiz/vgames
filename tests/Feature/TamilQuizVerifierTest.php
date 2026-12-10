@@ -131,3 +131,23 @@ it('marks every question type from answers stored in the database', function () 
     expect($result->verified)->toBeTrue()
         ->and($result->score)->toBe(tqBest($round));
 });
+
+it('gives no speed bonus to a skipped question that is answered correctly', function () {
+    $round = tqRound();
+    $moves = tqMoves($round);
+    $question = Quiz::find($round->puzzle_id)->questions->first();
+    $moves[0]['s'] = true;
+
+    $result = (new TamilQuizVerifier)->verify($round, 0, 40000, $moves);
+
+    expect($result->verified)->toBeTrue()
+        ->and($result->score)->toBe(tqBest($round) - QuizMarker::points($question, $question->answer, 4000) + QuizMarker::points($question, $question->answer, 4000, skipped: true));
+});
+
+it('flags a malformed skipped marker', function () {
+    $round = tqRound();
+    $moves = tqMoves($round);
+    $moves[0]['s'] = 'yes';
+
+    expect((new TamilQuizVerifier)->verify($round, 0, 40000, $moves)->verified)->toBeFalse();
+});

@@ -12,12 +12,25 @@
                     <p class="mt-1.5 text-sm text-slate-600">Round of {{ \App\Support\Format::local($round->starts_at) }}</p>
                 @endif
             </div>
-            <a href="{{ route('games.show', $game) }}" class="btn btn-primary">
-                {{ $live ? 'Play today\'s round' : 'Practise' }}
-            </a>
+            @if ($live || $game->practiceAvailable(now()))
+                <a href="{{ route('games.show', $game) }}" class="btn btn-primary">
+                    {{ $live ? 'Play today\'s round' : 'Practise' }}
+                </a>
+            @endif
         </header>
 
-        @if (! $round)
+        @php($showAnswers = $quiz && request()->query('view') === 'answers')
+
+        @if ($quiz)
+            <nav class="flex gap-2" aria-label="Leaderboard views">
+                <a href="{{ route('leaderboards.show', $game) }}" @class(['rounded-full px-4 py-1.5 text-sm font-semibold', 'bg-indigo-600 text-white' => ! $showAnswers, 'bg-slate-200 text-slate-700 hover:bg-slate-300' => $showAnswers]) @if (! $showAnswers) aria-current="page" @endif>Leaderboard</a>
+                <a href="{{ route('leaderboards.show', [$game, 'view' => 'answers']) }}" @class(['rounded-full px-4 py-1.5 text-sm font-semibold', 'bg-indigo-600 text-white' => $showAnswers, 'bg-slate-200 text-slate-700 hover:bg-slate-300' => ! $showAnswers]) @if ($showAnswers) aria-current="page" @endif>Answers</a>
+            </nav>
+        @endif
+
+        @if ($showAnswers)
+            @include('leaderboards.quiz-answers', ['quiz' => $quiz])
+        @elseif (! $round)
             <p class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center text-sm leading-relaxed text-slate-500">
                 The leaderboard is hidden while a round is running and appears once it ends.
                 @if ($live)
@@ -52,7 +65,7 @@
                                     ])>{{ $row['rank'] }}</span>
                                 </td>
                                 <td class="max-w-0 truncate px-5 py-3 font-medium text-slate-800">{{ $row['name'] }}</td>
-                                <td class="px-5 py-3 text-right font-mono font-semibold tabular-nums text-slate-900">{{ $row['score'] }}</td>
+                                <td class="px-5 py-3 text-right font-semibold tabular-nums text-slate-900">{{ $row['score'] }}</td>
                                 <td class="hidden px-5 py-3 text-right tabular-nums text-slate-500 sm:table-cell">{{ Format::duration($row['duration_ms']) }}</td>
                                 <td class="px-5 py-3 text-right tabular-nums text-slate-500">{{ $row['points'] }}</td>
                             </tr>
@@ -63,10 +76,6 @@
             @if ($round->leaderboard_until)
                 <p class="text-xs text-slate-500">Visible until {{ Format::local($round->leaderboard_until) }}.</p>
             @endif
-        @endif
-
-        @if ($quiz)
-            @include('leaderboards.quiz-answers', ['quiz' => $quiz])
         @endif
 
         <p class="text-sm"><a href="{{ route('leaderboards.index') }}" class="link">← All leaderboards</a></p>

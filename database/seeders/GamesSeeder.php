@@ -90,7 +90,7 @@ class GamesSeeder extends Seeder
                 'active' => true,
                 'sort_direction' => SortDirection::Desc,
                 'score_rule' => ScoreRule::First,
-                'attempts_per_round' => 1,
+                'attempts_per_round' => 10,
                 'practice_availability' => PracticeAvailability::Off,
                 'config' => [],
                 'verifier' => TamilQuizVerifier::class,

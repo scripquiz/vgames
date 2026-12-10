@@ -203,22 +203,9 @@ if (mount) {
         mount.replaceChildren();
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'rounded-md bg-emerald-700 px-5 py-2.5 text-base font-semibold text-white shadow hover:bg-emerald-600 disabled:opacity-50';
-        button.textContent = 'Start Live attempt';
+        button.className = 'mx-auto block rounded-md bg-emerald-700 px-5 py-2.5 text-base font-semibold text-white shadow hover:bg-emerald-600 disabled:opacity-50';
+        button.textContent = 'Start Now';
         mount.appendChild(button);
-
-        // Players read the scoring before they commit an attempt.
-        if (game.rules) {
-            const list = document.createElement('ul');
-            list.className = 'mt-3 space-y-1 text-sm text-slate-600';
-            for (const rule of game.rules) {
-                const item = document.createElement('li');
-                item.textContent = rule;
-                list.appendChild(item);
-            }
-            mount.appendChild(list);
-        }
-
         button.addEventListener('click', async () => {
             button.disabled = true;
             // A stray tap on a tab would abandon the attempt.

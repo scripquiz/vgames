@@ -75,7 +75,7 @@ class QuizForm
                 ->minValue(5)
                 ->maxValue(300)
                 ->suffix('seconds')
-                ->helperText('Leave empty for the default of the question type.'),
+                ->helperText('Leave empty for the default of 30 seconds.'),
             Textarea::make('question')
                 ->required()
                 ->rows(2)

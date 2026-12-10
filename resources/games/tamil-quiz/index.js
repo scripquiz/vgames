@@ -7,7 +7,6 @@ import { soundIcon } from '../icons.js';
 import './tamil-quiz.css';
 
 export const rules = [
-    'Ten questions: true or false, pick one, pick all that apply, or type a number.',
     'Each correct answer earns 100 points (true or false earns 50), plus up to 50 bonus points for answering quickly.',
     'No marks are taken off for wrong answers. "Pick all that apply" needs every right choice and no wrong one.',
     'Answers are marked after you finish, and the correct answers appear with the leaderboard once the round ends.',
@@ -250,10 +249,14 @@ export function init(el, ctx) {
     }
 
     const startedAt = performance.now();
-    const moves = [];
+    const results = [];
+    const spent = [];
+    const skipped = [];
+    let moves = [];
 
     function finish() {
         cancelAnimationFrame(s.raf);
+        moves = results.filter(Boolean);
         cue('finish');
         const summedMs = moves.reduce((sum, move) => sum + move.t, 0);
         const durationMs = Math.round(Math.max(performance.now() - startedAt, summedMs));
@@ -273,9 +276,12 @@ export function init(el, ctx) {
         ctx.onFinish({ score: 0, durationMs, moves });
     }
 
-    function ask(questions, index) {
+    // Skipped questions come back after the last one, with whatever time they had left.
+    function ask(questions, index, revisit = false) {
         const q = questions[index];
         const limitMs = q.seconds * 1000;
+        const priorMs = spent[index] ?? 0;
+        const budgetMs = Math.max(0, limitMs - priorMs);
         const shownAt = performance.now();
         let locked = false;
 
@@ -285,23 +291,32 @@ export function init(el, ctx) {
         timer.append(bar);
 
         const head = h('div', 'tq-head');
-        head.append(h('span', 'tq-progress', `${index + 1} / ${questions.length}`), clock);
+        const progress = h('span', 'tq-progress', `${index + 1} / ${questions.length}`);
+        if (revisit) progress.append(' ', h('span', 'tq-tag', 'Skipped'));
+        head.append(progress, clock);
 
         const body = h('div', 'tq-body');
         const skip = h('button', 'tq-skip', 'Skip');
         skip.type = 'button';
 
-        stage.replaceChildren(head, timer, h('h2', 'tq-question', q.question), body, skip);
+        stage.replaceChildren(head, timer, h('h2', 'tq-question', q.question), body, ...(revisit ? [] : [skip]));
 
         const settle = (answer, elapsed) => {
             if (locked) return;
             locked = true;
             cancelAnimationFrame(s.raf);
             stage.classList.add('is-locked');
-            moves.push({ q: q.position, a: answer, t: Math.round(elapsed) });
+            if (answer === undefined) {
+                spent[index] = priorMs + elapsed;
+                skipped.push(index);
+            } else {
+                results[index] = { q: q.position, a: answer, t: Math.round(priorMs + elapsed) };
+                if (revisit) results[index].s = true;
+            }
             later(() => {
                 stage.classList.remove('is-locked');
-                if (index + 1 < questions.length) ask(questions, index + 1);
+                if (!revisit && index + 1 < questions.length) ask(questions, index + 1);
+                else if (skipped.length > 0) ask(questions, skipped.shift(), true);
                 else finish();
             }, ADVANCE_MS);
         };
@@ -309,12 +324,12 @@ export function init(el, ctx) {
         const submit = (answer) => {
             synth.unlock();
             cue('lock');
-            settle(answer, Math.min(limitMs, Math.max(MIN_MS, performance.now() - shownAt)));
+            settle(answer, Math.min(budgetMs, Math.max(MIN_MS, performance.now() - shownAt)));
         };
 
         skip.addEventListener('click', () => {
             synth.unlock();
-            settle(null, Math.min(limitMs, performance.now() - shownAt));
+            settle(undefined, Math.min(budgetMs, performance.now() - shownAt));
         });
 
         renderers[q.type]?.(body, q, submit, { pick: () => cue('pick') });
@@ -324,10 +339,10 @@ export function init(el, ctx) {
         }
 
         const tick = () => {
-            const left = limitMs - (performance.now() - shownAt);
+            const left = budgetMs - (performance.now() - shownAt);
             if (left <= 0) {
                 cue('timeout');
-                settle(null, limitMs);
+                settle(null, budgetMs);
                 return;
             }
             bar.style.transform = `scaleX(${left / limitMs})`;

@@ -19,26 +19,41 @@ it('shows the answer sheet once the round has closed and been finalized', functi
 
     $this->get(route('leaderboards.show', $game))
         ->assertOk()
+        ->assertSee('Answers')
+        ->assertDontSee('Answer sheet');
+
+    $this->get(route('leaderboards.show', [$game, 'view' => 'answers']))
+        ->assertOk()
         ->assertSee('Answer sheet')
         ->assertSee($quiz->questions()->first()->question);
+});
+
+it('shows true and false answers in Tamil', function () {
+    [$game, $quiz] = quizRound(['finalized_at' => now()]);
+    $quiz->questions()->first()->update(['type' => 'tf', 'options' => null, 'answer' => true]);
+
+    $this->get(route('leaderboards.show', [$game, 'view' => 'answers']))
+        ->assertOk()
+        ->assertSee('சரி')
+        ->assertDontSee('Answer:');
 });
 
 it('keeps the answers hidden until the round is finalized', function () {
     [$game] = quizRound();
 
-    $this->get(route('leaderboards.show', $game))->assertOk()->assertDontSee('Answer sheet');
+    $this->get(route('leaderboards.show', [$game, 'view' => 'answers']))->assertOk()->assertDontSee('Answer sheet');
 });
 
 it('keeps the answers hidden while the round is still live', function () {
     [$game] = quizRound(['starts_at' => now()->subHour(), 'ends_at' => now()->addHour(), 'finalized_at' => now()]);
 
-    $this->get(route('leaderboards.show', $game))->assertOk()->assertDontSee('Answer sheet');
+    $this->get(route('leaderboards.show', [$game, 'view' => 'answers']))->assertOk()->assertDontSee('Answer sheet');
 });
 
 it('does not show an answer sheet for other games', function () {
     [$game] = quizRound(['finalized_at' => now()], 'word-search');
 
-    $this->get(route('leaderboards.show', $game))->assertOk()->assertDontSee('Answer sheet');
+    $this->get(route('leaderboards.show', [$game, 'view' => 'answers']))->assertOk()->assertDontSee('Answer sheet');
 });
 
 it('explains how to play on the game page', function () {

@@ -10,7 +10,7 @@ use App\Models\Round;
 
 /**
  * Tamil Bible Quiz: the round's puzzle_id is a Quiz. The client sends one move per question,
- * in order, as ['q' => position, 'a' => response|null, 't' => ms spent on it]. The score is
+ * in order, as ['q' => position, 'a' => response|null, 't' => ms spent on it, optional 's' => true when it was skipped first]. The score is
  * recomputed here from the stored answer key by QuizMarker; the claimed score only has to
  * not exceed it.
  */
@@ -60,7 +60,12 @@ class TamilQuizVerifier implements Verifier
             }
             $spentMs += $t;
 
-            $points += $response === null ? 0 : QuizMarker::points($question, $response, $t);
+            $skipped = $move['s'] ?? false;
+            if (! is_bool($skipped)) {
+                return VerificationResult::flag("{$label} has a malformed answer.");
+            }
+
+            $points += $response === null ? 0 : QuizMarker::points($question, $response, $t, $skipped);
         }
 
         if ($spentMs > $durationMs) {

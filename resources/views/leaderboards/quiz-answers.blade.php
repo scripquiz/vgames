@@ -4,7 +4,7 @@
         @foreach ($quiz->questions as $question)
             <li>
                 <p class="font-medium text-slate-900">{{ $loop->iteration }}. {{ $question->question }}</p>
-                <p class="mt-0.5 text-slate-700"><span class="font-semibold text-emerald-700">Answer:</span> {{ $question->answerText() }}</p>
+                <p class="mt-0.5 font-semibold text-emerald-700">{{ $question->type === \App\Models\QuizQuestion::TRUE_FALSE ? ($question->answer === true ? 'சரி' : 'தவறு') : $question->answerText() }}</p>
                 @if ($question->reference)
                     <p class="text-xs text-slate-500">{{ $question->reference }}</p>
                 @endif

@@ -48,7 +48,7 @@
                                     </td>
                                     <td class="max-w-0 truncate px-5 py-3 font-medium text-slate-800">{{ $row['name'] }}</td>
                                     <td class="px-5 py-3 text-right tabular-nums text-slate-500">{{ $row['rounds'] }}</td>
-                                    <td class="px-5 py-3 text-right font-mono font-semibold tabular-nums text-slate-900">{{ $row['points'] }}</td>
+                                    <td class="px-5 py-3 text-right font-semibold tabular-nums text-slate-900">{{ $row['points'] }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -86,7 +86,7 @@
                                 </div>
                             </div>
                             <div class="shrink-0 text-right">
-                                <p class="font-mono font-semibold tabular-nums text-slate-900">{{ $w['score'] }}</p>
+                                <p class="font-semibold tabular-nums text-slate-900">{{ $w['score'] }}</p>
                                 <p class="text-xs text-slate-500">{{ Format::duration($w['duration_ms']) }}</p>
                             </div>
                         </li>

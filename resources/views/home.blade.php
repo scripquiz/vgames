@@ -4,12 +4,12 @@
     @use('App\Support\Format')
 
     <section class="relative py-10 text-center sm:py-16">
-        <p class="eyebrow">Live puzzle rounds</p>
+        <p class="eyebrow">Live game rounds</p>
         <h1 class="mt-4 text-4xl font-extrabold text-slate-900 sm:text-6xl">
             Viviliam <span class="bg-gradient-to-r from-indigo-600 via-violet-600 to-pink-500 bg-clip-text text-transparent">Games</span>
         </h1>
         <p class="mx-auto mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
-            Join the scheduled Live rounds, practise any time and climb the leaderboard.
+            Join the scheduled Live rounds, practise games and climb the leaderboard.
         </p>
 
         <div class="mt-8 flex flex-wrap justify-center gap-3">
@@ -75,10 +75,10 @@
                             <p class="text-xs text-slate-500">
                                 @if ($isLive)
                                     Ends in
-                                    <span class="mt-0.5 block font-mono text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $round->ends_at->toIso8601String() }}" data-countdown-reload>{{ Format::local($round->ends_at) }}</span>
+                                    <span class="mt-0.5 block text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $round->ends_at->toIso8601String() }}" data-countdown-reload>{{ Format::local($round->ends_at) }}</span>
                                 @elseif ($round?->showsCountdown())
                                     Live starts in
-                                    <span class="mt-0.5 block font-mono text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $round->starts_at->toIso8601String() }}" data-countdown-reload>{{ Format::local($round->starts_at) }}</span>
+                                    <span class="mt-0.5 block text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $round->starts_at->toIso8601String() }}" data-countdown-reload>{{ Format::local($round->starts_at) }}</span>
                                 @elseif ($round)
                                     Next live:
                                     <span class="mt-0.5 block text-sm font-semibold text-slate-900">{{ Format::local($round->starts_at) }}</span>
@@ -128,7 +128,7 @@
                                             ])>{{ $row['rank'] }}</span>
                                             <span class="truncate font-medium text-slate-800">{{ $row['name'] }}</span>
                                         </span>
-                                        <span class="shrink-0 font-mono font-semibold tabular-nums text-slate-900">{{ $row['score'] }}</span>
+                                        <span class="shrink-0 font-semibold tabular-nums text-slate-900">{{ $row['score'] }}</span>
                                     </li>
                                 @endforeach
                             </ol>

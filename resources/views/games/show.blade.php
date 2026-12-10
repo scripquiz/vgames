@@ -36,7 +36,7 @@
                 <p class="flex items-center gap-2" data-countdown-done="This round has ended.">
                     <span class="size-2 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
                     Round ends in
-                    <span class="font-mono font-semibold tabular-nums text-slate-900" data-countdown="{{ $round->ends_at->toIso8601String() }}">{{ Format::local($round->ends_at) }}</span>
+                    <span class="font-semibold tabular-nums text-slate-900" data-countdown="{{ $round->ends_at->toIso8601String() }}">{{ Format::local($round->ends_at) }}</span>
                 </p>
                 @if ($canPlayLive)
                     <p data-attempts-left class="rounded-full bg-slate-900/5 px-3 py-1">
@@ -47,7 +47,7 @@
             @elseif ($next?->showsCountdown())
                 <p data-countdown-done="The round is now live. Reload to play.">
                     The next round starts in
-                    <span class="font-mono font-semibold tabular-nums text-slate-900" data-countdown="{{ $next->starts_at->toIso8601String() }}">{{ Format::local($next->starts_at) }}</span>.
+                    <span class="font-semibold tabular-nums text-slate-900" data-countdown="{{ $next->starts_at->toIso8601String() }}">{{ Format::local($next->starts_at) }}</span>.
                 </p>
             @elseif ($next)
                 <p>

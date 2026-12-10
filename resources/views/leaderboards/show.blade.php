@@ -35,7 +35,7 @@
                 The leaderboard is hidden while a round is running and appears once it ends.
                 @if ($live)
                     This round ends in
-                    <span class="font-mono font-semibold tabular-nums text-slate-900" data-countdown="{{ $live->ends_at->toIso8601String() }}">{{ Format::local($live->ends_at) }}</span>.
+                    <span class="font-semibold tabular-nums text-slate-900" data-countdown="{{ $live->ends_at->toIso8601String() }}">{{ Format::local($live->ends_at) }}</span>.
                 @endif
             </p>
         @elseif ($rows === [])

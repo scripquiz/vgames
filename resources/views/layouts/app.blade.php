@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ isset($title) ? $title.' · ' : '' }}{{ config('app.name', 'Viviliam Games') }}</title>
+    <meta name="description" content="{{ $metaDescription ?? 'Join scheduled game rounds, practise games, and compete for a place on the Viviliam Games leaderboard.' }}">
+    <link rel="canonical" href="{{ url()->current() }}">
     <meta name="theme-color" content="#f8f7f4">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">

@@ -65,6 +65,10 @@
             @endif
         @endif
 
+        @if ($quiz)
+            @include('leaderboards.quiz-answers', ['quiz' => $quiz])
+        @endif
+
         <p class="text-sm"><a href="{{ route('leaderboards.index') }}" class="link">← All leaderboards</a></p>
     </div>
 @endsection

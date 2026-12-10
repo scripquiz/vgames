@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\OverallPeriod;
 use App\Models\Game;
+use App\Models\Quiz;
 use App\Models\Round;
 use App\Services\RoundRanker;
 use Carbon\CarbonImmutable;
@@ -51,6 +52,9 @@ class LeaderboardController extends Controller
             'round' => $visible,
             'rows' => $visible ? $ranker->leaderboard($visible) : [],
             'live' => $live,
+            'quiz' => $visible && $game->slug === 'tamil-quiz' && $visible->puzzle_id
+                ? Quiz::query()->with('questions')->find($visible->puzzle_id)
+                : null,
         ]);
     }
 }

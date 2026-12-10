@@ -8,6 +8,7 @@ use App\Enums\SortDirection;
 use App\Games\Verifiers\BookSwipeVerifier;
 use App\Games\Verifiers\FlipAndPairVerifier;
 use App\Games\Verifiers\NameSearchVerifier;
+use App\Games\Verifiers\TamilQuizVerifier;
 use App\Games\Verifiers\WordSearchVerifier;
 use App\Models\Game;
 use Illuminate\Database\Seeder;
@@ -82,6 +83,17 @@ class GamesSeeder extends Seeder
                 'practice_availability' => PracticeAvailability::Off,
                 'config' => ['time_limit' => 180],
                 'verifier' => BookSwipeVerifier::class,
+            ],
+            'tamil-quiz' => [
+                'name' => 'Tamil Bible Quiz',
+                'description' => 'Ten Bible questions in Tamil: true or false, pick one, pick all that apply, or type a number. Faster correct answers earn a bonus.',
+                'active' => true,
+                'sort_direction' => SortDirection::Desc,
+                'score_rule' => ScoreRule::First,
+                'attempts_per_round' => 1,
+                'practice_availability' => PracticeAvailability::Off,
+                'config' => [],
+                'verifier' => TamilQuizVerifier::class,
             ],
             'flip-and-pair' => [
                 'name' => 'Flip and Pair',

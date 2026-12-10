@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Game;
 use App\Models\PlaySession;
+use App\Models\Quiz;
+use App\Models\QuizQuestion;
 use App\Models\Round;
 use App\Models\Score;
 use App\Support\PlayAttempts;
@@ -73,6 +75,38 @@ class PlayController extends Controller
             'ends_at' => $round->ends_at->toIso8601String(),
             'attempts_left' => PlayAttempts::left($round, $game, $user),
         ], 201);
+    }
+
+    /**
+     * The questions for a quiz attempt, without answers or explanations. Only the
+     * owner of an open, unsubmitted session can read them.
+     */
+    public function questions(Request $request): JsonResponse
+    {
+        $data = $request->validate(['token' => ['required', 'string', 'size:40']]);
+
+        $session = PlaySession::query()
+            ->where('token_hash', hash('sha256', $data['token']))
+            ->with('round')
+            ->first();
+
+        if ($session === null || $session->user_id !== $request->user()->id || $session->submitted_at !== null) {
+            return response()->json(['message' => 'Unknown play session.'], 404);
+        }
+
+        $round = $session->round;
+        if (now()->greaterThan($round->ends_at)) {
+            return response()->json(['message' => 'This round has closed.'], 410);
+        }
+
+        $quiz = $round->puzzle_id ? Quiz::query()->with('questions')->find($round->puzzle_id) : null;
+        if ($quiz === null || $quiz->questions->count() !== Quiz::QUESTION_COUNT) {
+            return response()->json(['message' => 'This game has no questions.'], 404);
+        }
+
+        return response()->json([
+            'questions' => $quiz->questions->map(fn (QuizQuestion $question): array => $question->publicPayload())->values(),
+        ]);
     }
 
     public function submit(Request $request): JsonResponse

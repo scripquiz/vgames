@@ -252,6 +252,9 @@ if (mount) {
                 seed: session.seed,
                 layoutSeed: session.layout_seed,
                 puzzleId: session.puzzle_id,
+                // Quiz games trade the token for their questions (play.questions); the server never sends answers.
+                token: session.token,
+                questionsUrl: mount.dataset.questionsUrl ?? '',
                 mode: session.mode,
                 config: { ...config, ...(session.config ?? {}) },
                 onFinish: async ({ score, durationMs, moves }) => {

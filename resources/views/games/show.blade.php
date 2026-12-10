@@ -177,6 +177,7 @@
                 data-config='@json($game->config ?? [])'
                 data-start-url="{{ route('play.start') }}"
                 data-submit-url="{{ route('play.submit') }}"
+                data-questions-url="{{ route('play.questions') }}"
                 class="card flex min-h-80 items-center justify-center p-4 text-sm text-slate-500 sm:p-6"
             >
                 <noscript>This game needs JavaScript.</noscript>

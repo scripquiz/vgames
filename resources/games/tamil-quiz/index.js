@@ -1,0 +1,363 @@
+// Tamil Bible Quiz — game module for the Viviliam Games loader.
+// Contract: init(el, ctx) / destroy(); ctx = {token, questionsUrl, mode, onFinish}.
+// Live only: the questions are fetched with the session token (answers never reach the browser).
+// The module reports one move per question, {q: position, a: answer, t: ms}, and the server marks them.
+// Keep the limits below in step with App\Games\QuizMarker and App\Games\Verifiers\TamilQuizVerifier.
+import { soundIcon } from '../icons.js';
+import './tamil-quiz.css';
+
+export const rules = [
+    'Ten questions: true or false, pick one, pick all that apply, or type a number.',
+    'Each correct answer earns 100 points (true or false earns 50), plus up to 50 bonus points for answering quickly.',
+    'No marks are taken off for wrong answers. "Pick all that apply" needs every right choice and no wrong one.',
+    'Answers are marked after you finish, and the correct answers appear with the leaderboard once the round ends.',
+];
+
+const MIN_MS = 500; // an answered question never reports less than this (TamilQuizVerifier::MIN_MS_PER_QUESTION)
+const NUMBER_MAX_DIGITS = 7;
+const ADVANCE_MS = 350;
+const MUTE_KEY = 'vgames.tamil-quiz.muted';
+
+let state = null;
+
+function h(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+const readStore = (key) => {
+    try {
+        return localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+};
+const writeStore = (key, value) => {
+    try {
+        localStorage.setItem(key, value);
+    } catch {
+        /* private mode: ignore */
+    }
+};
+
+/** Tiny WebAudio synth (no sound files). Created on the first tap, as browsers require a gesture. */
+function createSynth() {
+    let ac = null;
+    const tone = (freq, dur, delay = 0, vol = 0.1) => {
+        if (!ac) return;
+        const t0 = ac.currentTime + delay;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(gain).connect(ac.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+    };
+    return {
+        unlock() {
+            if (!ac) {
+                const Ctor = window.AudioContext || window.webkitAudioContext;
+                if (Ctor) ac = new Ctor();
+            }
+            if (ac?.state === 'suspended') ac.resume();
+        },
+        // Neutral cues only: the browser does not know which answers are right.
+        pick: () => tone(440, 0.08),
+        lock: () => {
+            tone(520, 0.1);
+            tone(660, 0.12, 0.07);
+        },
+        timeout: () => tone(220, 0.2, 0, 0.07),
+        finish: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.2, i * 0.11)),
+        close() {
+            ac?.close?.();
+            ac = null;
+        },
+    };
+}
+
+/** Keeps only ASCII 0-9 (Tamil digits and everything else are dropped), at most seven of them. */
+export const cleanNumber = (value) => String(value).replace(/[^0-9]/g, '').slice(0, NUMBER_MAX_DIGITS);
+
+async function fetchQuestions(ctx) {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+    const res = await fetch(ctx.questionsUrl || '/api/play/questions', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+        body: JSON.stringify({ token: ctx.token }),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    if (!Array.isArray(data.questions) || data.questions.length === 0) throw new Error('empty');
+    return data.questions;
+}
+
+/** One renderer per question type. Each calls submit(answer) once the player has committed. */
+const renderers = {
+    tf(body, q, submit) {
+        const row = h('div', 'tq-options tq-options--row');
+        [[true, 'சரி', 'True'], [false, 'தவறு', 'False']].forEach(([value, ta, en]) => {
+            const btn = h('button', 'tq-option tq-option--tf');
+            btn.type = 'button';
+            btn.append(h('span', 'tq-option__ta', ta), h('span', 'tq-option__en', en));
+            btn.addEventListener('click', () => {
+                btn.classList.add('is-picked');
+                submit(value);
+            });
+            row.append(btn);
+        });
+        body.append(row);
+    },
+
+    single(body, q, submit) {
+        const list = h('div', 'tq-options');
+        q.options.forEach((text, index) => {
+            const btn = h('button', 'tq-option', text);
+            btn.type = 'button';
+            btn.addEventListener('click', () => {
+                btn.classList.add('is-picked');
+                submit(index);
+            });
+            list.append(btn);
+        });
+        body.append(list);
+    },
+
+    multi(body, q, submit, synth) {
+        const chosen = new Set();
+        const list = h('div', 'tq-options');
+        const confirm = h('button', 'tq-confirm', 'Submit answer');
+        confirm.type = 'button';
+        confirm.disabled = true;
+
+        q.options.forEach((text, index) => {
+            const btn = h('button', 'tq-option tq-option--check', text);
+            btn.type = 'button';
+            btn.setAttribute('role', 'checkbox');
+            btn.setAttribute('aria-checked', 'false');
+            btn.addEventListener('click', () => {
+                synth.pick();
+                if (chosen.has(index)) chosen.delete(index);
+                else chosen.add(index);
+                const on = chosen.has(index);
+                btn.classList.toggle('is-picked', on);
+                btn.setAttribute('aria-checked', String(on));
+                confirm.disabled = chosen.size === 0;
+            });
+            list.append(btn);
+        });
+
+        confirm.addEventListener('click', () => submit([...chosen].sort((a, b) => a - b)));
+        body.append(h('p', 'tq-hint', 'Choose every answer that applies.'), list, confirm);
+    },
+
+    number(body, q, submit) {
+        const input = h('input', 'tq-number');
+        input.type = 'text';
+        input.inputMode = 'numeric';
+        input.autocomplete = 'off';
+        input.maxLength = NUMBER_MAX_DIGITS;
+        input.placeholder = '0–9';
+        input.setAttribute('aria-label', 'Your answer, digits 0 to 9 only');
+
+        const confirm = h('button', 'tq-confirm', 'Submit answer');
+        confirm.type = 'button';
+        confirm.disabled = true;
+
+        input.addEventListener('beforeinput', (e) => {
+            // Block typed or pasted characters that are not ASCII digits before they appear.
+            if (e.data && /[^0-9]/.test(e.data)) e.preventDefault();
+        });
+        input.addEventListener('input', () => {
+            const cleaned = cleanNumber(input.value);
+            if (cleaned !== input.value) input.value = cleaned;
+            confirm.disabled = cleaned === '';
+        });
+        const send = () => {
+            if (input.value !== '') submit(input.value);
+        };
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') send();
+        });
+        confirm.addEventListener('click', send);
+
+        body.append(h('p', 'tq-hint', 'Whole numbers only, up to 7 digits (0–9).'), input, confirm);
+        setTimeout(() => input.focus({ preventScroll: true }), 0);
+    },
+};
+
+export function init(el, ctx) {
+    destroy();
+
+    const synth = createSynth();
+    let muted = readStore(MUTE_KEY) === '1';
+    const root = h('div', 'tq');
+    el.replaceChildren(root);
+
+    const s = {
+        root,
+        synth,
+        timers: new Set(),
+        raf: 0,
+        destroyed: false,
+    };
+    state = s;
+
+    const later = (fn, ms) => {
+        const id = setTimeout(() => {
+            s.timers.delete(id);
+            if (!s.destroyed) fn();
+        }, ms);
+        s.timers.add(id);
+    };
+
+    // The mute button is shared by every screen, so it lives outside the question area.
+    const mute = h('button', 'tq-mute');
+    mute.type = 'button';
+    const paintMute = () => {
+        mute.innerHTML = soundIcon(muted);
+        mute.setAttribute('aria-label', muted ? 'Sound off' : 'Sound on');
+    };
+    paintMute();
+    const cue = (name) => {
+        if (!muted) synth[name]();
+    };
+    mute.addEventListener('click', () => {
+        synth.unlock();
+        muted = !muted;
+        writeStore(MUTE_KEY, muted ? '1' : '0');
+        paintMute();
+    });
+
+    const stage = h('div', 'tq-stage');
+    root.append(mute, stage);
+    stage.append(h('p', 'tq-status', 'Loading questions…'));
+
+    const fail = (text) => {
+        stage.replaceChildren(h('p', 'tq-status tq-status--error', text));
+    };
+
+    if (!ctx.token) {
+        fail('This quiz is only available in Live rounds.');
+        return;
+    }
+
+    const startedAt = performance.now();
+    const moves = [];
+
+    function finish() {
+        cancelAnimationFrame(s.raf);
+        cue('finish');
+        const summedMs = moves.reduce((sum, move) => sum + move.t, 0);
+        const durationMs = Math.round(Math.max(performance.now() - startedAt, summedMs));
+        const answered = moves.filter((move) => move.a !== null).length;
+
+        const card = h('div', 'tq-result');
+        const slot = h('div');
+        slot.dataset.resultSlot = '';
+        card.append(
+            h('h2', 'tq-result__title', 'Quiz complete'),
+            h('p', 'tq-result__text', `You answered ${answered} of ${moves.length} questions.`),
+            slot,
+        );
+        stage.replaceChildren(card);
+
+        // The server marks the answers, so the score sent here is only a placeholder.
+        ctx.onFinish({ score: 0, durationMs, moves });
+    }
+
+    function ask(questions, index) {
+        const q = questions[index];
+        const limitMs = q.seconds * 1000;
+        const shownAt = performance.now();
+        let locked = false;
+
+        const bar = h('div', 'tq-timer__bar');
+        const clock = h('span', 'tq-timer__text');
+        const timer = h('div', 'tq-timer');
+        timer.append(bar);
+
+        const head = h('div', 'tq-head');
+        head.append(h('span', 'tq-progress', `${index + 1} / ${questions.length}`), clock);
+
+        const body = h('div', 'tq-body');
+        const skip = h('button', 'tq-skip', 'Skip');
+        skip.type = 'button';
+
+        stage.replaceChildren(head, timer, h('h2', 'tq-question', q.question), body, skip);
+
+        const settle = (answer, elapsed) => {
+            if (locked) return;
+            locked = true;
+            cancelAnimationFrame(s.raf);
+            stage.classList.add('is-locked');
+            moves.push({ q: q.position, a: answer, t: Math.round(elapsed) });
+            later(() => {
+                stage.classList.remove('is-locked');
+                if (index + 1 < questions.length) ask(questions, index + 1);
+                else finish();
+            }, ADVANCE_MS);
+        };
+
+        const submit = (answer) => {
+            synth.unlock();
+            cue('lock');
+            settle(answer, Math.min(limitMs, Math.max(MIN_MS, performance.now() - shownAt)));
+        };
+
+        skip.addEventListener('click', () => {
+            synth.unlock();
+            settle(null, Math.min(limitMs, performance.now() - shownAt));
+        });
+
+        renderers[q.type]?.(body, q, submit, { pick: () => cue('pick') });
+        if (!renderers[q.type]) {
+            fail('This question could not be shown. Please reload the page.');
+            return;
+        }
+
+        const tick = () => {
+            const left = limitMs - (performance.now() - shownAt);
+            if (left <= 0) {
+                cue('timeout');
+                settle(null, limitMs);
+                return;
+            }
+            bar.style.transform = `scaleX(${left / limitMs})`;
+            clock.textContent = `${Math.ceil(left / 1000)}s`;
+            timer.classList.toggle('is-low', left <= 5000);
+            s.raf = requestAnimationFrame(tick);
+        };
+        tick();
+    }
+
+    fetchQuestions(ctx)
+        .then((questions) => {
+            if (!s.destroyed) ask(questions, 0);
+        })
+        .catch((error) => {
+            if (s.destroyed) return;
+            fail(
+                error.message === '410'
+                    ? 'The round closed before the quiz could start.'
+                    : 'The questions could not be loaded. Please reload the page.',
+            );
+        });
+}
+
+export function destroy() {
+    if (!state) return;
+    state.destroyed = true;
+    cancelAnimationFrame(state.raf);
+    state.timers.forEach(clearTimeout);
+    state.synth.close();
+    state.root.remove();
+    state = null;
+}

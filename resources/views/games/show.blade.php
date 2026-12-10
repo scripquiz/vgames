@@ -29,6 +29,8 @@
             </div>
         @endif
 
+        {{-- With no round, nothing scheduled and no practice, the blocked card below already says so. --}}
+        @unless (! $round && ! $next && $practiceBlocked)
         <section class="card flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm text-slate-600">
             @if ($round)
                 <p class="flex items-center gap-2" data-countdown-done="This round has ended.">
@@ -53,30 +55,38 @@
                     <span class="font-semibold text-slate-900">{{ Format::local($next->starts_at) }}</span>.
                 </p>
             @else
-                <p>No round is scheduled right now. You can still practise.</p>
+                <p>No round is scheduled right now.{{ $practiceOpen ? ' You can still practise.' : '' }}</p>
             @endif
         </section>
+        @endunless
 
         {{-- Every logged-out visitor. --}}
         @guest
+            @unless ($practiceBlocked)
             <div class="notice border-indigo-200 bg-indigo-50/80 text-indigo-900">
                 <a href="{{ route('register') }}" class="font-semibold underline underline-offset-4">Sign up</a>
                 to compete against other players
             </div>
+            @endunless
         @endguest
 
         @if ($unverified)
             <div class="notice border-amber-200 bg-amber-50/80 text-amber-900">
-                Verify your email address to compete. Until then you can practise.
+                Verify your email address to compete.{{ $practiceOpen ? ' Until then you can practise.' : '' }}
                 <a href="{{ route('verification.notice') }}" class="font-semibold underline underline-offset-4">Resend the link</a>
             </div>
         @elseif ($pendingApproval)
             <div class="notice border-amber-200 bg-amber-50/80 text-amber-900">
-                Your account is waiting for approval. You can practise until it is approved.
+                Your account is waiting for approval.{{ $practiceOpen ? ' You can practise until it is approved.' : '' }}
             </div>
-        @elseif ($round && $attemptsLeft === 0)
+        @elseif ($round && $attemptsLeft === 0 && ! $practiceBlocked)
             <div class="notice border-slate-200 bg-white/70 text-slate-700">
-                You've used all your attempts for this round.            </div>
+                @if ($practiceOpen)
+                    You've used all your attempts for this round.
+                @else
+                    You have already participated. The leaderboard will be available after the round ends.
+                @endif
+            </div>
         @endif
 
         @if ($mode === 'ranked' && $game->attempts_per_round === 1)
@@ -86,7 +96,7 @@
         @endif
 
         {{-- Only players who can play Live have a choice. app.js removes it when a Live attempt starts. --}}
-        @if ($canPlayLive)
+        @if ($canPlayLive && $practiceOpen)
             <nav data-mode-tabs aria-label="Play mode" class="grid grid-cols-2 gap-1 rounded-full bg-slate-900/5 p-1 text-center text-sm font-semibold">
                 @foreach (['ranked' => 'Live', 'practice' => 'Practice'] as $tab => $label)
                     <a
@@ -98,6 +108,39 @@
             </nav>
         @endif
 
+        @if ($practiceBlocked)
+            <div class="card space-y-3 p-6 text-sm text-slate-700" data-practice-blocked>
+                @if (! $round)
+                    <p>This game is not available right now.{{ $next ? ' Come back when the next round starts.' : '' }}</p>
+                    @if ($otherPracticeGames)
+                        <p><a href="{{ route('home') }}" class="font-semibold underline underline-offset-4">Play other games.</a></p>
+                    @endif
+                @else
+                @guest
+                    <p>
+                        <a href="{{ route('register') }}" class="font-semibold underline underline-offset-4">Register</a>
+                        to participate in Live games. If you are a registered user,
+                        <a href="{{ route('login') }}" class="font-semibold underline underline-offset-4">log in</a>
+                        to participate.
+                    </p>
+                    @if ($otherPracticeGames)
+                        <p>Don't want to register? <a href="{{ route('home') }}" class="font-semibold underline underline-offset-4">Play other Practice games.</a></p>
+                    @endif
+                @else
+                    @if ($unverified || $pendingApproval)
+                        <p>{{ $unverified ? 'Verify your email address to compete in Live games.' : 'Your account is waiting for approval before you can compete in Live games.' }}</p>
+                    @elseif ($attemptsLeft === 0)
+                        <p>You have already participated. The leaderboard will be available after the round ends.</p>
+                    @else
+                        <p>Practice is not available for this game.</p>
+                    @endif
+                    @if ($otherPracticeGames)
+                        <p><a href="{{ route('home') }}" class="font-semibold underline underline-offset-4">Play other Practice games.</a></p>
+                    @endif
+                @endguest
+                @endif
+            </div>
+        @else
         <div data-game-frame>
             {{-- Both states are rendered; app.js switches data-mode if a Live attempt falls back to practice. --}}
             <div data-mode-banner data-mode="{{ $mode }}" class="mode-banner">
@@ -115,10 +158,12 @@
                         This game gives {{ $game->attempts_per_round }} {{ Str::plural('attempt', $game->attempts_per_round) }} per round,
                         and the leaderboard is shown after the round ends.
                     </p>
+                    @if ($practiceOpen)
                     <p>
                         <strong class="text-blue-700">Practice mode:</strong>
-                        just for fun. It is always available, uses a different puzzle from the Live one, and scores are not saved.
+                        just for fun. It is available whenever this game offers it, uses a different puzzle from the Live one, and scores are not saved.
                     </p>
+                    @endif
                     <button type="button" popovertarget="mode-help" popovertargetaction="hide" class="btn btn-primary w-full">Close</button>
                 </div>
             </div>
@@ -127,6 +172,7 @@
                 data-game-mount
                 data-slug="{{ $game->slug }}"
                 data-mode="{{ $mode }}"
+                data-practice="{{ $practiceOpen ? '1' : '0' }}"
                 data-seed="{{ $practiceSeed }}"
                 data-config='@json($game->config ?? [])'
                 data-start-url="{{ route('play.start') }}"
@@ -137,6 +183,7 @@
                 Loading game…
             </div>
         </div>
+        @endif
 
         <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-400">
             <a href="{{ route('leaderboards.show', $game) }}" class="link">

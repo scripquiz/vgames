@@ -30,6 +30,8 @@ class HomeController extends Controller
 
                 return [['game' => $game, 'round' => $game->rounds->first(), 'isLive' => false]];
             })
+            // A game with no live round and no Practice has nothing to play, so it gets no card.
+            ->filter(fn (array $card): bool => $card['isLive'] || $card['game']->practice_availability->isOpen(false))
             // Live games first, then the soonest next round, unscheduled last. Ties keep name order.
             ->sortBy(fn (array $card): array => match (true) {
                 $card['isLive'] => [0, 0],

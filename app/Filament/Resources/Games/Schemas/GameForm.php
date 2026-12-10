@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Games\Schemas;
 
 use App\Enums\GamePermission;
+use App\Enums\PracticeAvailability;
 use App\Enums\Role;
 use App\Enums\ScoreRule;
 use App\Enums\SortDirection;
@@ -55,6 +56,12 @@ class GameForm
                             ->label('Score that counts')
                             ->options(ScoreRule::options())
                             ->default(ScoreRule::First->value)
+                            ->required(),
+                        Select::make('practice_availability')
+                            ->label('Practice mode')
+                            ->options(PracticeAvailability::options())
+                            ->default(PracticeAvailability::Always->value)
+                            ->helperText('Hiding Practice while a round is live keeps players on the Live game.')
                             ->required(),
                         TextInput::make('attempts_per_round')
                             ->integer()

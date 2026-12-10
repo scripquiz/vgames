@@ -8,6 +8,7 @@ use App\Support\PlayAttempts;
 use App\Support\PracticeSeed;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
@@ -19,7 +20,7 @@ use Illuminate\Http\Request;
  */
 class GameController extends Controller
 {
-    public function show(Request $request, Game $game): View
+    public function show(Request $request, Game $game): View|RedirectResponse
     {
         abort_unless($game->active, 404);
 
@@ -34,6 +35,12 @@ class GameController extends Controller
         $attemptsLeft = $round && $competitor ? PlayAttempts::left($round, $game, $user) : null;
 
         $canPlayLive = $attemptsLeft > 0;
+
+        $practiceOpen = $game->practice_availability->isOpen($round !== null);
+        if (! $practiceOpen && $request->query('mode') === 'practice') {
+            return redirect()->route('games.show', $game);
+        }
+
         $mode = $canPlayLive && $request->query('mode') !== 'practice' ? 'ranked' : 'practice';
 
         return view('games.show', [
@@ -42,6 +49,9 @@ class GameController extends Controller
             'next' => $next,
             'mode' => $mode,
             'canPlayLive' => $canPlayLive,
+            'practiceOpen' => $practiceOpen,
+            'practiceBlocked' => ! $practiceOpen && ! $canPlayLive,
+            'otherPracticeGames' => ! $practiceOpen && $this->otherGameAllowsPractice($game, $now),
             'attemptsLeft' => $attemptsLeft,
             'pendingApproval' => $user !== null && ! $user->isApproved(),
             'unverified' => $user !== null && ! $user->hasVerifiedEmail(),
@@ -49,6 +59,18 @@ class GameController extends Controller
             // Unranked play only: a Live attempt gets the round's seed from /start.
             'practiceSeed' => PracticeSeed::for($game, $now),
         ]);
+    }
+
+    /** Whether any other game currently offers Practice. */
+    private function otherGameAllowsPractice(Game $game, CarbonImmutable $now): bool
+    {
+        return Game::query()
+            ->where('active', true)
+            ->notRetired()
+            ->whereKeyNot($game->getKey())
+            ->withExists(['rounds as has_live_round' => fn ($q) => $q->liveAt($now)])
+            ->get()
+            ->contains(fn (Game $other): bool => $other->practice_availability->isOpen((bool) $other->has_live_round));
     }
 
     private function visibleRound(Game $game, CarbonImmutable $now): ?Round

@@ -64,7 +64,7 @@
                                 <span class="size-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
                                 Live
                             </span>
-                        @else
+                        @elseif ($game->practice_availability->isOpen($isLive))
                             <span class="inline-flex w-fit items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-blue-200">Practice</span>
                         @endif
                         <h3 class="mt-4 text-xl font-bold text-slate-900 transition group-hover:text-indigo-700">{{ $game->name }}</h3>

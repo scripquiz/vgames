@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Enums\PracticeAvailability;
 use App\Enums\ScoreRule;
 use App\Enums\SortDirection;
 use App\Games\Contracts\Verifier;
+use Carbon\CarbonInterface;
 use Database\Factories\GameFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
-#[Fillable(['slug', 'name', 'description', 'active', 'retired', 'sort_direction', 'attempts_per_round', 'score_rule', 'config', 'verifier'])]
+#[Fillable(['slug', 'name', 'description', 'active', 'retired', 'practice_availability', 'sort_direction', 'attempts_per_round', 'score_rule', 'config', 'verifier'])]
 class Game extends Model
 {
     /** @use HasFactory<GameFactory> */
@@ -24,6 +26,7 @@ class Game extends Model
     protected $attributes = [
         'active' => true,
         'retired' => false,
+        'practice_availability' => 'always',
         'sort_direction' => 'desc',
         'attempts_per_round' => 1,
         'score_rule' => 'first',
@@ -34,6 +37,7 @@ class Game extends Model
         return [
             'active' => 'boolean',
             'retired' => 'boolean',
+            'practice_availability' => PracticeAvailability::class,
             'sort_direction' => SortDirection::class,
             'score_rule' => ScoreRule::class,
             'attempts_per_round' => 'integer',
@@ -67,6 +71,12 @@ class Game extends Model
     public function scopeNotRetired(Builder $query): Builder
     {
         return $query->where('retired', false);
+    }
+
+    /** Whether Practice is offered for this game at $now. */
+    public function practiceAvailable(CarbonInterface $now): bool
+    {
+        return $this->practice_availability->isOpen($this->rounds()->liveAt($now)->exists());
     }
 
     /** The game's verifier, or null if none is configured / the class is invalid. */

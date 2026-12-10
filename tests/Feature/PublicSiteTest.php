@@ -132,6 +132,92 @@ it('switches to practice once a player has used every attempt', function () {
         ->assertSee("You've used all your attempts", false);
 });
 
+// Practice availability
+
+it('keeps Practice open during a round when availability is always', function () {
+    $game = Game::factory()->create(['practice_availability' => 'always']);
+    Round::factory()->for($game)->create();
+    $user = User::factory()->approved()->create();
+
+    $this->actingAs($user)->get(route('games.show', $game))
+        ->assertOk()
+        ->assertViewHas('practiceOpen', true)
+        ->assertSee('data-mode-tabs', false);
+});
+
+it('hides Practice while a round is live and forces Live', function () {
+    $game = Game::factory()->create(['practice_availability' => 'after_round']);
+    Round::factory()->for($game)->create();
+    $user = User::factory()->approved()->create();
+
+    $this->actingAs($user)->get(route('games.show', $game))
+        ->assertOk()
+        ->assertViewHas('practiceOpen', false)
+        ->assertViewHas('mode', 'ranked')
+        ->assertDontSee('data-mode-tabs', false);
+
+    $this->actingAs($user)->get(route('games.show', ['game' => $game, 'mode' => 'practice']))
+        ->assertRedirect(route('games.show', $game));
+});
+
+it('offers Practice again once the round has ended', function () {
+    $game = Game::factory()->create(['practice_availability' => 'after_round']);
+    Round::factory()->for($game)->upcoming()->create();
+
+    $this->get(route('games.show', $game))
+        ->assertOk()
+        ->assertViewHas('practiceOpen', true)
+        ->assertViewHas('mode', 'practice');
+});
+
+it('never offers Practice when availability is off', function () {
+    $game = Game::factory()->create(['practice_availability' => 'off']);
+
+    $this->get(route('games.show', $game))
+        ->assertOk()
+        ->assertViewHas('practiceBlocked', true)
+        ->assertDontSee('data-game-mount', false);
+});
+
+it('tells a guest to register when Practice is hidden, linking other games only if one allows Practice', function () {
+    $game = Game::factory()->create(['practice_availability' => 'after_round']);
+    Round::factory()->for($game)->create();
+
+    $this->get(route('games.show', $game))
+        ->assertOk()
+        ->assertSee('to participate in Live games')
+        ->assertViewHas('otherPracticeGames', false)
+        ->assertDontSee('Play other Practice games');
+
+    Game::factory()->create(['practice_availability' => 'always']);
+
+    $this->get(route('games.show', $game))
+        ->assertViewHas('otherPracticeGames', true)
+        ->assertSee('Play other Practice games');
+});
+
+it('tells a player who already participated to wait for the leaderboard', function () {
+    $game = Game::factory()->create(['practice_availability' => 'after_round', 'attempts_per_round' => 1]);
+    $round = Round::factory()->for($game)->create();
+    $user = User::factory()->approved()->create();
+    Score::factory()->for($round)->for($user)->create();
+
+    $this->actingAs($user)->get(route('games.show', $game))
+        ->assertOk()
+        ->assertSee('You have already participated. The leaderboard will be available after the round ends.')
+        ->assertDontSee('data-game-mount', false);
+});
+
+it('does not suggest practising to an unverified or pending player when Practice is hidden', function () {
+    $game = Game::factory()->create(['practice_availability' => 'after_round']);
+    Round::factory()->for($game)->create();
+
+    $this->actingAs(User::factory()->create())->get(route('games.show', $game))
+        ->assertOk()
+        ->assertDontSee('you can practise', false)
+        ->assertDontSee('data-game-mount', false);
+});
+
 it('lets a player with attempts left choose practice instead of Live', function () {
     $game = Game::factory()->create(['attempts_per_round' => 1]);
     Round::factory()->for($game)->create();
@@ -318,13 +404,13 @@ it('keeps the account when the password is wrong', function () {
 // Static pages and PWA
 
 it('shows the default rules until an admin writes some', function () {
-    $this->get('/rules')->assertOk()->assertSee('Practice mode is always available');
+    $this->get('/rules')->assertOk()->assertSee('Each game decides when Practice is offered');
 
     Setting::set('rules', "First paragraph.\n\nSecond <b>paragraph</b>.");
 
     $this->get('/rules')
         ->assertOk()
-        ->assertDontSee('Practice mode is always available')
+        ->assertDontSee('Each game decides when Practice is offered')
         ->assertSee('First paragraph.')
         ->assertSee('Second &lt;b&gt;paragraph&lt;/b&gt;.', false);
 });
@@ -372,4 +458,30 @@ it('shows a How to Play badge only for games that have a guide', function () {
     $this->get(route('games.show', $without))
         ->assertOk()
         ->assertDontSee('How to Play');
+});
+
+it('hides a game from the home page while it has no live round and Practice is off', function () {
+    Round::factory()->for(Game::factory()->create(['name' => 'Open Puzzle']))->upcoming()->create();
+    Round::factory()->for(Game::factory()->create(['name' => 'Closed Puzzle', 'practice_availability' => 'off']))->upcoming()->create();
+    Round::factory()->for(Game::factory()->create(['name' => 'Running Puzzle', 'practice_availability' => 'off']))->create();
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('Open Puzzle')
+        ->assertSee('Running Puzzle')
+        ->assertDontSee('Closed Puzzle')
+        ->assertSee('>Practice</span>', false);
+});
+
+it('says the game is unavailable when it has no live round and Practice is off', function () {
+    $game = Game::factory()->create(['practice_availability' => 'off']);
+    Game::factory()->create();
+    Round::factory()->for($game)->upcoming()->create();
+
+    $this->get(route('games.show', $game))
+        ->assertOk()
+        ->assertSee('This game is not available right now. Come back when the next round starts.')
+        ->assertSee('Play other games.')
+        ->assertDontSee('data-game-mount', false)
+        ->assertDontSee('to participate in Live games');
 });

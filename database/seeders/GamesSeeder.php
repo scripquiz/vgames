@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\PracticeAvailability;
 use App\Enums\ScoreRule;
 use App\Enums\SortDirection;
 use App\Games\Verifiers\BookSwipeVerifier;
@@ -78,6 +79,7 @@ class GamesSeeder extends Seeder
                 'sort_direction' => SortDirection::Desc,
                 'score_rule' => ScoreRule::First,
                 'attempts_per_round' => 1,
+                'practice_availability' => PracticeAvailability::Off,
                 'config' => ['time_limit' => 180],
                 'verifier' => BookSwipeVerifier::class,
             ],

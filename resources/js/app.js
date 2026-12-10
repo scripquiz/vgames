@@ -161,7 +161,9 @@ if (mount) {
                 onFinish: async (result) => {
                     // Wait for the score to be saved, so a replay can't cut the request off.
                     await ctx.onFinish(result);
-                    if (ctx.mode === 'ranked') offerPractice();
+                    if (ctx.mode === 'ranked') {
+                        if (practiceOpen) offerPractice();
+                    }
                     else offerReplay();
                 },
             });
@@ -180,6 +182,16 @@ if (mount) {
             // The page's seed is a practice puzzle, never the round's; the game shuffles the layout itself.
             play({ seed: mount.dataset.seed || '', mode: 'practice', config, onFinish: () => {} });
             if (message) note(`${message} Playing in practice mode — scores are not saved.`, 'error');
+        };
+
+        const practiceOpen = mount.dataset.practice !== '0';
+
+        // Practice is hidden for this game: a Live attempt that can't start ends here, not in practice.
+        const liveUnavailable = (message) => {
+            document.querySelector('[data-mode-banner]')?.remove();
+            document.querySelector('[data-live-only]')?.remove();
+            mount.className = 'card p-6 text-center text-sm text-slate-700';
+            mount.textContent = message;
         };
 
         const mode = mount.dataset.mode;
@@ -216,6 +228,13 @@ if (mount) {
                 start = await postJson(mount.dataset.startUrl, { game: mount.dataset.slug });
             } catch {
                 start = { status: 0, ok: false, data: {} };
+            }
+
+            if (!start.ok && !practiceOpen) {
+                liveUnavailable(start.data.attempts_left === 0
+                    ? 'You have already participated. The leaderboard will be available after the round ends.'
+                    : startErrors[start.status] ?? 'Could not start a scored game.');
+                return;
             }
 
             if (!start.ok) {

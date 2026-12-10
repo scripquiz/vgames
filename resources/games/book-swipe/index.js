@@ -16,10 +16,10 @@ export const STREAK_CAP = 10;
 
 const ALL = [...books.ot.map((name) => ({ name, ot: true })), ...books.nt.map((name) => ({ name, ot: false }))];
 const BASE_SPAWN_MS = 1500;
-const MIN_SPAWN_MS = 1100;
+const MIN_SPAWN_MS = 800; // keep in step with BookSwipeVerifier::MIN_SPAWN_MS
 const BASE_LIFE_MS = 3000;
-const MIN_LIFE_MS = 2500;
-const RAMP_MS = 120000; // spawn gap and book lifetime shrink linearly over this long
+const MIN_LIFE_MS = 1800;
+const RAMP_MS = 150000; // spawn gap and book lifetime shrink linearly over this long
 const MIN_SWIPE_PX = 60;
 
 let state = null;
@@ -232,9 +232,6 @@ export function init(el, ctx = {}) {
         synth.unlock();
     });
     root.addEventListener('pointerdown', () => synth.unlock());
-    const buzz = (pattern) => {
-        if (!muted) navigator.vibrate?.(pattern);
-    };
 
     const s = (state = {
         root, el, field, ctx, timeLimitMs, rng,
@@ -292,12 +289,10 @@ export function init(el, ctx = {}) {
         if (kind === 'c') {
             floatPop(box, `+${gained}`, 'good');
             if (!muted) synth.correct(s.streak);
-            buzz(15);
         } else if (kind === 'w') {
             floatPop(box, `−${-WRONG_POINTS}`, 'bad');
             if (!reduced) replay(field, 'bs-shake');
             if (!muted) synth.wrong();
-            buzz([40, 30, 40]);
         } else {
             floatPop(box, `−${-EXPIRED_POINTS}`, 'miss');
             if (!muted) synth.missed();
@@ -325,8 +320,14 @@ export function init(el, ctx = {}) {
 
         const w = node.offsetWidth;
         const hgt = node.offsetHeight;
-        const maxX = Math.max(0, field.clientWidth - w);
-        const maxY = Math.max(0, field.clientHeight - hgt);
+        // Safe area keeps cards off the edges and clear of the bottom side labels.
+        const padSide = 10;
+        const padTop = 10;
+        const padBottom = 40;
+        const minX = padSide;
+        const minY = padTop;
+        const maxX = Math.max(minX, field.clientWidth - w - padSide);
+        const maxY = Math.max(minY, field.clientHeight - hgt - padBottom);
         const fieldBox = field.getBoundingClientRect();
         const taken = [...field.querySelectorAll('.bs-book')]
             .filter((other) => other !== node)
@@ -337,8 +338,8 @@ export function init(el, ctx = {}) {
         const gap = 8;
         let spot = null;
         for (let i = 0; i < 40 && !spot; i++) {
-            const x = Math.round(Math.random() * maxX);
-            const y = Math.round(Math.random() * maxY);
+            const x = Math.round(minX + Math.random() * (maxX - minX));
+            const y = Math.round(minY + Math.random() * (maxY - minY));
             const clear = taken.every((t) => x + w + gap <= t.x || t.x + t.w + gap <= x || y + hgt + gap <= t.y || t.y + t.h + gap <= y);
             if (clear) spot = { x, y };
         }
@@ -440,6 +441,10 @@ export function init(el, ctx = {}) {
         }
         const slot = h('div', 'bs-result-slot');
         slot.dataset.resultSlot = '';
+        const closeBtn = h('button', 'bs-result-close', 'Close');
+        closeBtn.type = 'button';
+        closeBtn.addEventListener('click', () => overlay.remove());
+        slot.append(closeBtn);
         card.append(dl, slot);
         overlay.append(card);
         root.append(overlay);

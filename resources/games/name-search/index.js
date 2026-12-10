@@ -380,7 +380,6 @@ export function init(el, ctx) {
 
         message.replaceChildren(close);
         message.appendChild(h('p', 'ns-message__title', completed ? '🎉 Well done 🎉' : "Time's up! Game Over!!"));
-        message.appendChild(h('span', 'ns-message__badge', 'SCORE'));
         message.appendChild(h('p', 'ns-message__points', points.toLocaleString()));
         const breakdown = h('dl', 'ns-breakdown');
         for (const [label, value] of [

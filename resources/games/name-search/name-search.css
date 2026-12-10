@@ -159,7 +159,7 @@
     font-size: 0.9rem;
     text-align: left;
 }
-.ns-breakdown dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.ns-breakdown dd { font-weight: 600; margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
 .ns-note {
     padding: 0.25rem 0.75rem;
@@ -206,25 +206,8 @@
     background: rgba(76, 175, 80, 0.12);
     text-align: center;
 }
-.ns-message__title, .ns-message__points { margin: 0.2rem 0; }
-.ns-message__title { font-size: 1rem; }
-.ns-message__badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 1.4rem;
-    padding: 0 0.6rem;
-    border-radius: 4px;
-    background: #2e7d32;
-    color: #fff;
-    font-family: "Nunito", system-ui, sans-serif; /* Noto Sans Tamil's tall metrics push capitals off-centre */
-    font-size: 0.7rem;
-    font-weight: 400;
-    line-height: 1;
-    letter-spacing: 0.1em;
-    padding-top: 1px; /* capitals have no descenders, so they sit slightly high in the line box */
-}
-.ns-message__points { font-size: 1.75rem; font-weight: 700; color: #2e7d32; }
+.ns-message__title { margin: 0; font-size: 1.25rem; font-weight: 700; }
+.ns-message__points { margin: 0.25rem 0 0.5rem; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 3rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; color: inherit; }
 
 /* Game over: a card over the grid. scroll-margin keeps it clear of the sticky header. */
 .ns-board { position: relative; scroll-margin: 5rem 0 1rem; }
@@ -234,15 +217,18 @@
     display: flex;
     overflow: auto;
     padding: 0.75rem;
-    background: rgba(15, 23, 42, 0.45);
+    background: rgb(15 23 42 / 0.55);
 }
 .ns-overlay > .ns-message {
     position: relative;
-    max-width: 18rem;
+    width: min(320px, 90%);
+    max-width: none;
     margin: auto;
-    padding: 2.25rem 1rem 1rem;
-    background: rgba(255, 255, 255, 0.96);
+    padding: 2.25rem 1.25rem 1.25rem;
+    border-radius: 1rem;
+    background: #fff;
     box-shadow: 0 12px 32px rgba(15, 23, 42, 0.3);
+    font-family: "Instrument Sans", system-ui, sans-serif;
 }
 .ns-close {
     position: absolute;

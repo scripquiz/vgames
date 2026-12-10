@@ -277,7 +277,7 @@ export function init(el, ctx) {
         message.replaceChildren(
             close,
             h('p', 'fp-message__title', completed ? 'Well done! All pairs found 🎉' : "Time's up! Game Over!!"),
-            h('p', 'fp-message__points', `${points.toLocaleString()} points`),
+            h('p', 'fp-message__points', points.toLocaleString()),
             list,
             result,
         );

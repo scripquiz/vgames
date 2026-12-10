@@ -18,6 +18,16 @@ enum PracticeAvailability: string
         };
     }
 
+    /** One-letter code for compact admin tables. */
+    public function shortLabel(): string
+    {
+        return match ($this) {
+            self::Always => 'A',
+            self::AfterRound => 'H',
+            self::Off => 'N',
+        };
+    }
+
     /** Whether Practice is open, given whether one of the game's rounds is live right now. */
     public function isOpen(bool $roundIsLive): bool
     {

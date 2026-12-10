@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CheckSiteMaintenance;
 use App\Http\Middleware\EnsureAccountActive;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -13,7 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [
+        $middleware->web(prepend: [
+            CheckSiteMaintenance::class,
+        ], append: [
             EnsureAccountActive::class,
         ]);
     })

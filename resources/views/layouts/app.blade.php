@@ -9,7 +9,8 @@
     <link rel="canonical" href="{{ url()->current() }}">
     <meta name="theme-color" content="#f8f7f4">
     <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon.ico?v=6" sizes="48x48">
+    <link rel="icon" href="/favicon.png?v=6" type="image/png" sizes="96x96">
     <link rel="apple-touch-icon" href="/icons/app-apple-180.png">
     <meta name="apple-mobile-web-app-title" content="Viviliam Games">
     <link rel="preconnect" href="https://fonts.googleapis.com">

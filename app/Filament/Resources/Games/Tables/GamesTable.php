@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Games\Tables;
 
+use App\Enums\PracticeAvailability;
 use App\Enums\ScoreRule;
 use App\Enums\SortDirection;
 use Filament\Actions\EditAction;
@@ -27,6 +28,16 @@ class GamesTable
                 IconColumn::make('retired')
                     ->boolean()
                     ->toggleable(),
+                TextColumn::make('practice_availability')
+                    ->label('Mode')
+                    ->badge()
+                    ->formatStateUsing(fn (PracticeAvailability $state): string => $state->shortLabel())
+                    ->tooltip(fn (PracticeAvailability $state): string => $state->label())
+                    ->color(fn (PracticeAvailability $state): string => match ($state) {
+                        PracticeAvailability::Always => 'success',
+                        PracticeAvailability::AfterRound => 'warning',
+                        PracticeAvailability::Off => 'danger',
+                    }),
                 TextColumn::make('sort_direction')
                     ->label('Better')
                     ->formatStateUsing(fn (SortDirection $state): string => $state->label()),

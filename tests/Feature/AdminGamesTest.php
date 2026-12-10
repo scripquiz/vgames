@@ -190,3 +190,35 @@ it('re-adds only the missing built-in games and leaves existing ones untouched',
         ->and(Game::query()->count())->toBe(4)
         ->and(Game::query()->where('slug', 'word-search')->value('attempts_per_round'))->toBe(3);
 });
+
+it('saves maintenance mode with a message', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    Livewire::test(Settings::class)
+        ->fillForm(['maintenance_enabled' => true, 'maintenance_message' => '  Back at 5pm.  '])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(Setting::get('maintenance_enabled'))->toBeTrue()
+        ->and(Setting::get('maintenance_message'))->toBe('Back at 5pm.');
+});
+
+it('shows the maintenance page to visitors but not to admins or the admin panel', function () {
+    Setting::set('maintenance_enabled', true);
+    Setting::set('maintenance_message', 'Back at 5pm.');
+
+    $this->get('/rules')->assertStatus(503)->assertSee('Back at 5pm.');
+
+    Setting::set('maintenance_message', '');
+    $this->get('/rules')->assertStatus(503)->assertSee('down for a little maintenance');
+
+    $this->get('/admin/login')->assertOk();
+
+    $this->actingAs(adminUser(Role::SuperAdmin))->get('/rules')->assertOk();
+});
+
+it('serves the site normally when maintenance mode is off', function () {
+    Setting::set('maintenance_enabled', false);
+
+    $this->get('/rules')->assertOk();
+});

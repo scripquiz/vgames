@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Back soon · Viviliam Games</title>
     <meta name="theme-color" content="#f8f7f4">
-    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon.ico?v=6" sizes="48x48">
+    <link rel="icon" href="/favicon.png?v=6" type="image/png" sizes="96x96">
     <style>
         * { box-sizing: border-box; }
         body {
@@ -30,7 +31,11 @@
     <main>
         <img src="/images/vlogo-favicon.png" alt="">
         <h1>We'll be right back</h1>
-        <p>Viviliam Games is down for a little maintenance. Please check back in a few minutes.</p>
+        @if (! empty($message))
+            <p>{!! nl2br(e($message)) !!}</p>
+        @else
+            <p>Viviliam Games is down for a little maintenance. Please check back in a few minutes.</p>
+        @endif
     </main>
 </body>
 </html>

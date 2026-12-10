@@ -7,6 +7,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -17,7 +18,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
-/** Super-admin site settings: overall points per round rank and the Rules page text. */
+/** Super-admin site settings: maintenance mode, overall points per round rank and the Rules page text. */
 class Settings extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
@@ -40,6 +41,8 @@ class Settings extends Page
             'rank_points' => implode(', ', Setting::rankPoints()),
             'rank_points_other' => Setting::rankPointsOther(),
             'rules' => (string) Setting::get('rules', ''),
+            'maintenance_enabled' => (bool) Setting::get('maintenance_enabled', false),
+            'maintenance_message' => (string) Setting::get('maintenance_message', ''),
         ]);
     }
 
@@ -48,6 +51,18 @@ class Settings extends Page
         return $schema
             ->statePath('data')
             ->components([
+                Section::make('Maintenance mode')
+                    ->description('While on, visitors see a maintenance page instead of the site. The admin panel and signed-in admins are not affected.')
+                    ->schema([
+                        Toggle::make('maintenance_enabled')
+                            ->label('Maintenance mode on')
+                            ->live(),
+                        Textarea::make('maintenance_message')
+                            ->label('Message (optional)')
+                            ->helperText('Shown on the maintenance page. Leave empty to show the default message.')
+                            ->rows(3)
+                            ->maxLength(1000),
+                    ]),
                 Section::make('Overall points')
                     ->description('Points a player earns for their finishing rank in each finalized round. Changes apply the next time a round is finalized or recalculated.')
                     ->schema([
@@ -96,11 +111,15 @@ class Settings extends Page
             'rank_points' => array_values(array_map('intval', array_map('trim', explode(',', $data['rank_points'])))),
             'rank_points_other' => (int) $data['rank_points_other'],
             'rules' => trim((string) ($data['rules'] ?? '')),
+            'maintenance_enabled' => (bool) ($data['maintenance_enabled'] ?? false),
+            'maintenance_message' => trim((string) ($data['maintenance_message'] ?? '')),
         ];
         $old = [
             'rank_points' => Setting::rankPoints(),
             'rank_points_other' => Setting::rankPointsOther(),
             'rules' => trim((string) Setting::get('rules', '')),
+            'maintenance_enabled' => (bool) Setting::get('maintenance_enabled', false),
+            'maintenance_message' => trim((string) Setting::get('maintenance_message', '')),
         ];
 
         foreach ($new as $key => $value) {

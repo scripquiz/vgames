@@ -268,7 +268,7 @@ export function init(el, ctx) {
         root.classList.add('ws-root--done');
         const durationMs = Math.min(timeLimitMs, Math.round(performance.now() - s.startedAt));
         const points = scoreFor(s.moves, timeLimitMs, playable.size);
-        timer.textContent = clock(completed ? durationMs : 0);
+        timer.textContent = clock(completed ? timeLimitMs - durationMs : 0);
 
         const close = h('button', 'ws-close', '✕');
         close.type = 'button';

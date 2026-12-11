@@ -39,7 +39,11 @@ class FortifyServiceProvider extends ServiceProvider
             ['id' => $notifiable->getKey(), 'hash' => sha1($notifiable->getEmailForVerification())],
         ));
 
-        Fortify::loginView(fn () => view('auth.login'));
+        Fortify::loginView(function (Request $request) {
+            $this->rememberReturnUrl($request);
+
+            return view('auth.login');
+        });
         Fortify::registerView(fn () => view('auth.register', ['countries' => Countries::options()]));
         Fortify::requestPasswordResetLinkView(fn () => view('auth.forgot-password'));
         Fortify::resetPasswordView(fn (Request $request) => view('auth.reset-password', ['request' => $request]));
@@ -67,5 +71,22 @@ class FortifyServiceProvider extends ServiceProvider
 
             return Limit::perMinute(5)->by($throttleKey);
         });
+    }
+
+    /**
+     * Sends the player back to the page they clicked "Log in" on, instead of the default landing page.
+     * Left alone when the previous page is not a plain page of ours (home, auth or admin pages, other sites).
+     */
+    private function rememberReturnUrl(Request $request): void
+    {
+        $previous = url()->previous(false);
+        $path = '/'.ltrim((string) parse_url($previous, PHP_URL_PATH), '/');
+
+        $isOurPage = parse_url($previous, PHP_URL_HOST) === $request->getHost();
+        $isAuthPage = preg_match('#^/(login|register|forgot-password|reset-password|email|two-factor|user|logout|admin)#', $path) === 1;
+
+        if ($isOurPage && ! $isAuthPage && $path !== '/') {
+            $request->session()->put('url.intended', $previous);
+        }
     }
 }

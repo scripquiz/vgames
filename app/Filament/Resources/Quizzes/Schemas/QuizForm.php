@@ -20,16 +20,17 @@ class QuizForm
 {
     public static function configure(Schema $schema): Schema
     {
-        return $schema->components([
+        return $schema->columns(1)->components([
             Section::make()
+                ->columnSpanFull()
                 ->columns()
                 ->schema([
                     TextInput::make('code')
                         ->required()
                         ->maxLength(12)
                         ->unique(ignoreRecord: true)
-                        ->regex('/^\d{6}(-\d)?$/')
-                        ->helperText('yymmdd, with -2 or -3 for extra quizzes on the same day.'),
+                        ->regex('/^(\d{6}(-\d)?|legacy-\d{2})$/')
+                        ->helperText('yymmdd, with -2 or -3 for extra quizzes on the same day. Imported quizzes keep their legacy-NN code.'),
                     TextInput::make('title')
                         ->required()
                         ->maxLength(255),
@@ -38,6 +39,7 @@ class QuizForm
                 ]),
 
             Section::make('Questions')
+                ->columnSpanFull()
                 ->schema([
                     Repeater::make('questions')
                         ->relationship(modifyQueryUsing: fn ($query) => $query->orderBy('position'))

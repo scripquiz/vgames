@@ -160,11 +160,12 @@ if (mount) {
                 ...ctx,
                 onFinish: async (result) => {
                     // Wait for the score to be saved, so a replay can't cut the request off.
-                    await ctx.onFinish(result);
+                    const saved = await ctx.onFinish(result);
                     if (ctx.mode === 'ranked') {
                         if (practiceOpen) offerPractice();
                     }
                     else offerReplay();
+                    return saved;
                 },
             });
         };
@@ -271,6 +272,8 @@ if (mount) {
 
                     const r = res.data;
                     status.remove();
+                    // A game that draws its own score card (data-own-result) gets the response instead of a note.
+                    if (resultSlot().hasAttribute('data-own-result')) return r;
                     if (r.status === 'under_review') {
                         note(`Score ${r.score} saved — it is under review.`);
                     } else {

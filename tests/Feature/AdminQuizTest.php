@@ -90,3 +90,11 @@ it('keeps quizzes away from regular admins', function () {
         ->and(auth()->user()->can('update', $quiz))->toBeFalse()
         ->and(auth()->user()->can('create', Quiz::class))->toBeFalse();
 });
+
+it('saves an imported quiz that keeps its legacy code', function () {
+    $quiz = Quiz::factory()->withQuestions(10)->create(['code' => 'legacy-07']);
+
+    Livewire::test(EditQuiz::class, ['record' => $quiz->getRouteKey()])
+        ->call('save')
+        ->assertHasNoFormErrors();
+});

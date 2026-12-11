@@ -266,17 +266,31 @@ export function init(el, ctx) {
         const answered = moves.filter((move) => move.a !== null).length;
 
         const card = h('div', 'tq-result');
+        const pointsEl = h('div', 'tq-result__points', '…');
+        const saved = h('p', 'tq-result__saved');
+        const later = h('p', 'tq-result__later');
         const slot = h('div');
         slot.dataset.resultSlot = '';
-        card.append(
-            h('h2', 'tq-result__title', 'Quiz complete'),
-            h('p', 'tq-result__text', `You answered ${answered} of ${moves.length} questions.`),
-            slot,
-        );
+        slot.dataset.ownResult = '';
+        card.append(h('h2', 'tq-result__title', 'Your score'), pointsEl, saved, later, slot);
         stage.replaceChildren(card);
 
         // The server marks the answers, so the score sent here is only a placeholder.
-        ctx.onFinish({ score: 0, durationMs, moves });
+        const outcome = ctx.onFinish({ score: 0, durationMs, moves });
+        Promise.resolve(outcome).then((r) => {
+            if (!r || typeof r.score !== 'number') {
+                pointsEl.textContent = '–';
+                return;
+            }
+            pointsEl.textContent = String(r.score);
+            if (r.status === 'under_review') {
+                saved.textContent = 'Score saved — it is under review.';
+            } else {
+                saved.textContent = 'Score saved';
+                later.textContent = 'Leaderboard will be published after the round ends.';
+            }
+        });
+
     }
 
     // Skipped questions come back after the last one, with whatever time they had left.
@@ -296,8 +310,10 @@ export function init(el, ctx) {
         const head = h('div', 'tq-head');
         const progress = h('span', 'tq-progress', `${index + 1} / ${questions.length}`);
         if (revisit) progress.append(' ', h('span', 'tq-tag', 'Skipped'));
-        const worth = h('span', 'tq-points', `${q.points} + Bonus (max ${q.max_bonus})`);
-        worth.setAttribute('aria-label', `Worth ${q.points} points plus up to ${q.max_bonus} bonus points for speed`);
+        const worth = h('span', 'tq-points', revisit ? `${q.points} + No Bonus` : `${q.points} + Bonus (max ${q.max_bonus})`);
+        worth.setAttribute('aria-label', revisit
+            ? `Worth ${q.points} points with no speed bonus`
+            : `Worth ${q.points} points plus up to ${q.max_bonus} bonus points for speed`);
         head.append(progress, worth, clock);
 
         const body = h('div', 'tq-body');

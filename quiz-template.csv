@@ -1,0 +1,11 @@
+﻿type,question,option_1,option_2,option_3,option_4,option_5,option_6,option_7,option_8,answer,points_weight,time_limit,reference,explanation,title
+tf,"Moses led the Israelites out of Egypt.",,,,,,,,,true,,,"Exodus 12","Moses led the Exodus.","Sample Quiz Title"
+tf,"Jonah was swallowed by a lion.",,,,,,,,,false,,,"Jonah 1:17","It was a great fish.",
+single,"Who built the ark?",Noah,Moses,David,Abraham,,,,,1,,,"Genesis 6","Noah built it.",
+single,"How many disciples did Jesus choose?",10,12,7,40,,,,,2,,20,"Luke 6:13",,
+single,"Which is the first book of the Bible?",Exodus,Psalms,Genesis,Matthew,,,,,3,,,,,
+multi,"Which were sons of Jacob? (pick all)",Joseph,Benjamin,Goliath,Judah,,,,,"1,2,4",1.5,40,"Genesis 35","Joseph, Benjamin and Judah.",
+multi,"Which are fruits of the Spirit?",Love,Joy,Anger,Peace,Envy,,,,"1,2,4",,,"Galatians 5:22",,
+number,"How many days did the flood rain fall?",,,,,,,,,40,,30,"Genesis 7:12",,
+number,"How many books are in the New Testament?",,,,,,,,,27,,45,,,
+number,"How many commandments did God give Moses?",,,,,,,,,10,2,,"Exodus 20",,

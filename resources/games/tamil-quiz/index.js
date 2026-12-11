@@ -329,12 +329,15 @@ export function init(el, ctx) {
         skip.type = 'button';
 
         const sticky = h('div', 'tq-sticky');
+        // Stick just below the site header, which is itself sticky at the top.
+        const siteHeader = document.querySelector('body > header');
+        sticky.style.top = `${siteHeader ? siteHeader.offsetHeight : 0}px`;
         sticky.append(head, timer);
 
         stage.replaceChildren(sticky, h('h2', 'tq-question', q.question), body, ...(revisit ? [] : [skip]));
 
         // Each new question starts with the sticky header in view.
-        const top = stage.getBoundingClientRect().top;
+        const top = stage.getBoundingClientRect().top - (siteHeader ? siteHeader.offsetHeight : 0);
         if (top < 0) window.scrollBy({ top: top - 8, behavior: 'auto' });
 
         const settle = (answer, elapsed) => {

@@ -235,6 +235,7 @@ img {
     font-size: 18px;
     font-weight: 700;
     padding: 16px 28px;
+    text-align: center;
     text-decoration: none;
     white-space: nowrap;
 }

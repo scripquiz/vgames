@@ -19,6 +19,7 @@ width: 100% !important;
 
 @media only screen and (max-width: 500px) {
 .button {
+box-sizing: border-box !important;
 width: 100% !important;
 }
 }

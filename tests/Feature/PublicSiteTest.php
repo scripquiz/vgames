@@ -327,6 +327,24 @@ it('hides a game leaderboard once its visibility window closes', function () {
     $this->get(route('leaderboards.show', $game))->assertOk()->assertDontSee($player->leaderboard_name);
 });
 
+it('links only games with a currently visible board from the leaderboards index', function () {
+    $player = User::factory()->approved()->create();
+    $visible = Game::factory()->create(['name' => 'Visible Game']);
+    $expired = Game::factory()->create(['name' => 'Expired Game']);
+    $empty = Game::factory()->create(['name' => 'Empty Game']);
+    $unranked = Game::factory()->create(['name' => 'Unranked Game']);
+    finishedRoundFor($visible, $player);
+    app(RoundRanker::class)->finalize(Round::factory()->for($unranked)->ended()->create());
+    finishedRoundFor($expired, $player, ['leaderboard_until' => now()->subSecond()]);
+
+    $this->get(route('leaderboards.index'))
+        ->assertOk()
+        ->assertSee(route('leaderboards.show', $visible), false)
+        ->assertDontSee(route('leaderboards.show', $expired), false)
+        ->assertDontSee(route('leaderboards.show', $empty), false)
+        ->assertDontSee(route('leaderboards.show', $unranked), false);
+});
+
 it('renders the overall leaderboard for every period', function (?string $period) {
     $player = User::factory()->approved()->create();
     finishedRoundFor(Game::factory()->create(), $player);

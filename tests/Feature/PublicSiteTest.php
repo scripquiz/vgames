@@ -364,11 +364,11 @@ it('shows every live round on home, including two of the same game', function ()
     $twice = Game::factory()->create(['name' => 'Twice Daily']);
     $other = Game::factory()->create(['name' => 'Other Game']);
 
-    foreach ([$twice, $twice, $other] as $game) {
+    foreach ([$twice, $twice, $other] as $offset => $game) {
         Round::factory()->create([
             'game_id' => $game->id,
             'play_date' => now(config('vgames.site_timezone'))->toDateString(),
-            'starts_at' => now()->subHour()->addMinutes(random_int(0, 20)),
+            'starts_at' => now()->subHour()->addMinutes($offset * 10),
             'ends_at' => now()->addHours(2),
         ]);
     }

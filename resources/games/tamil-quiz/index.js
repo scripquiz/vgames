@@ -7,7 +7,7 @@ import { soundIcon } from '../icons.js';
 import './tamil-quiz.css';
 
 export const rules = [
-    'Each correct answer earns 100 points (true or false earns 50), plus up to 50 bonus points for answering quickly.',
+    'Each correct answer earns 50 points, plus a bonus of 1 point for every 2 full seconds left on the timer (up to 15). Each question shows what it is worth.',
     'No marks are taken off for wrong answers. "Pick all that apply" needs every right choice and no wrong one.',
     'Answers are marked after you finish, and the correct answers appear with the leaderboard once the round ends.',
 ];
@@ -95,7 +95,7 @@ async function fetchQuestions(ctx) {
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     if (!Array.isArray(data.questions) || data.questions.length === 0) throw new Error('empty');
-    return data.questions;
+    return { title: typeof data.title === 'string' ? data.title : '', questions: data.questions };
 }
 
 /** One renderer per question type. Each calls submit(answer) once the player has committed. */
@@ -236,7 +236,9 @@ export function init(el, ctx) {
     });
 
     const stage = h('div', 'tq-stage');
-    root.append(mute, stage);
+    const title = h('div', 'tq-title');
+    title.hidden = true;
+    root.append(title, mute, stage);
     stage.append(h('p', 'tq-status', 'Loading questions…'));
 
     const fail = (text) => {
@@ -256,6 +258,7 @@ export function init(el, ctx) {
 
     function finish() {
         cancelAnimationFrame(s.raf);
+        mute.hidden = true; // sound controls mean nothing once the quiz is over
         moves = results.filter(Boolean);
         cue('finish');
         const summedMs = moves.reduce((sum, move) => sum + move.t, 0);
@@ -293,7 +296,9 @@ export function init(el, ctx) {
         const head = h('div', 'tq-head');
         const progress = h('span', 'tq-progress', `${index + 1} / ${questions.length}`);
         if (revisit) progress.append(' ', h('span', 'tq-tag', 'Skipped'));
-        head.append(progress, clock);
+        const worth = h('span', 'tq-points', `${q.points} + Bonus (max ${q.max_bonus})`);
+        worth.setAttribute('aria-label', `Worth ${q.points} points plus up to ${q.max_bonus} bonus points for speed`);
+        head.append(progress, worth, clock);
 
         const body = h('div', 'tq-body');
         const skip = h('button', 'tq-skip', 'Skip');
@@ -354,8 +359,11 @@ export function init(el, ctx) {
     }
 
     fetchQuestions(ctx)
-        .then((questions) => {
-            if (!s.destroyed) ask(questions, 0);
+        .then(({ title: quizTitle, questions }) => {
+            if (s.destroyed) return;
+            title.textContent = quizTitle;
+            title.hidden = quizTitle === '';
+            ask(questions, 0);
         })
         .catch((error) => {
             if (s.destroyed) return;

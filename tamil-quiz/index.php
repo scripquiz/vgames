@@ -776,6 +776,7 @@ function displayQuestion() {
             </h2>
         `;
         nextBtn.style.display = 'none';
+        document.getElementById('muteButton').classList.add('hidden');
         showResultBtn.classList.remove('hidden');
         showResultBtn.style.display = 'block';
         return;
@@ -858,6 +859,9 @@ document.getElementById('nextBtn').addEventListener('click', () => {
             </h2>
         `;
         
+        // Audio toggle is not relevant once the quiz is complete
+        document.getElementById('muteButton').classList.add('hidden');
+
         // Show Result button
         showResultBtn.classList.remove('hidden');
         showResultBtn.style.display = 'block';

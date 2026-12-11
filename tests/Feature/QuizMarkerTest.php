@@ -85,7 +85,22 @@ it('builds a ten-question quiz with the factory and hides answers from the publi
 
     $payload = $quiz->questions->first()->publicPayload();
     expect($payload)->not->toHaveKeys(['answer', 'explanation'])
-        ->and($payload['seconds'])->toBe(30);
+        ->and($payload['seconds'])->toBe(30)
+        ->and($payload['points'])->toBe(50)
+        ->and($payload['max_bonus'])->toBe(15);
+});
+
+it('tells players what a question is worth without ever promising more than it can pay', function () {
+    $tf = new QuizQuestion(['type' => 'tf', 'points_weight' => 0.5]);
+    $short = new QuizQuestion(['type' => 'single', 'points_weight' => 1, 'time_limit' => 10]);
+    $long = new QuizQuestion(['type' => 'number', 'points_weight' => 1, 'time_limit' => 60]);
+
+    expect(QuizMarker::basePoints($tf))->toBe(25)
+        ->and(QuizMarker::maxBonus($short))->toBe(5)
+        ->and(QuizMarker::maxBonus($long))->toBe(15);
+
+    $short->answer = 1;
+    expect(QuizMarker::points($short, 1, 0))->toBe(QuizMarker::basePoints($short) + QuizMarker::maxBonus($short));
 });
 
 it('does not offer inactive or incomplete quizzes', function () {

@@ -56,7 +56,7 @@ class QuizMarker
             return 0;
         }
 
-        $base = (int) round(self::BASE_POINTS * $question->points_weight);
+        $base = self::basePoints($question);
         if ($skipped) {
             return $base;
         }
@@ -72,7 +72,23 @@ class QuizMarker
      */
     public static function maxPoints(QuizQuestion $question): int
     {
-        return (int) round(self::BASE_POINTS * $question->points_weight) + self::MAX_SPEED_BONUS;
+        return self::basePoints($question) + self::MAX_SPEED_BONUS;
+    }
+
+    /**
+     * What a correct answer is worth before any speed bonus.
+     */
+    public static function basePoints(QuizQuestion $question): int
+    {
+        return (int) round(self::BASE_POINTS * $question->points_weight);
+    }
+
+    /**
+     * The most speed bonus a question can give, shown to players up front.
+     */
+    public static function maxBonus(QuizQuestion $question): int
+    {
+        return min(self::MAX_SPEED_BONUS, intdiv($question->secondsAllowed(), self::SECONDS_PER_BONUS_POINT));
     }
 
     /**

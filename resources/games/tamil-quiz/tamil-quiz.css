@@ -15,7 +15,7 @@
 
 .tq-mute {
     position: absolute;
-    top: 0;
+    top: calc(5px - 1rem);
     right: 0;
     display: grid;
     place-items: center;
@@ -31,6 +31,24 @@
 
 .tq-head { display: flex; align-items: center; justify-content: space-between; padding-right: 2.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tq-progress { color: #475569; }
+.tq-points { padding: 0.1rem 0.6rem; border-radius: 9999px; background: #dcfce7; color: #166534; font-size: 0.8rem; white-space: nowrap; }
+
+.tq-title {
+    position: absolute;
+    top: calc(5px - 1rem);
+    left: 0;
+    right: 2.75rem;
+    height: 2.25rem;
+    display: flex;
+    align-items: center;
+    font-weight: 700;
+    color: #1e293b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tq-title[hidden] { display: none; }
+.tq-mute[hidden] { display: none; }
 
 .tq-tag { display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.55rem; border-radius: 9999px; background: #fef3c7; color: #92400e; font-size: 0.75rem; font-weight: 700; }
 
@@ -136,4 +154,9 @@
 
 @media (prefers-reduced-motion: reduce) {
     .tq-option { transition: none; }
+}
+
+/* The game card pads 1rem (1.5rem from sm up); the row sits 5px below the mode banner. */
+@media (min-width: 640px) {
+    .tq-mute, .tq-title { top: calc(5px - 1.5rem); }
 }

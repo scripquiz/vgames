@@ -105,6 +105,7 @@ class PlayController extends Controller
         }
 
         return response()->json([
+            'title' => $quiz->title,
             'questions' => $quiz->questions->map(fn (QuizQuestion $question): array => $question->publicPayload())->values(),
         ]);
     }

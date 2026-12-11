@@ -79,6 +79,8 @@ class QuizQuestion extends Model
             'question' => $this->question,
             'options' => $this->options,
             'seconds' => $this->secondsAllowed(),
+            'points' => QuizMarker::basePoints($this),
+            'max_bonus' => QuizMarker::maxBonus($this),
         ];
     }
 

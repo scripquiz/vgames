@@ -26,6 +26,15 @@ function h(tag, className, text) {
     return node;
 }
 
+const BOLT = '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>';
+function bonusPart(none, max) {
+    const el = h('span', 'tq-points__bonus');
+    el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="${none ? 'none' : 'currentColor'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${BOLT}${none ? '<path d="M3 3l18 18"/>' : ''}</svg>`;
+    el.append(none ? '' : `+${max}`);
+    el.title = none ? 'No bonus' : 'Speed bonus';
+    return el;
+}
+
 const readStore = (key) => {
     try {
         return localStorage.getItem(key);
@@ -318,7 +327,7 @@ export function init(el, ctx) {
             progress.append(tag);
         }
         const worth = h('span', revisit ? 'tq-points' : 'tq-points tq-points--bonus');
-        worth.append(h('span', 'tq-points__score', String(q.points)), h('span', 'tq-points__bonus', revisit ? '+ No Bonus' : '+ Bonus'));
+        worth.append(h('span', 'tq-points__score', String(q.points)), bonusPart(revisit, q.max_bonus));
         worth.setAttribute('aria-label', revisit
             ? `Worth ${q.points} points with no speed bonus`
             : `Worth ${q.points} points plus up to ${q.max_bonus} bonus points for speed`);

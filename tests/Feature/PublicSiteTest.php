@@ -37,6 +37,24 @@ it('shows live games and the latest leaderboards on the home page', function () 
         ->assertSee($player->leaderboard_name);
 });
 
+it('leaves a game with nobody ranked out of the latest results', function () {
+    $empty = Game::factory()->create(['name' => 'Empty Puzzle']);
+    $round = Round::factory()->for($empty)->ended()->create();
+    app(RoundRanker::class)->finalize($round);
+
+    $this->get('/')
+        ->assertOk()
+        ->assertDontSee('Latest results')
+        ->assertDontSee('Nobody was ranked');
+
+    finishedRoundFor(Game::factory()->create(['name' => 'Done Puzzle']), User::factory()->approved()->create());
+
+    $this->get('/')
+        ->assertSee('Latest results')
+        ->assertSee('Done Puzzle')
+        ->assertDontSee(route('leaderboards.show', $empty));
+});
+
 it('tells visitors when no game is available', function () {
     $this->get('/')->assertOk()->assertSee('No games are available yet');
 });

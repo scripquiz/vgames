@@ -112,27 +112,23 @@
                         </h3>
                         <p class="mt-0.5 text-xs text-slate-500">Round of {{ \App\Support\Format::local($board['round']->starts_at) }}</p>
 
-                        @if ($board['rows'] === [])
-                            <p class="mt-4 text-sm text-slate-500">Nobody was ranked in this round.</p>
-                        @else
-                            <ol class="mt-4 divide-y divide-slate-100 text-sm">
-                                @foreach ($board['rows'] as $row)
-                                    <li class="flex items-center justify-between gap-3 py-2">
-                                        <span class="flex min-w-0 items-center gap-2.5">
-                                            <span @class([
-                                                'rank-badge',
-                                                'bg-amber-100 text-amber-800 ring-1 ring-amber-200' => $row['rank'] === 1,
-                                                'bg-slate-100 text-slate-700 ring-1 ring-slate-200' => $row['rank'] === 2,
-                                                'bg-orange-100 text-orange-800 ring-1 ring-orange-200' => $row['rank'] === 3,
-                                                'text-slate-400' => $row['rank'] > 3,
-                                            ])>{{ $row['rank'] }}</span>
-                                            <span class="truncate font-medium text-slate-800">{{ $row['name'] }}</span>
-                                        </span>
-                                        <span class="shrink-0 font-semibold tabular-nums text-slate-900">{{ $row['score'] }}</span>
-                                    </li>
-                                @endforeach
-                            </ol>
-                        @endif
+                        <ol class="mt-4 divide-y divide-slate-100 text-sm">
+                            @foreach ($board['rows'] as $row)
+                                <li class="flex items-center justify-between gap-3 py-2">
+                                    <span class="flex min-w-0 items-center gap-2.5">
+                                        <span @class([
+                                            'rank-badge',
+                                            'bg-amber-100 text-amber-800 ring-1 ring-amber-200' => $row['rank'] === 1,
+                                            'bg-slate-100 text-slate-700 ring-1 ring-slate-200' => $row['rank'] === 2,
+                                            'bg-orange-100 text-orange-800 ring-1 ring-orange-200' => $row['rank'] === 3,
+                                            'text-slate-400' => $row['rank'] > 3,
+                                        ])>{{ $row['rank'] }}</span>
+                                        <span class="truncate font-medium text-slate-800">{{ $row['name'] }}</span>
+                                    </span>
+                                    <span class="shrink-0 font-semibold tabular-nums text-slate-900">{{ $row['score'] }}</span>
+                                </li>
+                            @endforeach
+                        </ol>
                     </div>
                 @endforeach
             </div>

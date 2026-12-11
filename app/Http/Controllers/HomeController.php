@@ -54,6 +54,7 @@ class HomeController extends Controller
                 'round' => $round,
                 'rows' => array_slice($ranker->leaderboard($round), 0, 5),
             ])
+            ->filter(fn (array $board): bool => $board['rows'] !== [])
             ->values();
 
         $today = Round::query()

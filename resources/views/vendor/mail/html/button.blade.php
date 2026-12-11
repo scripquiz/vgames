@@ -11,8 +11,8 @@
 <td align="{{ $align }}">
 <table border="0" cellpadding="0" cellspacing="0" role="presentation">
 <tr>
-<td>
-<a href="{{ $url }}" class="button button-{{ $color }}" target="_blank" rel="noopener">{!! $slot !!}</a>
+<td class="button-cell button-{{ $color }}" align="center">
+<a href="{{ $url }}" class="button" target="_blank" rel="noopener">{!! $slot !!}</a>
 </td>
 </tr>
 </table>

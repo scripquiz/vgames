@@ -7,9 +7,9 @@ use App\Models\Round;
 use App\Models\User;
 
 /**
- * Rounds are generated from the schedule, never created or deleted by hand.
+ * Rounds are generated from the schedule, never created by hand.
  * "reports" or "entries" lets an admin see a game's rounds; "entries" lets
- * them finalize or recalculate one.
+ * them finalize, recalculate, delete one with its data, or pick its quiz.
  */
 class RoundPolicy
 {
@@ -50,6 +50,16 @@ class RoundPolicy
     }
 
     public function recalculate(User $user, Round $round): bool
+    {
+        return $user->canForGame($round->game_id, GamePermission::Entries);
+    }
+
+    public function deleteWithData(User $user, Round $round): bool
+    {
+        return $user->canForGame($round->game_id, GamePermission::Entries);
+    }
+
+    public function setQuiz(User $user, Round $round): bool
     {
         return $user->canForGame($round->game_id, GamePermission::Entries);
     }

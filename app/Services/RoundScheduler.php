@@ -28,6 +28,8 @@ class RoundScheduler
         $today = ($from ?? CarbonImmutable::now($tz))->setTimezone($tz)->startOfDay();
         $daysAhead ??= (int) config('vgames.generate_days_ahead');
 
+        $this->retireSpentOnceEntries($today);
+
         $entries = ScheduleEntry::query()->where('active', true)->with('game')->get();
 
         $stats = ['created' => 0, 'updated' => 0, 'removed' => 0];
@@ -186,6 +188,17 @@ class RoundScheduler
         }
 
         return $candidates[random_int(0, count($candidates) - 1)];
+    }
+
+    /** A once entry never matches again after its date, so switch it off and keep the active list to live events. */
+    private function retireSpentOnceEntries(CarbonImmutable $today): void
+    {
+        ScheduleEntry::query()
+            ->where('active', true)
+            ->where('cadence', ScheduleEntry::SPECIAL)
+            ->whereDate('start_date', '<', $today->toDateString())
+            ->get()
+            ->each(fn (ScheduleEntry $entry) => $entry->update(['active' => false]));
     }
 
     /** Rounds can be moved or removed only before anyone has played them. */

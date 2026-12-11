@@ -6,10 +6,13 @@ use App\Enums\GamePermission;
 use App\Enums\RoundStatus;
 use App\Filament\Resources\Rounds\Pages\ListRounds;
 use App\Filament\Support\GameScope;
+use App\Models\Quiz;
 use App\Models\Round;
+use App\Services\RoundDeleter;
 use App\Services\RoundRanker;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
@@ -66,6 +69,12 @@ class RoundResource extends Resource
                     ->formatStateUsing(fn (RoundStatus $state): string => $state->label())
                     ->color(fn (RoundStatus $state): string => $state->color())
                     ->badge(),
+                TextColumn::make('quiz')
+                    ->label('Quiz')
+                    ->state(fn (Round $record): ?string => $record->game?->slug === 'tamil-quiz'
+                        ? Quiz::query()->whereKey($record->puzzle_id)->value('title')
+                        : null)
+                    ->placeholder('—'),
                 TextColumn::make('scores_count')
                     ->label('Scores')
                     ->counts('scores'),
@@ -104,6 +113,39 @@ class RoundResource extends Resource
                     ->action(function (Round $record): void {
                         app(RoundRanker::class)->recalculate($record);
                         Notification::make()->success()->title('Round recalculated')->send();
+                    }),
+                Action::make('setQuiz')
+                    ->label('Set quiz')
+                    ->icon(Heroicon::OutlinedPuzzlePiece)
+                    ->color('gray')
+                    ->modalDescription('Choose the quiz for this round. Only active quizzes with 10 questions are listed.')
+                    ->fillForm(fn (Round $record): array => ['puzzle_id' => $record->puzzle_id])
+                    ->schema([
+                        Select::make('puzzle_id')
+                            ->label('Quiz')
+                            ->options(fn (): array => Quiz::query()->whereKey(Quiz::playableIds())->orderBy('title')->pluck('title', 'id')->all())
+                            ->required(),
+                    ])
+                    ->visible(fn (Round $record): bool => $record->game?->slug === 'tamil-quiz'
+                        && $record->starts_at->isFuture()
+                        && ! $record->playSessions()->exists()
+                        && (bool) auth()->user()?->can('setQuiz', $record))
+                    ->action(function (Round $record, array $data): void {
+                        $record->update(['puzzle_id' => (int) $data['puzzle_id']]);
+                        Notification::make()->success()->title('Quiz set for this round')->send();
+                    }),
+                Action::make('deleteRound')
+                    ->label('Delete round')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Delete this round?')
+                    ->modalDescription('This permanently deletes the round with all its play sessions, scores and results. The game stays. If an active schedule entry still covers this date, the round will be generated again: deactivate or edit that entry too.')
+                    ->visible(fn (Round $record): bool => (bool) auth()->user()?->can('deleteWithData', $record))
+                    ->action(function (Round $record): void {
+                        $removed = app(RoundDeleter::class)->delete($record);
+                        Notification::make()->success()->title('Round deleted')
+                            ->body("{$removed['scores']} scores removed.")->send();
                     }),
             ])
             ->defaultSort('starts_at', 'desc');

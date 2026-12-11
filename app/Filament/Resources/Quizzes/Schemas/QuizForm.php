@@ -117,7 +117,7 @@ class QuizForm
                 ->step(0.5)
                 ->default(1)
                 ->required()
-                ->helperText('1 = 100 points. True or false is usually 0.5.'),
+                ->helperText('1 = 50 points. True or false is usually 0.5.'),
             TextInput::make('reference')
                 ->maxLength(255)
                 ->helperText('For example a Bible verse. Shown with the answer sheet.'),

@@ -309,7 +309,14 @@ export function init(el, ctx) {
 
         const head = h('div', 'tq-head');
         const progress = h('span', 'tq-progress', `${index + 1} / ${questions.length}`);
-        if (revisit) progress.append(' ', h('span', 'tq-tag', 'Skipped'));
+        if (revisit) {
+            const tag = h('span', 'tq-tag');
+            tag.setAttribute('role', 'img');
+            tag.setAttribute('aria-label', 'Skipped');
+            tag.title = 'Skipped';
+            tag.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span class="tq-tag__text">Skipped</span>';
+            progress.append(tag);
+        }
         const worth = h('span', revisit ? 'tq-points' : 'tq-points tq-points--bonus');
         worth.append(h('span', 'tq-points__score', String(q.points)), h('span', 'tq-points__bonus', revisit ? '+ No Bonus' : '+ Bonus'));
         worth.setAttribute('aria-label', revisit
@@ -321,7 +328,14 @@ export function init(el, ctx) {
         const skip = h('button', 'tq-skip', 'Skip');
         skip.type = 'button';
 
-        stage.replaceChildren(head, timer, h('h2', 'tq-question', q.question), body, ...(revisit ? [] : [skip]));
+        const sticky = h('div', 'tq-sticky');
+        sticky.append(head, timer);
+
+        stage.replaceChildren(sticky, h('h2', 'tq-question', q.question), body, ...(revisit ? [] : [skip]));
+
+        // Each new question starts with the sticky header in view.
+        const top = stage.getBoundingClientRect().top;
+        if (top < 0) window.scrollBy({ top: top - 8, behavior: 'auto' });
 
         const settle = (answer, elapsed) => {
             if (locked) return;

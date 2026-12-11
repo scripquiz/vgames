@@ -60,7 +60,7 @@ class ScheduleEntryResource extends Resource
             ->components([
                 Select::make('cadence')
                     ->options(ScheduleEntry::CADENCES)
-                    ->default(ScheduleEntry::DAILY)
+                    ->default(ScheduleEntry::SPECIAL)
                     ->live()
                     ->required(),
                 Select::make('game_id')

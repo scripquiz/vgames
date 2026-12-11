@@ -310,7 +310,8 @@ export function init(el, ctx) {
         const head = h('div', 'tq-head');
         const progress = h('span', 'tq-progress', `${index + 1} / ${questions.length}`);
         if (revisit) progress.append(' ', h('span', 'tq-tag', 'Skipped'));
-        const worth = h('span', 'tq-points', revisit ? `${q.points} + No Bonus` : `${q.points} + Bonus (max ${q.max_bonus})`);
+        const worth = h('span', revisit ? 'tq-points' : 'tq-points tq-points--bonus');
+        worth.append(h('span', 'tq-points__score', String(q.points)), h('span', 'tq-points__bonus', revisit ? '+ No Bonus' : '+ Bonus'));
         worth.setAttribute('aria-label', revisit
             ? `Worth ${q.points} points with no speed bonus`
             : `Worth ${q.points} points plus up to ${q.max_bonus} bonus points for speed`);

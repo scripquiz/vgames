@@ -53,7 +53,7 @@ it('stores 18:00 IST as 12:30 UTC and goes live exactly at the start', function 
         ->and(Round::query()->liveAt($atStart)->exists())->toBeTrue();
 });
 
-it('runs a special event alongside the daily game', function () {
+it('runs a once entry alongside the daily game', function () {
     slotEveryDay(Game::factory()->create());
     $special = Game::factory()->create();
     ScheduleEntry::factory()->special('2026-12-08', $special)->create(['start_time' => '20:00', 'duration_minutes' => 60]);

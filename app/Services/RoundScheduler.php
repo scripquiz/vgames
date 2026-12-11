@@ -82,7 +82,7 @@ class RoundScheduler
 
     /**
      * What should run on this site-timezone date, in start order. Entries
-     * overlap freely; only a special with no game means no game that day.
+     * overlap freely; only a once entry with no game means no game that day.
      *
      * @param  Collection<int, ScheduleEntry>  $entries  active entries only
      * @return list<array{game_id: int, starts_at: CarbonImmutable, ends_at: CarbonImmutable}>

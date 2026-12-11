@@ -30,7 +30,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\In;
 use UnitEnum;
 
-/** Which games run when: special events, and daily, weekly or monthly games. */
+/** Which games run when: once-only rounds, and daily, weekly or monthly games. */
 class ScheduleEntryResource extends Resource
 {
     protected static ?string $model = ScheduleEntry::class;

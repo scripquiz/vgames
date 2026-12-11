@@ -13,8 +13,8 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 /**
  * One line of the schedule: which game runs, when, and how often. Dates are
- * site-timezone calendar dates. A special event replaces everything else on
- * its date; a special event with no game means "no game that day".
+ * site-timezone calendar dates. A once entry replaces everything else on
+ * its date; a once entry with no game means "no game that day".
  */
 #[Fillable([
     'game_id', 'cadence', 'start_date', 'start_time', 'duration_minutes', 'weekdays',
@@ -35,7 +35,7 @@ class ScheduleEntry extends Model
     public const MONTHLY = 'monthly';
 
     public const CADENCES = [
-        self::SPECIAL => 'Special event',
+        self::SPECIAL => 'Once (one-time game round)',
         self::DAILY => 'Daily',
         self::WEEKLY => 'Weekly',
         self::MONTHLY => 'Monthly',
@@ -205,7 +205,7 @@ class ScheduleEntry extends Model
     public function summary(): string
     {
         if ($this->isSpecial()) {
-            return 'Special event';
+            return $this->game_id === null ? 'No game that day' : 'Once';
         }
         if (! $this->recurring) {
             return 'Once';

@@ -39,7 +39,7 @@ return new class extends Migration
     }
 
     /**
-     * Weekly slots become weekly recurring entries with no count; overrides become special events.
+     * Weekly slots become weekly recurring entries with no count; overrides become once entries.
      */
     private function copyOldSchedule(): void
     {

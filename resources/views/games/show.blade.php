@@ -185,13 +185,5 @@
             </div>
         </div>
         @endif
-
-        <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-400">
-            <a href="{{ route('leaderboards.show', $game) }}" class="link">
-                {{ $leaderboardRound ? 'See the latest leaderboard' : 'Leaderboard' }}
-            </a>
-            ·
-            <a href="{{ route('pages.rules') }}" class="link">Rules</a>
-        </p>
     </div>
 @endsection

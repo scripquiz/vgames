@@ -187,7 +187,7 @@ it('re-adds only the missing built-in games and leaves existing ones untouched',
         ->assertNotified();
 
     expect(Game::query()->where('slug', 'name-search')->exists())->toBeTrue()
-        ->and(Game::query()->count())->toBe(5)
+        ->and(Game::query()->count())->toBe(count(\Database\Seeders\GamesSeeder::definitions()))
         ->and(Game::query()->where('slug', 'word-search')->value('attempts_per_round'))->toBe(3);
 });
 

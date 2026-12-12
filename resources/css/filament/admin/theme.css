@@ -1,0 +1,63 @@
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+
+@source '../../../../app/Filament';
+@source '../../../../resources/views/filament';
+
+/* Brighter surfaces, as in the proposed design: tinted page, white cards, soft shadow. */
+.fi-body {
+    @apply bg-zinc-100 dark:bg-zinc-950;
+}
+
+.fi-sidebar,
+.fi-topbar > nav {
+    @apply bg-white dark:bg-zinc-900;
+}
+
+.fi-section,
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat,
+.fi-wi-chart {
+    @apply rounded-2xl bg-white shadow-[0_1px_2px_rgb(24_24_27/0.05),0_4px_12px_rgb(24_24_27/0.04)] ring-1 ring-zinc-200 dark:bg-zinc-900 dark:shadow-none dark:ring-white/10;
+}
+
+.fi-wi-stats-overview-stat-value {
+    @apply text-3xl font-bold tracking-tight;
+}
+
+/* Active navigation item: amber tint with strong amber text. */
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    @apply bg-amber-100 dark:bg-amber-400/10;
+
+    & .fi-sidebar-item-label,
+    & .fi-icon {
+        @apply font-semibold text-amber-800 dark:text-amber-300;
+    }
+}
+
+/* Solid primary buttons always carry white text. */
+.fi-btn.fi-color-primary:not(.fi-outlined):not(label):not([aria-pressed]) {
+    @apply bg-amber-600 text-white hover:bg-amber-700 dark:bg-amber-600 dark:text-white dark:hover:bg-amber-500;
+
+    & > .fi-icon {
+        @apply text-white;
+    }
+}
+
+/* Compact sidebar, as in the proposed design: 18px icons, 14px labels, 10px item padding. */
+.fi-sidebar-nav {
+    @apply gap-y-5 px-3.5 py-5;
+}
+
+.fi-sidebar-item-btn {
+    @apply min-h-10 rounded-[10px] px-2.5 py-0;
+
+    & > .fi-icon.fi-size-lg,
+    & > .fi-icon,
+    & .fi-sidebar-item-icon {
+        @apply size-[1.125rem];
+    }
+}
+
+.fi-sidebar-group-label {
+    @apply text-[11px] font-semibold tracking-wider uppercase;
+}

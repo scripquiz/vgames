@@ -89,3 +89,14 @@ it('saves the announcements switch from site settings', function () {
 
     expect(Announcement::featureEnabled())->toBeFalse();
 });
+
+it('caches plain rows rather than model objects so it survives a serializing cache store', function () {
+    Announcement::factory()->create(['message' => 'Cached one']);
+
+    Announcement::forViewer(null);
+    $cached = Cache::get('announcements:live:v2');
+
+    expect($cached)->toBeArray()->and($cached[0])->toBeArray()
+        ->and(Announcement::forViewer(null)->first())->toBeInstanceOf(Announcement::class)
+        ->and(Announcement::forViewer(null)->first()->starts_at)->toBeNull();
+});

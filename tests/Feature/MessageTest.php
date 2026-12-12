@@ -2,11 +2,13 @@
 
 use App\Filament\Resources\Messages\MessageResource;
 use App\Filament\Resources\Messages\Pages\CreateMessage;
+use App\Filament\Resources\Messages\Pages\ListMessages;
 use App\Models\Message;
 use App\Models\MessageRecipient;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 
 it('sends to every approved user only when audience is all', function () {
     $approved = User::factory()->approved()->count(2)->create();
@@ -96,4 +98,26 @@ it('lets admins send to all or selected users and keeps others out', function ()
         ->assertHasNoFormErrors();
 
     expect(Message::where('title', 'Everyone')->first()->recipients()->count())->toBeGreaterThanOrEqual(3);
+});
+
+it('logs sending and deleting a message', function () {
+    Filament::setCurrentPanel(Filament::getDefaultPanel());
+    User::factory()->approved()->count(2)->create();
+    $admin = adminUser();
+    $this->actingAs($admin);
+
+    Livewire::test(CreateMessage::class)
+        ->fillForm(['title' => 'Logged', 'body' => 'Hi', 'audience' => Message::ALL])
+        ->call('create');
+
+    $message = Message::where('title', 'Logged')->first();
+    $entry = Activity::where('log_name', 'messages')->first();
+
+    expect($entry->causer_id)->toBe($admin->id)
+        ->and($entry->subject_id)->toBe($message->id)
+        ->and($entry->properties['recipients'])->toBeGreaterThanOrEqual(2);
+
+    Livewire::test(ListMessages::class)->callTableAction('delete', $message);
+
+    expect(Activity::where('log_name', 'messages')->count())->toBe(2);
 });

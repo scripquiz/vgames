@@ -28,7 +28,7 @@ class Announcement extends Model
 
     public const STYLES = ['info' => 'Info', 'warning' => 'Warning', 'success' => 'Success'];
 
-    private const CACHE_KEY = 'announcements:live';
+    private const CACHE_KEY = 'announcements:live:v2';
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -77,9 +77,10 @@ class Announcement extends Model
             return new Collection;
         }
 
-        $live = Cache::remember(self::CACHE_KEY, 60, fn () => static::query()->live()->orderBy('dismissible')->orderByDesc('id')->get());
+        /** Plain rows are cached, because the cache config does not unserialize objects. */
+        $rows = Cache::remember(self::CACHE_KEY, 60, fn () => static::query()->live()->orderBy('dismissible')->orderByDesc('id')->get()->map->getAttributes()->all());
 
-        return $live
+        return static::hydrate($rows)
             ->filter(fn (Announcement $a) => $a->isVisibleTo($user) && $a->isLiveNow())
             ->values();
     }

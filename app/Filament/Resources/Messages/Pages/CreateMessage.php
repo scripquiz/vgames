@@ -29,6 +29,12 @@ class CreateMessage extends CreateRecord
 
         $count = $message->sendTo($ids);
 
+        activity('messages')
+            ->performedOn($message)
+            ->causedBy(auth()->user())
+            ->withProperties(['audience' => $message->audience, 'recipients' => $count, 'requires_acknowledgement' => $message->requires_acknowledgement])
+            ->log("Sent message '{$message->title}' to {$count} user(s)");
+
         Notification::make()->title("Sent to {$count} user(s)")->success()->send();
     }
 }

@@ -111,7 +111,11 @@ class MessageResource extends Resource
             ])
             ->recordActions([
                 ViewAction::make(),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->after(fn (Message $record) => activity('messages')
+                        ->performedOn($record)
+                        ->causedBy(auth()->user())
+                        ->log("Deleted message '{$record->title}'")),
             ])
             ->defaultSort('id', 'desc');
     }

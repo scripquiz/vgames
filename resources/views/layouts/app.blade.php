@@ -17,6 +17,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:wght@400..700&family=Anek+Tamil:wght@400..800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @production
+        <script defer src="https://cloud.umami.is/script.js" data-website-id="374c97f2-9b91-4632-be85-1aa2c195f6cf"></script>
+    @endproduction
     @stack('head')
 </head>
 <body class="flex min-h-screen flex-col text-slate-900 antialiased">

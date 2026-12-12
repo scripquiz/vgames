@@ -31,7 +31,7 @@
     <header class="sticky top-0 z-30 border-b border-slate-900/5 bg-[#f8f7f4]/80 backdrop-blur-lg">
         <nav class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-3">
             <a href="{{ route('home') }}" class="group flex items-center gap-2.5">
-                <img src="/images/vlogo-favicon.png" alt="" class="size-8 rounded-lg shadow-sm transition group-hover:rotate-[-6deg]">
+                <img src="/favicon.png?v=6" alt="" class="size-8 transition group-hover:rotate-[-6deg]">
                 <span class="font-display whitespace-nowrap text-lg font-bold text-slate-900">Viviliam Games</span>
             </a>
             {{-- Phones only. app.js toggles data-open on the menu. --}}

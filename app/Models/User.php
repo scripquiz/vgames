@@ -69,6 +69,11 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->hasMany(GameAdmin::class);
     }
 
+    public function messageReceipts(): HasMany
+    {
+        return $this->hasMany(MessageRecipient::class);
+    }
+
     public function scores(): HasMany
     {
         return $this->hasMany(Score::class);

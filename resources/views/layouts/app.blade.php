@@ -38,6 +38,17 @@
             <div id="site-menu" class="hidden w-full flex-col gap-1 pt-3 text-sm font-medium data-open:flex sm:flex sm:w-auto sm:flex-row sm:items-center sm:pt-0">
                 <a href="{{ route('leaderboards.index') }}" @class(['nav-link', 'bg-slate-900/5 text-slate-900' => request()->routeIs('leaderboards.*')])>Leaderboards</a>
                 @auth
+                    @if (auth()->user()->isApproved())
+                        @php
+                            $unreadMessages = auth()->user()->messageReceipts()->whereNull('read_at')->whereHas('message')->count();
+                        @endphp
+                        <a href="{{ route('inbox.index') }}" @class(['nav-link', 'bg-slate-900/5 text-slate-900' => request()->routeIs('inbox.*')])>
+                            Inbox
+                            @if ($unreadMessages > 0)
+                                <span class="ml-1 rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-bold text-white" aria-label="{{ $unreadMessages }} unread">{{ $unreadMessages }}</span>
+                            @endif
+                        </a>
+                    @endif
                     <a href="{{ route('profile') }}" @class(['nav-link', 'bg-slate-900/5 text-slate-900' => request()->routeIs('profile')])>Profile</a>
                     @if (auth()->user()->isAdmin())
                         <a href="{{ url('/admin') }}" class="nav-link">Admin</a>

@@ -3,6 +3,7 @@
 use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\GameController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\InboxController;
 use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PlayController;
@@ -30,6 +31,10 @@ Route::get('/email/confirm/{id}/{hash}', VerifyEmailController::class)
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    Route::get('/inbox', [InboxController::class, 'index'])->name('inbox.index');
+    Route::get('/inbox/{receipt}', [InboxController::class, 'show'])->name('inbox.show');
+    Route::post('/inbox/{receipt}/acknowledge', [InboxController::class, 'acknowledge'])->name('inbox.acknowledge');
 });
 
 // Play API (PLAN.md §5). Logged-in players only (practice never calls it); CSRF stays on (send X-CSRF-TOKEN).

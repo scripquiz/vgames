@@ -6,6 +6,7 @@ use App\Enums\PracticeAvailability;
 use App\Enums\ScoreRule;
 use App\Enums\SortDirection;
 use App\Games\Verifiers\BookSwipeVerifier;
+use App\Games\Verifiers\BookTapVerifier;
 use App\Games\Verifiers\FlipAndPairVerifier;
 use App\Games\Verifiers\NameSearchVerifier;
 use App\Games\Verifiers\TamilQuizVerifier;
@@ -83,6 +84,17 @@ class GamesSeeder extends Seeder
                 'practice_availability' => PracticeAvailability::Off,
                 'config' => ['time_limit' => 180],
                 'verifier' => BookSwipeVerifier::class,
+            ],
+            'book-tap' => [
+                'name' => 'Book Tap',
+                'description' => 'Books of the Bible drift onto the screen. Tap only the testament shown in the banner, which changes every 30 seconds. Build a streak, but a wrong tap or a missed book costs you.',
+                'active' => true,
+                'sort_direction' => SortDirection::Desc,
+                'score_rule' => ScoreRule::First,
+                'attempts_per_round' => 1,
+                'practice_availability' => PracticeAvailability::Off,
+                'config' => ['time_limit' => 180],
+                'verifier' => BookTapVerifier::class,
             ],
             'tamil-quiz' => [
                 'name' => 'Tamil Bible Quiz',

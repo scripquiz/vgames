@@ -25,7 +25,9 @@ const BASE_SPAWN_MS = 1400;
 const MIN_SPAWN_MS = 800; // keep in step with BookTapVerifier::MIN_SPAWN_MS
 const BASE_LIFE_MS = 3000;
 const MIN_LIFE_MS = 1800;
-const RAMP_MS = 180000; // spawn gap and book lifetime shrink linearly over this long
+const RAMP_MS = 120000; // spawn gap and book lifetime shrink linearly over this long
+
+const PACE_STEPS = 5; // "Faster!" cues at 24, 48, 72 and 96 s (clear of the 30 s switches); the floor is reached at RAMP_MS
 
 let state = null;
 
@@ -170,17 +172,12 @@ function replay(node, className) {
 }
 
 /**
- * Testament to tap in each 30 s phase: true = New Testament. Phase 0 is always NT; phases 1-5 are 2 NT + 3 OT shuffled by seed.
+ * Testament to tap in each 30 s phase: true = New Testament. Strict alternation starting with NT
+ * (NT, OT, NT, OT, NT, OT), the same for every seed.
  * Keep in step with BookTapVerifier::phaseTargets().
  */
-export function phaseTargets(seed) {
-    const rng = createRng(`${seed}:phases`);
-    const rest = [true, true, false, false, false];
-    for (let i = rest.length - 1; i > 0; i--) {
-        const j = rng.int(i + 1);
-        [rest[i], rest[j]] = [rest[j], rest[i]];
-    }
-    return [true, ...rest];
+export function phaseTargets() {
+    return Array.from({ length: PHASE_COUNT }, (_, p) => p % 2 === 0);
 }
 
 /**
@@ -239,7 +236,8 @@ export function init(el, ctx = {}) {
     target.setAttribute('aria-live', 'polite');
     const targetTa = h('span', 'bt-target-ta');
     const targetEn = h('span', 'bt-target-en');
-    target.append(targetTa, targetEn);
+    const targetBar = h('span', 'bt-target-bar');
+    target.append(targetTa, targetEn, targetBar);
 
     const field = h('div', 'bt-field');
     const banner = h('div', 'bt-banner');
@@ -291,10 +289,7 @@ export function init(el, ctx = {}) {
         target.className = `bt-target bt-target--${isNT ? 'nt' : 'ot'}`;
         targetTa.textContent = TARGET_LABEL[isNT][0];
         targetEn.textContent = TARGET_LABEL[isNT][1];
-        if (p > 0) {
-            replay(target, 'bt-target--switch');
-            synth.unlock();
-        }
+        if (p > 0) synth.unlock();
     };
     paintTarget(0);
 
@@ -486,9 +481,11 @@ export function init(el, ctx = {}) {
             s.phase = p;
             if (p > 0) paintTarget(p);
         }
-        target.classList.toggle('bt-target--warn', p < PHASE_COUNT - 1 && (p + 1) * PHASE_MS - elapsed <= 3000);
+        const phaseLeft = Math.min(1, Math.max(0, ((p + 1) * PHASE_MS - elapsed) / PHASE_MS));
+        targetBar.style.transform = `scaleX(${phaseLeft})`;
+        target.classList.toggle('bt-target--warn', phaseLeft * PHASE_MS <= 3000);
 
-        const pace = Math.floor(ramp() * 4);
+        const pace = Math.min(PACE_STEPS - 1, Math.floor(ramp() * PACE_STEPS));
         if (pace > s.pace) {
             s.pace = pace;
             field.dataset.pace = String(pace);

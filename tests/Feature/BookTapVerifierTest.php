@@ -40,14 +40,11 @@ function btPhaseZero(int $correct, int $wrong = 0, string $seed = BT_SEED): arra
     return ['moves' => $moves, 'outcomes' => $outcomes];
 }
 
-it('picks the same targets for the same seed, starting with the New Testament', function () {
+it('alternates the target testament every phase, starting with the New Testament', function () {
     $verifier = new BookTapVerifier;
-    $phases = $verifier->phaseTargets(BT_SEED);
 
-    expect($phases)->toBe($verifier->phaseTargets(BT_SEED))
-        ->and($phases)->toHaveCount(BookTapVerifier::PHASE_COUNT)
-        ->and($phases[0])->toBeTrue()
-        ->and(count(array_filter($phases)))->toBe(3);
+    expect($verifier->phaseTargets(BT_SEED))->toBe([true, false, true, false, true, false])
+        ->and($verifier->phaseTargets('fedcba9876543210'))->toBe($verifier->phaseTargets(BT_SEED));
 });
 
 it('replays the same book sequence for the same seed', function () {

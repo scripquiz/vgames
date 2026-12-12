@@ -7,7 +7,7 @@ use App\Games\VerificationResult;
 use App\Models\Round;
 
 /**
- * Book Tap: replays the seeded book sequence and the seeded testament-per-phase order
+ * Book Tap: replays the seeded book sequence and the fixed alternating testament-per-phase order
  * (same RNG as resources/games/word-search/generator.js; keep index.js in step) and checks
  * every tap or expiry against them. The verified score is recomputed from the moves (see points()).
  */
@@ -214,21 +214,14 @@ class BookTapVerifier implements Verifier
     }
 
     /**
-     * Target testament per 30 s phase (true = New Testament). Phase 0 is always NT; phases 1-5
-     * are two NT and three OT in a seeded order.
+     * Target testament per 30 s phase (true = New Testament). Strict alternation starting with
+     * NT (NT, OT, NT, OT, NT, OT), the same for every seed.
      *
      * @return list<bool>
      */
     public function phaseTargets(string $seed): array
     {
-        $this->seedRng($seed.':phases');
-        $rest = [true, true, false, false, false];
-        for ($i = 4; $i > 0; $i--) {
-            $j = $this->int($i + 1);
-            [$rest[$i], $rest[$j]] = [$rest[$j], $rest[$i]];
-        }
-
-        return [true, ...$rest];
+        return array_map(fn (int $phase): bool => $phase % 2 === 0, range(0, self::PHASE_COUNT - 1));
     }
 
     /**

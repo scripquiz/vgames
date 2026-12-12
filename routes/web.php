@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\GameController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LeaderboardController;
@@ -15,6 +16,8 @@ Route::get('/play/{game:slug}', [GameController::class, 'show'])->name('games.sh
 
 Route::get('/leaderboards', [LeaderboardController::class, 'index'])->name('leaderboards.index');
 Route::get('/leaderboards/{game:slug}', [LeaderboardController::class, 'show'])->name('leaderboards.show');
+
+Route::post('/feedback', [FeedbackController::class, 'store'])->middleware('throttle:feedback')->name('feedback.store');
 
 Route::get('/rules', [PageController::class, 'rules'])->name('pages.rules');
 Route::view('/privacy', 'pages.privacy')->name('pages.privacy');

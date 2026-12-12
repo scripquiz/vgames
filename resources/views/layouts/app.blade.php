@@ -20,6 +20,10 @@
     @stack('head')
 </head>
 <body class="flex min-h-screen flex-col text-slate-900 antialiased">
+    @if (config('app.beta'))
+        <x-beta-ribbon />
+    @endif
+
     <header class="sticky top-0 z-30 border-b border-slate-900/5 bg-[#f8f7f4]/80 backdrop-blur-lg">
         <nav class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-3">
             <a href="{{ route('home') }}" class="group flex items-center gap-2.5">

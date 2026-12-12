@@ -56,5 +56,9 @@ class AppServiceProvider extends ServiceProvider
             RateLimiter::for($name, fn (Request $request) => Limit::perMinute((int) config("vgames.play.{$key}", 20))
                 ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
         }
+
+        // Beta feedback: a handful per hour per user, else per IP.
+        RateLimiter::for('feedback', fn (Request $request) => Limit::perHour(5)
+            ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
     }
 }

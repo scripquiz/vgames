@@ -62,6 +62,61 @@ menuButton?.addEventListener('click', () => {
     menuButton.setAttribute('aria-expanded', String(menu.toggleAttribute('data-open')));
 });
 
+// Beta ribbon: the info button opens a dialog with a short note and the feedback form.
+const betaDialog = document.querySelector('[data-beta-dialog]');
+
+if (betaDialog) {
+    const openButton = document.querySelector('[data-beta-open]');
+    const form = betaDialog.querySelector('[data-beta-form]');
+    const status = betaDialog.querySelector('[data-beta-status]');
+
+    openButton.addEventListener('click', () => {
+        betaDialog.showModal();
+        openButton.setAttribute('aria-expanded', 'true');
+    });
+    betaDialog.addEventListener('close', () => openButton.setAttribute('aria-expanded', 'false'));
+    betaDialog.querySelector('[data-beta-close]').addEventListener('click', () => betaDialog.close());
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submit = form.querySelector('[type="submit"]');
+        const body = Object.fromEntries(new FormData(form));
+        body.page_url = location.href;
+        submit.disabled = true;
+        status.className = 'text-sm text-slate-600';
+        status.textContent = 'Sending…';
+
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                },
+                body: JSON.stringify(body),
+            });
+
+            if (res.ok) {
+                form.reset();
+                status.className = 'text-sm text-emerald-700';
+                status.textContent = 'Thanks! We read every note.';
+            } else {
+                const data = await res.json().catch(() => ({}));
+                status.className = 'text-sm text-red-700';
+                status.textContent = res.status === 429
+                    ? 'You have sent a few already. Please try again later.'
+                    : (Object.values(data.errors ?? {})[0]?.[0] ?? 'Could not send. Please try again.');
+            }
+        } catch {
+            status.className = 'text-sm text-red-700';
+            status.textContent = 'Could not send. Please try again.';
+        } finally {
+            submit.disabled = false;
+        }
+    });
+}
+
 // Game loader: <divdata-game-mount data-slug data-mode data-seed data-config data-start-url data-submit-url>.
 // Each game lives in resources/games/<slug>/index.js and exports init(el, ctx) / destroy().
 // Live play (mode 'ranked') starts a server session first, so it waits for a click. Practice starts at once.

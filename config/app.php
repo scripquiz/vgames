@@ -16,6 +16,12 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+    | Shows the yellow beta ribbon (with the feedback form) on every page.
+    */
+
+    'beta' => (bool) env('APP_BETA', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

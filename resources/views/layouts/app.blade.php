@@ -23,6 +23,7 @@
     @if (config('app.beta'))
         <x-beta-ribbon />
     @endif
+    <x-announcement-banner />
 
     <header class="sticky top-0 z-30 border-b border-slate-900/5 bg-[#f8f7f4]/80 backdrop-blur-lg">
         <nav class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-3">

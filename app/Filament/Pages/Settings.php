@@ -43,6 +43,7 @@ class Settings extends Page
             'rules' => (string) Setting::get('rules', ''),
             'maintenance_enabled' => (bool) Setting::get('maintenance_enabled', false),
             'maintenance_message' => (string) Setting::get('maintenance_message', ''),
+            'announcements_enabled' => (bool) Setting::get('announcements_enabled', true),
         ]);
     }
 
@@ -62,6 +63,12 @@ class Settings extends Page
                             ->helperText('Shown on the maintenance page. Leave empty to show the default message.')
                             ->rows(3)
                             ->maxLength(1000),
+                    ]),
+                Section::make('Announcements')
+                    ->description('Master switch for the announcement banner. Turn off to hide every announcement without editing them.')
+                    ->schema([
+                        Toggle::make('announcements_enabled')
+                            ->label('Show announcements'),
                     ]),
                 Section::make('Overall points')
                     ->description('Points a player earns for their finishing rank in each finalized round. Changes apply the next time a round is finalized or recalculated.')
@@ -113,6 +120,7 @@ class Settings extends Page
             'rules' => trim((string) ($data['rules'] ?? '')),
             'maintenance_enabled' => (bool) ($data['maintenance_enabled'] ?? false),
             'maintenance_message' => trim((string) ($data['maintenance_message'] ?? '')),
+            'announcements_enabled' => (bool) ($data['announcements_enabled'] ?? true),
         ];
         $old = [
             'rank_points' => Setting::rankPoints(),
@@ -120,6 +128,7 @@ class Settings extends Page
             'rules' => trim((string) Setting::get('rules', '')),
             'maintenance_enabled' => (bool) Setting::get('maintenance_enabled', false),
             'maintenance_message' => trim((string) Setting::get('maintenance_message', '')),
+            'announcements_enabled' => (bool) Setting::get('announcements_enabled', true),
         ];
 
         foreach ($new as $key => $value) {

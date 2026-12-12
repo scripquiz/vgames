@@ -349,3 +349,33 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
     });
 }
+
+// Announcement banner: a closable one stays hidden once closed, until its content changes (the key changes).
+document.querySelectorAll('[data-announcement]').forEach((banner) => {
+    const closeButton = banner.querySelector('[data-announcement-close]');
+
+    if (!closeButton) {
+        return;
+    }
+
+    const storageKey = `announcement-closed:${banner.dataset.key}`;
+
+    try {
+        if (localStorage.getItem(storageKey)) {
+            banner.remove();
+            return;
+        }
+    } catch (e) {
+        // Storage unavailable: just show it.
+    }
+
+    closeButton.addEventListener('click', () => {
+        banner.remove();
+
+        try {
+            localStorage.setItem(storageKey, '1');
+        } catch (e) {
+            // Ignore.
+        }
+    });
+});

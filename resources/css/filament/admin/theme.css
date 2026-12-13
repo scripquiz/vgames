@@ -13,15 +13,33 @@
     @apply bg-white dark:bg-zinc-900;
 }
 
-.fi-section,
+.fi-section:not(.fi-section-not-contained),
 .fi-ta-ctn,
 .fi-wi-stats-overview-stat,
 .fi-wi-chart {
-    @apply rounded-2xl bg-white shadow-[0_1px_2px_rgb(24_24_27/0.05),0_4px_12px_rgb(24_24_27/0.04)] ring-1 ring-zinc-200 dark:bg-zinc-900 dark:shadow-none dark:ring-white/10;
+    @apply rounded-2xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgb(24_24_27/0.05),0_4px_12px_rgb(24_24_27/0.04)] ring-0 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none;
 }
 
-.fi-wi-stats-overview-stat-value {
-    @apply text-3xl font-bold tracking-tight;
+/* Non-contained sections (the stats widget wrapper) must not paint a card behind the cards. */
+.fi-section.fi-section-not-contained {
+    @apply border-0 bg-transparent shadow-none ring-0;
+}
+
+/* Slim stat cards, as in the proposed design. */
+.fi-wi-stats-overview-stat {
+    @apply p-[18px];
+
+    & .fi-wi-stats-overview-stat-content {
+        @apply gap-y-2.5;
+    }
+
+    & .fi-wi-stats-overview-stat-label {
+        @apply text-[13px] font-medium text-zinc-600 dark:text-zinc-400;
+    }
+
+    & .fi-wi-stats-overview-stat-value {
+        @apply text-[30px] leading-[1.1] font-bold tracking-tight;
+    }
 }
 
 /* Active navigation item: amber tint with strong amber text. */
@@ -60,4 +78,29 @@
 
 .fi-sidebar-group-label {
     @apply text-[11px] font-semibold tracking-wider uppercase;
+}
+
+/* The widget grid is only a layout wrapper: it must show the page tint between cards. */
+.fi-page .fi-sc-component.fi-grid-ctn,
+.fi-page .fi-grid-ctn {
+    @apply bg-transparent shadow-none ring-0;
+}
+
+/* Neutral icons (inactive sidebar items, topbar buttons, group toggles) use #777. */
+.fi-sidebar-item:not(.fi-active) > .fi-sidebar-item-btn .fi-icon,
+.fi-sidebar-group-collapse-btn .fi-icon,
+.fi-topbar .fi-icon-btn,
+.fi-topbar .fi-icon-btn .fi-icon,
+.fi-theme-switcher-btn {
+    color: #777;
+}
+
+.fi-theme-switcher-btn.fi-active,
+.fi-theme-switcher-btn:hover {
+    color: var(--color-amber-600);
+}
+
+/* Slimmer top bar (default 4rem); the sidebar offset follows the variable. */
+.fi-body {
+    --topbar-height: 3rem;
 }

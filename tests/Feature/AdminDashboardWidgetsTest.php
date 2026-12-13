@@ -1,7 +1,12 @@
 <?php
 
+use App\Filament\Widgets\ActivityTimeline;
 use App\Filament\Widgets\DashboardStats;
 use App\Filament\Widgets\PlaysChart;
+use App\Filament\Widgets\RecentFeedback;
+use App\Filament\Widgets\TopGames;
+use App\Models\Feedback;
+use App\Models\Score;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 
@@ -16,4 +21,17 @@ it('renders the dashboard stats widget', function () {
 
 it('renders the plays chart widget', function () {
     Livewire::test(PlaysChart::class)->assertOk()->assertSee('Plays per day');
+});
+
+it('renders the recent feedback and top games widgets', function () {
+    Feedback::factory()->create(['message' => 'Love the word game']);
+
+    Livewire::test(RecentFeedback::class)->assertSee('Love the word game');
+    Score::factory()->create();
+
+    Livewire::test(TopGames::class)->assertOk();
+});
+
+it('renders the activity timeline widget', function () {
+    Livewire::test(ActivityTimeline::class)->assertOk()->assertSee('Activity');
 });

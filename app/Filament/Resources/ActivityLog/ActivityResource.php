@@ -17,6 +17,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Activitylog\Models\Activity;
+use UnitEnum;
 
 /**
  * Read-only audit trail. Super admins see every entry; other admins only
@@ -28,6 +29,8 @@ class ActivityResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
 
+    protected static string|UnitEnum|null $navigationGroup = 'System';
+
     protected static ?string $navigationLabel = 'Activity log';
 
     protected static ?string $modelLabel = 'activity';
@@ -36,7 +39,7 @@ class ActivityResource extends Resource
 
     protected static ?string $slug = 'activity-log';
 
-    protected static ?int $navigationSort = 90;
+    protected static ?int $navigationSort = 2;
 
     public static function canViewAny(): bool
     {

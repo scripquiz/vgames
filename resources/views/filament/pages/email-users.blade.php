@@ -88,7 +88,7 @@
                             <td class="py-2 pr-4 font-medium">{{ $item->subject }}</td>
                             <td class="py-2 pr-4">{{ $item->audience_label }}</td>
                             <td class="py-2 pr-4">{{ $item->creator?->full_name ?? '—' }}</td>
-                            <td class="py-2 pr-4">{{ $item->created_at->format('d M Y, H:i') }}</td>
+                            <td class="py-2 pr-4">{{ $item->created_at->timezone(config('vgames.site_timezone'))->format('d M Y, H:i').' IST' }}</td>
                             <td class="py-2 pr-4">{{ $item->sent_total }}/{{ $item->recipient_count }}</td>
                             <td class="py-2">{{ $status }}</td>
                         </tr>

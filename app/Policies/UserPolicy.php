@@ -59,12 +59,12 @@ class UserPolicy
 
     public function forceDelete(User $user, User $model): bool
     {
-        return $this->canRemove($user, $model);
+        return $user->isSuperAdmin() && $this->canRemove($user, $model);
     }
 
     public function forceDeleteAny(User $user): bool
     {
-        return $user->can(Permission::UsersManage->value);
+        return $user->isSuperAdmin();
     }
 
     private function canRemove(User $user, User $model): bool

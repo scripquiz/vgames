@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources\Users\Tables;
 
+use App\Actions\ErasePlayer;
 use App\Enums\Permission;
 use App\Enums\UserStatus;
+use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
 use App\Rules\LeaderboardName;
 use App\Support\UserExport;
@@ -13,7 +15,6 @@ use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -67,6 +68,7 @@ class UsersTable
                             && filled($record->leaderboard_name)
                             && auth()->user()?->can(Permission::UsersManage->value)),
                     EditAction::make(),
+                    self::permanentDeleteAction(),
                 ]),
             ])
             ->headerActions([
@@ -101,10 +103,37 @@ class UsersTable
                         ->action(fn (Collection $records) => UserExport::download(
                             User::query()->whereKey($records->modelKeys()), 'users-selected')),
                     DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
                     RestoreBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /** Super-admin only: erases the player and their data after typing DELETE. */
+    public static function permanentDeleteAction(): Action
+    {
+        return Action::make('permanentDelete')
+            ->label('Delete permanently')
+            ->icon(Heroicon::OutlinedTrash)
+            ->color('danger')
+            ->visible(fn (User $record): bool => (bool) auth()->user()?->can('forceDelete', $record))
+            ->modalHeading('Delete player permanently')
+            ->modalDescription('This erases the account, scores and feedback for good and anonymises their activity-log entries. It cannot be undone.')
+            ->modalSubmitActionLabel('Delete permanently')
+            ->schema([
+                TextInput::make('confirm')
+                    ->label('Type DELETE to confirm')
+                    ->required()
+                    ->in(['DELETE'])
+                    ->validationMessages(['in' => 'Type DELETE exactly.']),
+            ])
+            ->action(function (User $record): void {
+                abort_unless(auth()->user()?->can('forceDelete', $record), 403);
+
+                app(ErasePlayer::class)($record, auth()->user());
+
+                Notification::make()->title('Player deleted permanently')->success()->send();
+            })
+            ->successRedirectUrl(fn (): string => UserResource::getUrl('index'));
     }
 
     private static function approveAction(): Action

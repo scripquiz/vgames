@@ -3,10 +3,10 @@
 namespace App\Filament\Resources\Users\Pages;
 
 use App\Enums\UserStatus;
+use App\Filament\Resources\Users\Tables\UsersTable;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -20,7 +20,7 @@ class EditUser extends EditRecord
     {
         return [
             DeleteAction::make(),
-            ForceDeleteAction::make(),
+            UsersTable::permanentDeleteAction(),
             RestoreAction::make(),
         ];
     }

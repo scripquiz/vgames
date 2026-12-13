@@ -116,7 +116,9 @@ class UsersTable
             ->visible(fn (User $record): bool => $record->status !== UserStatus::Approved
                 && ! $record->trashed()
                 && (bool) auth()->user()?->can(Permission::UsersApprove->value))
-            ->modalDescription('Approving lets this player appear on leaderboards under the name below.')
+            ->modalDescription(fn (User $record): string => $record->hasVerifiedEmail()
+                ? 'Approving lets this player appear on leaderboards under the name below.'
+                : 'This player has not verified their email. As a super admin you can approve anyway, which also marks their email as verified.')
             ->fillForm(fn (User $record): array => ['leaderboard_name' => $record->leaderboard_name])
             ->schema(fn (User $record): array => [
                 TextInput::make('leaderboard_name')
@@ -127,7 +129,17 @@ class UsersTable
                     ->helperText('3–30 letters, numbers, spaces, dots, dashes or underscores. Must be unique.'),
             ])
             ->action(function (User $record, array $data): void {
+                if (! $record->hasVerifiedEmail() && ! auth()->user()?->isSuperAdmin()) {
+                    Notification::make()->warning()
+                        ->title('Email not verified')
+                        ->body("{$record->full_name} must verify their email before they can be approved. Only a super admin can override this.")
+                        ->send();
+
+                    return;
+                }
+
                 $record->forceFill([
+                    'email_verified_at' => $record->email_verified_at ?? now(),
                     'leaderboard_name' => trim($data['leaderboard_name']),
                     'status' => UserStatus::Approved,
                     'approved_by' => auth()->id(),

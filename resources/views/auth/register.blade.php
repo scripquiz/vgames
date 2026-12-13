@@ -6,6 +6,8 @@
             @csrf
             <x-field name="full_name" label="Full name" autocomplete="name" required autofocus />
             <x-field name="email" label="Email" type="email" autocomplete="email" required />
+            <x-field name="email_confirmation" label="Confirm email" type="email" autocomplete="off" required
+                hint="Type it again to make sure there are no typos." />
 
             <div>
                 <label for="country" class="block text-sm font-medium text-slate-700">Country</label>

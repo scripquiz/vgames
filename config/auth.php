@@ -112,6 +112,12 @@ return [
     |
     */
 
+    /*
+    | Reject emails whose domain has no mail DNS records. Turned off in tests (no network).
+    */
+
+    'email_dns_check' => env('EMAIL_DNS_CHECK', true),
+
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
 ];

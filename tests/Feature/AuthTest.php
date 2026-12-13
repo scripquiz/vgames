@@ -10,6 +10,7 @@ function registrationData(array $overrides = []): array
     return [
         'full_name' => 'Asha Rao',
         'email' => 'Asha@Example.com',
+        'email_confirmation' => 'Asha@Example.com',
         'country' => 'in',
         'mobile' => '98765 43210',
         'password' => 'Secret-pass-123',

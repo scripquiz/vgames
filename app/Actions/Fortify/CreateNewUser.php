@@ -5,6 +5,7 @@ namespace App\Actions\Fortify;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Support\Countries;
+use App\Support\EmailRules;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -26,16 +27,19 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
+        $input['email'] = strtolower(trim((string) ($input['email'] ?? '')));
+        $input['email_confirmation'] = strtolower(trim((string) ($input['email_confirmation'] ?? '')));
         $input['country'] = strtoupper(trim((string) ($input['country'] ?? '')));
 
         Validator::make($input, [
             'full_name' => ['required', 'string', 'min:2', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
+            'email' => [...EmailRules::for(), 'confirmed'],
             'country' => ['required', 'string', 'size:2', Rule::in(Countries::codes())],
             'mobile' => ['nullable', 'string', 'max:32', (new Phone)->countryField('country')->mobile()],
             'password' => $this->passwordRules(),
             'privacy' => ['accepted'],
         ], [
+            'email.confirmed' => 'The email addresses do not match.',
             'privacy.accepted' => 'You must accept the privacy policy and terms.',
         ])->validate();
 

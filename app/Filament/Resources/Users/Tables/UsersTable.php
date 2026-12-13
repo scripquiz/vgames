@@ -26,6 +26,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\RateLimiter;
 
 class UsersTable
 {
@@ -61,6 +62,7 @@ class UsersTable
                 ActionGroup::make([
                     self::renameAction(),
                     self::emailVerificationAction(),
+                    self::sendVerificationEmailAction(),
                     self::statusAction('reject', 'Reject', UserStatus::Rejected, Heroicon::OutlinedXCircle, 'gray', Permission::UsersApprove),
                     self::statusAction('ban', 'Ban', UserStatus::Banned, Heroicon::OutlinedNoSymbol, 'danger', Permission::UsersManage),
                     self::statusAction('reinstate', 'Reinstate', UserStatus::Approved, Heroicon::OutlinedArrowUturnLeft, 'success', Permission::UsersManage)
@@ -198,6 +200,35 @@ class UsersTable
                 $record->forceFill(['leaderboard_name' => trim($data['leaderboard_name'])])->save();
 
                 Notification::make()->success()->title('Leaderboard name updated')->send();
+            });
+    }
+
+    private static function sendVerificationEmailAction(): Action
+    {
+        return Action::make('sendVerificationEmail')
+            ->label('Send verification email')
+            ->icon(Heroicon::OutlinedPaperAirplane)
+            ->requiresConfirmation()
+            ->modalDescription(fn (User $record): string => "A new verification link will be emailed to {$record->email}.")
+            ->visible(fn (User $record): bool => ! $record->trashed()
+                && ! $record->hasVerifiedEmail()
+                && (bool) auth()->user()?->isSuperAdmin())
+            ->action(function (User $record): void {
+                $key = 'admin-verification-email:'.$record->id;
+
+                if (RateLimiter::tooManyAttempts($key, 1)) {
+                    Notification::make()->warning()
+                        ->title('Already sent recently')
+                        ->body('Wait a minute before sending another to this player.')
+                        ->send();
+
+                    return;
+                }
+
+                RateLimiter::hit($key, 60);
+                $record->sendEmailVerificationNotification();
+
+                Notification::make()->success()->title("Verification email sent to {$record->email}")->send();
             });
     }
 

@@ -7,6 +7,8 @@ use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -79,4 +81,29 @@ it('hides the email verification toggle from non-super admins', function () {
 
     Livewire::test(ListUsers::class)
         ->assertActionHidden(TestAction::make('toggleEmailVerification')->table($player));
+});
+
+it('lets a super admin send a verification email to an unverified player', function () {
+    Notification::fake();
+    $player = User::factory()->unverified()->create();
+
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    Livewire::test(ListUsers::class)
+        ->callAction(TestAction::make('sendVerificationEmail')->table($player));
+
+    Notification::assertSentTo($player, VerifyEmail::class);
+});
+
+it('hides send verification email for verified players and non-super admins', function () {
+    $verified = User::factory()->create();
+    $unverified = User::factory()->unverified()->create();
+
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    Livewire::test(ListUsers::class)
+        ->assertActionHidden(TestAction::make('sendVerificationEmail')->table($verified));
+
+    $this->actingAs(adminUser(Role::Admin, [Permission::UsersManage]));
+    Livewire::test(ListUsers::class)
+        ->assertActionHidden(TestAction::make('sendVerificationEmail')->table($unverified));
 });

@@ -118,6 +118,14 @@ return [
 
     'email_dns_check' => env('EMAIL_DNS_CHECK', true),
 
+    /*
+    | Minutes an email verification link stays valid (48 hours).
+    */
+
+    'verification' => [
+        'expire' => 2880,
+    ],
+
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
 ];

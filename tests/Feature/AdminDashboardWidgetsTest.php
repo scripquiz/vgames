@@ -29,7 +29,7 @@ it('renders the recent feedback and top games widgets', function () {
     Livewire::test(RecentFeedback::class)->assertSee('Love the word game');
     Score::factory()->create();
 
-    Livewire::test(TopGames::class)->assertOk();
+    Livewire::test(TopGames::class)->assertOk()->assertSee('plays')->assertSee('100%');
 });
 
 it('renders the activity timeline widget', function () {

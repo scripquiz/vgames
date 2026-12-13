@@ -2,29 +2,33 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Resources\Feedback\FeedbackResource;
 use App\Models\Feedback;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Table;
-use Filament\Widgets\TableWidget;
+use Filament\Widgets\Widget;
+use Illuminate\Support\Collection;
 
 /** The latest feedback messages, unread first. */
-class RecentFeedback extends TableWidget
+class RecentFeedback extends Widget
 {
     protected static ?int $sort = 3;
 
-    protected static ?string $heading = 'Recent feedback';
+    protected string $view = 'filament.widgets.recent-feedback';
 
-    protected int|string|array $columnSpan = 1;
+    protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 2];
 
-    public function table(Table $table): Table
+    /** @return Collection<int, Feedback> */
+    public function getFeedback(): Collection
     {
-        return $table
-            ->query(Feedback::query()->orderByRaw('read_at is null desc')->latest()->limit(5))
-            ->columns([
-                TextColumn::make('category')->badge(),
-                TextColumn::make('message')->limit(60)->wrap(),
-                TextColumn::make('created_at')->since()->label('Received'),
-            ])
-            ->paginated(false);
+        return Feedback::query()
+            ->with('user')
+            ->orderByRaw('read_at is null desc')
+            ->latest()
+            ->limit(5)
+            ->get();
+    }
+
+    public function getViewAllUrl(): string
+    {
+        return FeedbackResource::getUrl('index');
     }
 }

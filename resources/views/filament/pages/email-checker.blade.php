@@ -53,52 +53,110 @@
         @if ($result)
             @php
                 $status = (string) ($result['status'] ?? 'unknown');
-                $color = match ($status) {
-                    'valid', 'safe' => 'success',
-                    'catch_all', 'role_account', 'inbox_full', 'unknown' => 'warning',
-                    default => 'danger',
-                };
-                $flag = fn ($value) => $value === true ? 'Yes' : ($value === false ? 'No' : '—');
-                $rows = [
-                    'Valid syntax' => $result['is_valid_syntax'] ?? null,
-                    'Mail server accepts mail' => $result['mx_accepts_mail'] ?? null,
-                    'Disposable address' => $result['is_disposable'] ?? null,
-                    'Role account (info@, admin@…)' => $result['is_role_account'] ?? null,
-                    'Free provider (Gmail, Yahoo…)' => $result['is_free_email'] ?? null,
-                    'Safe to send' => $result['is_safe_to_send'] ?? null,
-                    'Deliverable' => $result['is_deliverable'] ?? null,
-                    'Catch-all domain' => $result['is_catch_all'] ?? null,
-                    'Inbox full' => $result['has_inbox_full'] ?? null,
-                    'Inbox disabled' => $result['is_disabled'] ?? null,
+                $good = in_array($status, ['safe', 'valid'], true);
+                $warn = in_array($status, ['catch_all', 'role_account', 'inbox_full', 'unknown'], true);
+                $tone = $good ? 'green' : ($warn ? 'amber' : 'red');
+                $toneClasses = [
+                    'green' => 'border-green-200 bg-green-100 text-green-800',
+                    'amber' => 'border-amber-200 bg-amber-100 text-amber-800',
+                    'red' => 'border-red-200 bg-red-100 text-red-800',
                 ];
+                $boxClasses = [
+                    'green' => 'border-green-200 bg-green-50 text-green-800',
+                    'amber' => 'border-amber-200 bg-amber-50 text-amber-800',
+                    'red' => 'border-red-200 bg-red-50 text-red-800',
+                ];
+                $neutral = 'border-zinc-200 bg-zinc-100 text-zinc-900';
+                $badge = 'inline-flex min-h-6 items-center rounded-lg border px-2 text-xs font-semibold';
+                $flag = fn ($value) => $value ? 'true' : 'false';
+                // [field, true is good?]. Null means a neutral, informational flag.
+                $leftFields = [
+                    'is_safe_to_send' => true,
+                    'is_valid_syntax' => true,
+                    'is_role_account' => false,
+                    'is_catch_all' => false,
+                    'is_disposable' => false,
+                    'is_forwarded' => false,
+                    'is_free_email' => null,
+                ];
+                $rightFields = [
+                    'can_connect_smtp' => true,
+                    'mx_accepts_mail' => true,
+                    'has_inbox_full' => false,
+                    'is_disabled' => false,
+                    'is_deliverable' => true,
+                ];
+                $flagClass = fn ($value, ?bool $goodWhenTrue) => $goodWhenTrue === null
+                    ? $neutral
+                    : (($value === $goodWhenTrue) ? $toneClasses['green'] : $toneClasses['red']);
             @endphp
 
-            <x-filament::section>
-                <x-slot name="heading">{{ $result['email'] ?? 'Result' }}</x-slot>
-                <x-slot name="afterHeader">
-                    <x-filament::badge :color="$color" size="lg">{{ str_replace('_', ' ', $status) }}</x-filament::badge>
-                </x-slot>
+            <div class="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgb(24_24_27/0.05),0_4px_12px_rgb(24_24_27/0.04)] dark:border-zinc-800 dark:bg-zinc-900">
+                <div class="mx-6 flex flex-wrap items-center gap-4 border-b border-zinc-200 pt-6 pb-4 dark:border-zinc-800">
+                    <div class="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-green-500 to-green-600 shadow-lg shadow-green-500/30">
+                        <x-filament::icon icon="heroicon-o-envelope" class="size-6 text-white" />
+                    </div>
+                    <div>
+                        <h3 class="text-base font-semibold">Verification Result</h3>
+                        <p class="text-sm font-medium text-blue-600">{{ $result['email'] ?? '' }}</p>
+                    </div>
+                    <div class="ms-auto flex gap-2">
+                        <span class="inline-flex h-7 items-center rounded-lg border px-3 text-xs font-semibold uppercase {{ $toneClasses[$tone] }}">{{ str_replace('_', ' ', $status) }}</span>
+                        @if (isset($result['overall_score']))
+                            <span class="inline-flex h-7 items-center rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-xs font-semibold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Score: <b class="ms-1 text-zinc-950 dark:text-white">{{ $result['overall_score'] }}/100</b></span>
+                        @endif
+                    </div>
+                </div>
 
-                @if (isset($result['overall_score']))
-                    <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">Score: <strong>{{ $result['overall_score'] }}</strong> / 100</p>
-                @endif
+                <div class="mx-6 mt-4 rounded-xl border px-4 py-3.5 text-center text-sm {{ $boxClasses[$tone] }}">
+                    <strong class="block font-semibold">What does "{{ str_replace('_', ' ', $status) }}" mean?</strong>
+                    {{ \App\Filament\Pages\EmailChecker::statusDescription($status) }}
+                </div>
 
-                <dl class="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
-                    @foreach ($rows as $label => $value)
-                        @continue($value === null)
-                        <div class="flex justify-between border-b border-gray-100 py-1 dark:border-white/10">
-                            <dt class="text-sm text-gray-500 dark:text-gray-400">{{ $label }}</dt>
-                            <dd class="text-sm font-medium">{{ $flag($value) }}</dd>
+                <div class="grid grid-cols-1 gap-4 p-6 md:grid-cols-2">
+                    <div class="rounded-xl border border-zinc-200 px-4 py-1 dark:border-zinc-800">
+                        <div class="flex min-h-10 items-center justify-between border-b border-zinc-100 py-1.5 text-sm font-medium text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
+                            status <span class="{{ $badge }} {{ $toneClasses[$tone] }}">{{ $status }}</span>
                         </div>
-                    @endforeach
-                </dl>
+                        @if (isset($result['overall_score']))
+                            <div class="flex min-h-10 items-center justify-between border-b border-zinc-100 py-1.5 text-sm font-medium text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
+                                overall_score <span class="{{ $badge }} {{ $toneClasses[$tone] }}">{{ $result['overall_score'] }}/100</span>
+                            </div>
+                        @endif
+                        @foreach ($leftFields as $field => $goodWhenTrue)
+                            @continue(! array_key_exists($field, $result))
+                            <div class="flex min-h-10 items-center justify-between border-b border-zinc-100 py-1.5 text-sm font-medium text-zinc-600 last:border-0 dark:border-zinc-800 dark:text-zinc-400">
+                                {{ $field }} <span class="{{ $badge }} {{ $flagClass((bool) $result[$field], $goodWhenTrue) }}">{{ $flag($result[$field]) }}</span>
+                            </div>
+                        @endforeach
+                    </div>
 
-                @if (! empty($result['mx_records']))
-                    <p class="mt-4 text-xs text-gray-500 dark:text-gray-400">Mail servers: {{ implode(', ', (array) $result['mx_records']) }}</p>
-                @endif
+                    <div class="rounded-xl border border-zinc-200 px-4 py-1 dark:border-zinc-800">
+                        @foreach (['can_connect_smtp', 'mx_accepts_mail'] as $field)
+                            @continue(! array_key_exists($field, $result))
+                            <div class="flex min-h-10 items-center justify-between border-b border-zinc-100 py-1.5 text-sm font-medium text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
+                                {{ $field }} <span class="{{ $badge }} {{ $flagClass((bool) $result[$field], true) }}">{{ $flag($result[$field]) }}</span>
+                            </div>
+                        @endforeach
+                        @if (! empty($result['mx_records']))
+                            <div class="border-b border-zinc-100 py-2.5 text-sm font-medium text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
+                                mx_records
+                                @foreach ((array) $result['mx_records'] as $record)
+                                    <code class="mt-1.5 block rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-center text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{{ $record }}</code>
+                                @endforeach
+                            </div>
+                        @endif
+                        @foreach (['has_inbox_full', 'is_disabled', 'is_deliverable'] as $field)
+                            @continue(! array_key_exists($field, $result))
+                            <div class="flex min-h-10 items-center justify-between border-b border-zinc-100 py-1.5 text-sm font-medium text-zinc-600 last:border-0 dark:border-zinc-800 dark:text-zinc-400">
+                                {{ $field }} <span class="{{ $badge }} {{ $flagClass((bool) $result[$field], $rightFields[$field]) }}">{{ $flag($result[$field]) }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
 
-                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Mode: {{ $result['verification_mode'] ?? '—' }}</p>
-            </x-filament::section>
+                <p class="px-6 pb-4 text-xs text-zinc-500">Mode: {{ $result['verification_mode'] ?? '—' }}</p>
+            </div>
         @endif
     @endunless
 </x-filament-panels::page>

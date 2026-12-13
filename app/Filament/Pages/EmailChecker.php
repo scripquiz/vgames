@@ -45,7 +45,7 @@ class EmailChecker extends Page
 
     public function mount(): void
     {
-        $this->form->fill(['mode' => ReoonEmailVerifier::MODE_QUICK]);
+        $this->form->fill(['mode' => ReoonEmailVerifier::MODE_POWER]);
 
         if (app(ReoonEmailVerifier::class)->isConfigured()) {
             $this->refreshBalance();
@@ -71,6 +71,25 @@ class EmailChecker extends Page
                     ->required()
                     ->native(false),
             ]);
+    }
+
+    /**
+     * Plain-language meaning of a Reoon status, shown above the detail list.
+     */
+    public static function statusDescription(string $status): string
+    {
+        return match ($status) {
+            'safe' => 'This email address exists, is active and can safely receive emails. Low bounce risk.',
+            'valid' => 'This email address is valid and can receive emails.',
+            'invalid' => 'This email address is not valid or does not exist. Sending to it will bounce.',
+            'disabled' => 'This mailbox has been disabled or suspended and will not accept emails.',
+            'disposable' => 'This is a temporary, throw-away address. Avoid sending to it.',
+            'inbox_full' => 'The mailbox is full right now. Emails may bounce until space is freed.',
+            'catch_all' => 'The domain accepts mail for any address, so this one cannot be confirmed to exist.',
+            'role_account' => 'This is a shared role address (info@, admin@...) rather than a person.',
+            'spamtrap' => 'This address is a known spam trap. Do not send to it.',
+            default => 'Reoon could not determine the status of this address.',
+        };
     }
 
     public function isConfigured(): bool

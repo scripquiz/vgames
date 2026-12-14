@@ -17,7 +17,7 @@
                             'flex-1 rounded-full px-4 py-1.5 text-center font-medium transition sm:flex-none',
                             'bg-slate-900 text-white shadow-sm' => $p === $period,
                             'text-slate-600 hover:bg-slate-900/5 hover:text-slate-900' => $p !== $period,
-                        ])>{{ $p->label() }}</a>
+                        ])><span class="sm:hidden">{{ $p->shortLabel() }}</span><span class="hidden sm:inline">{{ $p->label() }}</span></a>
                 @endforeach
             </nav>
 

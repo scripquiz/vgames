@@ -77,7 +77,5 @@
                 <p class="text-xs text-slate-500">Visible until {{ Format::local($round->leaderboard_until) }}.</p>
             @endif
         @endif
-
-        <p class="text-sm"><a href="{{ route('leaderboards.index') }}" class="link">← All leaderboards</a></p>
     </div>
 @endsection

@@ -100,9 +100,7 @@
     @if ($boards->isNotEmpty())
         <section aria-labelledby="boards-heading" class="mt-14">
             <div class="mb-5 flex items-end justify-between gap-4">
-                <h2 id="boards-heading" class="text-2xl font-bold text-slate-900">Latest results</h2>
-                <a href="{{ route('leaderboards.index') }}" class="link text-sm">All leaderboards</a>
-            </div>
+                <h2 id="boards-heading" class="text-2xl font-bold text-slate-900">Latest results</h2>            </div>
 
             <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($boards as $board)

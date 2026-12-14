@@ -30,4 +30,13 @@ enum OverallPeriod: string
             self::All => 'All time',
         };
     }
+
+    public function shortLabel(): string
+    {
+        return match ($this) {
+            self::Week => 'Week',
+            self::Month => 'Month',
+            self::All => 'All',
+        };
+    }
 }

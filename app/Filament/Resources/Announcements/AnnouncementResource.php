@@ -10,11 +10,13 @@ use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -66,6 +68,32 @@ class AnnouncementResource extends Resource
                     ->options(Announcement::STYLES)
                     ->default('info')
                     ->required(),
+                Select::make('layout')
+                    ->label('Banner type')
+                    ->options(Announcement::LAYOUTS)
+                    ->default(Announcement::STRIP)
+                    ->live()
+                    ->required()
+                    ->helperText('Strip is the usual slim bar. Hero is a large banner, best with an image.'),
+                Toggle::make('center_text')
+                    ->label('Center the text')
+                    ->default(false),
+                FileUpload::make('image')
+                    ->label('Hero image (1200×300)')
+                    ->image()
+                    ->disk('public')
+                    ->directory('announcements')
+                    ->maxSize(1024)
+                    ->visible(fn (Get $get): bool => $get('layout') === Announcement::HERO)
+                    ->helperText('Optional. WebP or JPG under 1 MB. Keep key text in the middle. Without an image, the title and message are shown on a coloured banner.'),
+                FileUpload::make('mobile_image')
+                    ->label('Hero image for phones (800×200)')
+                    ->image()
+                    ->disk('public')
+                    ->directory('announcements')
+                    ->maxSize(1024)
+                    ->visible(fn (Get $get): bool => $get('layout') === Announcement::HERO)
+                    ->helperText('Optional. Falls back to the main image.'),
                 DateTimePicker::make('starts_at')
                     ->label('Show from (optional)')
                     ->timezone($tz)
@@ -106,6 +134,10 @@ class AnnouncementResource extends Resource
                     ->limit(70)
                     ->wrap()
                     ->searchable(),
+                TextColumn::make('layout')
+                    ->label('Type')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => ucfirst($state)),
                 TextColumn::make('audience')
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => $state === Announcement::EVERYONE ? 'Everyone' : 'Approved users'),

@@ -94,9 +94,33 @@ it('caches plain rows rather than model objects so it survives a serializing cac
     Announcement::factory()->create(['message' => 'Cached one']);
 
     Announcement::forViewer(null);
-    $cached = Cache::get('announcements:live:v2');
+    $cached = Cache::get('announcements:live:v4');
 
     expect($cached)->toBeArray()->and($cached[0])->toBeArray()
         ->and(Announcement::forViewer(null)->first())->toBeInstanceOf(Announcement::class)
         ->and(Announcement::forViewer(null)->first()->starts_at)->toBeNull();
+});
+
+it('shows a strip by default and a hero when chosen', function () {
+    Announcement::factory()->create(['message' => 'Plain strip']);
+    $this->get('/')->assertSee('Plain strip')->assertDontSee('data-announcement-hero', false);
+
+    Announcement::all()->each->delete();
+    Announcement::factory()->hero()->create(['title' => 'Happy New Year', 'message' => 'Big hero']);
+    $this->get('/')->assertSee('Big hero')->assertSee('data-announcement-hero', false)->assertSee('data-announcement-close', false);
+});
+
+it('renders the hero image with a phone version', function () {
+    Announcement::factory()->hero()->create(['message' => 'Img', 'image' => 'announcements/a.webp', 'mobile_image' => 'announcements/b.webp']);
+
+    $this->get('/')->assertSee('announcements/a.webp', false)->assertSee('announcements/b.webp', false);
+});
+
+it('centers the announcement text only when asked', function () {
+    Announcement::factory()->create(['message' => 'Left strip']);
+    $this->get('/')->assertSee('Left strip')->assertDontSee('flex-1 text-center', false);
+
+    Announcement::all()->each->delete();
+    Announcement::factory()->create(['message' => 'Centered strip', 'center_text' => true]);
+    $this->get('/')->assertSee('flex-1 text-center', false);
 });

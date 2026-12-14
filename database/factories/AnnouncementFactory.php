@@ -24,6 +24,10 @@ class AnnouncementFactory extends Factory
             'link_label' => null,
             'audience' => Announcement::EVERYONE,
             'style' => 'info',
+            'layout' => Announcement::STRIP,
+            'image' => null,
+            'mobile_image' => null,
+            'center_text' => false,
             'dismissible' => true,
             'is_active' => true,
             'starts_at' => null,
@@ -39,6 +43,11 @@ class AnnouncementFactory extends Factory
     public function fixed(): static
     {
         return $this->state(['dismissible' => false]);
+    }
+
+    public function hero(): static
+    {
+        return $this->state(['layout' => Announcement::HERO]);
     }
 
     public function off(): static

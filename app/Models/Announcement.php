@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 /** A site-wide banner for everyone or approved users, optionally scheduled and optionally closable. */
-#[Fillable(['title', 'message', 'link_url', 'link_label', 'audience', 'style', 'dismissible', 'is_active', 'starts_at', 'ends_at'])]
+#[Fillable(['title', 'message', 'link_url', 'link_label', 'audience', 'style', 'layout', 'image', 'mobile_image', 'center_text', 'dismissible', 'is_active', 'starts_at', 'ends_at'])]
 class Announcement extends Model
 {
     /** @use HasFactory<AnnouncementFactory> */
@@ -28,13 +28,23 @@ class Announcement extends Model
 
     public const STYLES = ['info' => 'Info', 'warning' => 'Warning', 'success' => 'Success'];
 
-    private const CACHE_KEY = 'announcements:live:v2';
+    public const STRIP = 'strip';
+
+    public const HERO = 'hero';
+
+    public const LAYOUTS = [
+        self::STRIP => 'Strip (slim text bar)',
+        self::HERO => 'Hero (large banner)',
+    ];
+
+    private const CACHE_KEY = 'announcements:live:v4';
 
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
             'dismissible' => 'boolean',
+            'center_text' => 'boolean',
             'is_active' => 'boolean',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
@@ -83,6 +93,11 @@ class Announcement extends Model
         return static::hydrate($rows)
             ->filter(fn (Announcement $a) => $a->isVisibleTo($user) && $a->isLiveNow())
             ->values();
+    }
+
+    public function isHero(): bool
+    {
+        return $this->layout === self::HERO;
     }
 
     public function isVisibleTo(?User $user): bool

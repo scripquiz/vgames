@@ -7,6 +7,17 @@
     <title>{{ isset($title) ? $title.' · ' : '' }}{{ config('app.name', 'Viviliam Games') }}</title>
     <meta name="description" content="{{ $metaDescription ?? 'Join scheduled game rounds, practise games, and compete for a place on the Viviliam Games leaderboard.' }}">
     <link rel="canonical" href="{{ url()->current() }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ config('app.name', 'Viviliam Games') }}">
+    <meta property="og:title" content="{{ isset($title) ? $title.' · ' : '' }}{{ config('app.name', 'Viviliam Games') }}">
+    <meta property="og:description" content="{{ $metaDescription ?? 'Join scheduled game rounds, practise games, and compete for a place on the Viviliam Games leaderboard.' }}">
+    <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:image" content="{{ asset('images/og-image.png') }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Viviliam Games: play, compete, climb the leaderboard.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="{{ asset('images/og-image.png') }}">
     <meta name="theme-color" content="#f8f7f4">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/favicon.ico?v=6" sizes="48x48">

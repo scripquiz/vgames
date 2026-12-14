@@ -58,6 +58,10 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Beta feedback: a handful per hour per user, else per IP.
+        RateLimiter::for('quiz-clash-answer', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        RateLimiter::for('quiz-clash-join', fn (Request $request) => Limit::perMinute(20)->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        RateLimiter::for('quiz-clash-state', fn (Request $request) => Limit::perMinute(60)->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+
         RateLimiter::for('feedback', fn (Request $request) => Limit::perHour(5)
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
     }

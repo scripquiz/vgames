@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Game;
 use App\Models\Round;
+use App\Services\QuizClashEngine;
 use App\Services\RoundRanker;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -17,6 +18,7 @@ class HomeController extends Controller
 
         $games = Game::query()
             ->where('active', true)->where('retired', false)
+            ->where('slug', '!=', 'quiz-clash')
             ->with(['rounds' => fn ($q) => $q->where('ends_at', '>', $now)->orderBy('starts_at')])
             ->orderBy('name')
             ->get()
@@ -65,6 +67,10 @@ class HomeController extends Controller
             ->orderBy('starts_at')
             ->get();
 
-        return view('home', ['games' => $games, 'boards' => $boards, 'today' => $today]);
+        $quizClash = Game::query()->where('slug', 'quiz-clash')->where('active', true)->where('retired', false)->exists()
+            ? app(QuizClashEngine::class)->currentSession()
+            : null;
+
+        return view('home', ['games' => $games, 'boards' => $boards, 'today' => $today, 'quizClash' => $quizClash]);
     }
 }

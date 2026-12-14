@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Exceptions\QuizClashException;
+use App\Models\QuizClashPlayer;
+use App\Models\QuizClashSession;
+use App\Models\User;
+use App\Services\QuizClashEngine;
+use App\Support\QuizClashPhase;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Quiz Clash (live scheduled quiz). The page loads once; the browser then asks
+ * for state only in the lobby and at the end of each round. Correct answers are
+ * never sent until the round's answer window (plus grace) has closed.
+ */
+class QuizClashController extends Controller
+{
+    public function __construct(private readonly QuizClashEngine $engine) {}
+
+    public function show(Request $request): View
+    {
+        return view('quiz-clash.show', [
+            'canPlay' => $this->canPlay($request->user()),
+            'loggedIn' => $request->user() !== null,
+        ]);
+    }
+
+    public function state(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $session = $this->engine->currentSession();
+
+        if ($session === null) {
+            return response()->json(['server_ms' => $this->nowMs(), 'state' => 'none']);
+        }
+
+        $phase = QuizClashPhase::at($session, now());
+        $player = $user ? $this->engine->playerFor($session, $user) : null;
+        $position = $phase->position;
+
+        $payload = [
+            'server_ms' => $this->nowMs(),
+            'state' => $session->status->value === 'cancelled' ? 'none' : $phase->state,
+            'session' => ['id' => $session->id, 'title' => $session->title, 'starts_at' => $session->starts_at->toIso8601String()],
+            'remaining_ms' => $phase->remainingMs,
+            'position' => $position,
+            'total' => QuizClashSession::QUESTION_COUNT,
+            'players' => $this->engine->playerCount($session),
+            'max_players' => $session->max_players,
+            'joined' => $player !== null,
+            'can_join' => $player === null && $this->canPlay($user) && $phase->acceptsJoin(),
+            'can_play' => $this->canPlay($user),
+        ];
+
+        if ($phase->state === 'question' && $player) {
+            $question = $session->questions()->where('position', $position)->first();
+            $payload['question'] = $question?->publicPayload();
+            $payload['answered'] = $player->answers()->where('position', $position)->exists();
+        }
+
+        if (in_array($phase->state, ['results', 'finished'], true)) {
+            $payload = array_merge($payload, $this->resultsBlock($session, $phase, $player));
+        }
+
+        return response()->json($payload);
+    }
+
+    public function join(Request $request): JsonResponse
+    {
+        abort_unless($this->canPlay($request->user()), 403, 'Verify your email and wait for approval to play.');
+
+        $session = $this->engine->currentSession();
+        if ($session === null) {
+            return response()->json(['reason' => 'closed', 'message' => 'No game to join.'], 422);
+        }
+
+        try {
+            $this->engine->join($session, $request->user());
+        } catch (QuizClashException $e) {
+            return response()->json(['reason' => $e->reason, 'message' => $e->getMessage()], $e->status);
+        }
+
+        return response()->json(['joined' => true]);
+    }
+
+    public function answer(Request $request): JsonResponse
+    {
+        abort_unless($this->canPlay($request->user()), 403);
+
+        $data = $request->validate([
+            'position' => ['required', 'integer', 'between:1,'.QuizClashSession::QUESTION_COUNT],
+            'choice' => ['required', 'integer', 'between:0,9'],
+        ]);
+
+        $session = $this->engine->currentSession();
+        $player = $session ? $this->engine->playerFor($session, $request->user()) : null;
+        if ($player === null) {
+            return response()->json(['reason' => 'not_joined', 'message' => 'Join the game first.'], 403);
+        }
+
+        try {
+            $this->engine->answer($session, $player, (int) $data['position'], (int) $data['choice']);
+        } catch (QuizClashException $e) {
+            return response()->json(['reason' => $e->reason, 'message' => $e->getMessage()], $e->status);
+        }
+
+        return response()->json(['recorded' => true]);
+    }
+
+    /**
+     * Reveal and standings. Withheld (retry_ms) until the grace period passes.
+     *
+     * @return array<string, mixed>
+     */
+    private function resultsBlock(QuizClashSession $session, QuizClashPhase $phase, ?QuizClashPlayer $player): array
+    {
+        if (! $phase->revealed) {
+            return ['revealed' => false, 'retry_ms' => max(500, QuizClashPhase::GRACE_MS - ($phase->offsetMs - $session->question_seconds * 1000) + 300)];
+        }
+
+        $position = $phase->position;
+        $standings = $this->engine->standings($session, $position);
+        $mine = $player ? collect($standings)->firstWhere('id', $player->id) : null;
+
+        $block = [
+            'revealed' => true,
+            'top' => array_slice($standings, 0, $phase->state === 'finished' ? 20 : 10),
+            'me' => $mine ? ['rank' => $mine['rank'], 'score' => $mine['score']] : null,
+        ];
+
+        if ($phase->state === 'results') {
+            $question = $session->questions()->where('position', $position)->first();
+            $mineAnswer = $player?->answers()->where('position', $position)->first();
+            $block['reveal'] = $question?->revealPayload();
+            $block['my_answer'] = $mineAnswer ? ['choice' => $mineAnswer->choice, 'points' => $mineAnswer->points] : null;
+        }
+
+        $block['top'] = array_map(fn (array $r) => ['name' => $r['name'], 'score' => $r['score'], 'rank' => $r['rank']], $block['top']);
+
+        return $block;
+    }
+
+    private function canPlay(?User $user): bool
+    {
+        return $user !== null && $user->hasVerifiedEmail() && $user->isApproved();
+    }
+
+    private function nowMs(): int
+    {
+        return (int) floor(microtime(true) * 1000);
+    }
+}

@@ -1,0 +1,207 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\QuizClashStatus;
+use App\Exceptions\QuizClashException;
+use App\Models\QuizClashAnswer;
+use App\Models\QuizClashPlayer;
+use App\Models\QuizClashSession;
+use App\Models\User;
+use App\Support\QuizClashPhase;
+use Carbon\CarbonInterface;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Runs Quiz Clash without any background process: every method works out the
+ * phase from the clock, so a request is the only thing that ever moves a game.
+ */
+class QuizClashEngine
+{
+    /** How long after the last answer window a finished game stays on the page. */
+    public const LINGER_MINUTES = 10;
+
+    /**
+     * The session the page should show: the running one, else the next one.
+     * A game that just ended stays visible for LINGER_MINUTES.
+     */
+    public function currentSession(?CarbonInterface $now = null): ?QuizClashSession
+    {
+        $now ??= now();
+
+        return QuizClashSession::query()
+            ->where('status', '!=', QuizClashStatus::Cancelled)
+            ->where('starts_at', '>', $now->copy()->subHours(2))
+            ->orderBy('starts_at')
+            ->get()
+            ->first(fn (QuizClashSession $s) => $s->endsAt()->copy()->addMinutes(self::LINGER_MINUTES)->greaterThan($now));
+    }
+
+    public function playerFor(QuizClashSession $session, User $user): ?QuizClashPlayer
+    {
+        return QuizClashPlayer::query()
+            ->where('quiz_clash_session_id', $session->id)
+            ->where('user_id', $user->id)
+            ->first();
+    }
+
+    public function playerCount(QuizClashSession $session): int
+    {
+        return QuizClashPlayer::query()->where('quiz_clash_session_id', $session->id)->count();
+    }
+
+    /**
+     * Take a seat. Idempotent: a returning player keeps the seat they have.
+     *
+     * @throws QuizClashException
+     */
+    public function join(QuizClashSession $session, User $user, ?CarbonInterface $now = null): QuizClashPlayer
+    {
+        $now ??= now();
+
+        if ($existing = $this->playerFor($session, $user)) {
+            return $existing;
+        }
+
+        if ($session->status !== QuizClashStatus::Scheduled || ! QuizClashPhase::at($session, $now)->acceptsJoin()) {
+            throw new QuizClashException('closed', 'Joining is closed for this game.');
+        }
+
+        return DB::transaction(function () use ($session, $user, $now): QuizClashPlayer {
+            // Serialises seat-taking for this session so the 101st never gets in.
+            QuizClashSession::query()->whereKey($session->id)->lockForUpdate()->first();
+
+            if ($existing = $this->playerFor($session, $user)) {
+                return $existing;
+            }
+
+            if ($this->playerCount($session) >= $session->max_players) {
+                throw new QuizClashException('full', 'Game full.', 409);
+            }
+
+            return QuizClashPlayer::create([
+                'quiz_clash_session_id' => $session->id,
+                'user_id' => $user->id,
+                'joined_at' => $now,
+            ]);
+        });
+    }
+
+    /**
+     * Record a player's one answer for a question. The first answer is final.
+     *
+     * @return array{points: int} Never says whether the answer was right.
+     *
+     * @throws QuizClashException
+     */
+    public function answer(QuizClashSession $session, QuizClashPlayer $player, int $position, int $choice, ?CarbonInterface $now = null): array
+    {
+        $now ??= now();
+        $phase = QuizClashPhase::at($session, $now);
+
+        if ($session->status !== QuizClashStatus::Scheduled || ! $phase->acceptsAnswerFor($position, $session)) {
+            throw new QuizClashException('late', 'This question is closed.');
+        }
+
+        $question = $session->questions()->where('position', $position)->first();
+        if ($question === null || $choice < 0 || $choice >= count($question->options)) {
+            throw new QuizClashException('invalid', 'Pick one of the options.');
+        }
+
+        $responseMs = min($phase->offsetMs, $session->question_seconds * 1000);
+        $points = $choice === $question->correct_index ? QuizClashPhase::pointsFor($responseMs, $session) : 0;
+
+        try {
+            DB::transaction(function () use ($session, $player, $position, $choice, $responseMs, $points): void {
+                QuizClashAnswer::create([
+                    'quiz_clash_session_id' => $session->id,
+                    'quiz_clash_player_id' => $player->id,
+                    'position' => $position,
+                    'choice' => $choice,
+                    'response_ms' => $responseMs,
+                    'points' => $points,
+                ]);
+
+                if ($points > 0) {
+                    QuizClashPlayer::query()->whereKey($player->id)->update([
+                        'score' => DB::raw('score + '.$points),
+                        'total_ms' => DB::raw('total_ms + '.$responseMs),
+                    ]);
+                }
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw new QuizClashException('duplicate', 'You already answered this question.', 409);
+        }
+
+        return ['points' => $points];
+    }
+
+    /**
+     * Ranked standings after question $position, computed once and cached.
+     * Order: score desc, total correct-answer time asc, join time asc, id asc,
+     * so every player gets a unique, stable rank.
+     *
+     * @return list<array{id: int, user_id: int, name: string, score: int, rank: int}>
+     */
+    public function standings(QuizClashSession $session, int $position): array
+    {
+        return Cache::remember("quiz-clash:{$session->id}:standings:{$position}", now()->addHour(), fn () => $this->computeStandings($session));
+    }
+
+    /**
+     * @return list<array{id: int, user_id: int, name: string, score: int, rank: int}>
+     */
+    public function computeStandings(QuizClashSession $session): array
+    {
+        return QuizClashPlayer::query()
+            ->with('user:id,leaderboard_name')
+            ->where('quiz_clash_session_id', $session->id)
+            ->orderByDesc('score')
+            ->orderBy('total_ms')
+            ->orderBy('joined_at')
+            ->orderBy('id')
+            ->get()
+            ->values()
+            ->map(fn (QuizClashPlayer $p, int $i) => [
+                'id' => $p->id,
+                'user_id' => $p->user_id,
+                'name' => (string) ($p->user?->leaderboard_name ?? 'Player'),
+                'score' => $p->score,
+                'rank' => $i + 1,
+            ])
+            ->all();
+    }
+
+    /**
+     * Mark ended sessions finished and store the final ranks.
+     *
+     * @return int sessions finalised
+     */
+    public function finishDueSessions(?CarbonInterface $now = null): int
+    {
+        $now ??= now();
+        $count = 0;
+
+        QuizClashSession::query()
+            ->where('status', QuizClashStatus::Scheduled)
+            ->get()
+            ->filter(fn (QuizClashSession $s) => QuizClashPhase::at($s, $now)->state === 'finished' && $s->endsAt()->addSeconds(QuizClashPhase::GRACE_MS / 1000)->lessThanOrEqualTo($now))
+            ->each(function (QuizClashSession $session) use ($now, &$count): void {
+                $standings = $this->computeStandings($session);
+
+                DB::transaction(function () use ($session, $standings, $now): void {
+                    foreach ($standings as $row) {
+                        QuizClashPlayer::query()->whereKey($row['id'])->update(['rank' => $row['rank']]);
+                    }
+                    $session->update(['status' => QuizClashStatus::Finished, 'finished_at' => $now]);
+                });
+
+                Cache::put("quiz-clash:{$session->id}:standings:".QuizClashSession::QUESTION_COUNT, $standings, now()->addHour());
+                $count++;
+            });
+
+        return $count;
+    }
+}

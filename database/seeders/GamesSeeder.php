@@ -107,6 +107,17 @@ class GamesSeeder extends Seeder
                 'config' => [],
                 'verifier' => TamilQuizVerifier::class,
             ],
+            'quiz-clash' => [
+                'name' => 'Quiz Clash',
+                'description' => 'A live quiz for up to 100 players. Five questions, answered at the same moment. Faster correct answers score more.',
+                'active' => true,
+                'sort_direction' => SortDirection::Desc,
+                'score_rule' => ScoreRule::First,
+                'attempts_per_round' => 1,
+                'practice_availability' => PracticeAvailability::Off,
+                'config' => [],
+                'verifier' => null,
+            ],
             'flip-and-pair' => [
                 'name' => 'Flip and Pair',
                 'description' => 'Flip the cards and match all twelve pairs of disciples. Chain matches for a combo bonus, and steer clear of the thirty pieces of silver.',

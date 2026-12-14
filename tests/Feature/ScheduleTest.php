@@ -10,7 +10,8 @@ uses(RefreshDatabase::class);
 it('runs every scheduled task inside the current PHP process', function () {
     $events = collect(app(Schedule::class)->events());
 
-    expect($events->pluck('description')->all())->toBe(['rounds:generate', 'rounds:finalize', 'queue:work']);
+    expect($events->pluck('description')->all())->toBe(['rounds:generate', 'rounds:finalize',
+        'quiz-clash:housekeep', 'queue:work']);
 
     $events->each(function ($event) {
         expect($event)->toBeInstanceOf(CallbackEvent::class);

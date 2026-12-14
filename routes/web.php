@@ -8,10 +8,18 @@ use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PlayController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\QuizClashController;
 use App\Http\Controllers\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+
+Route::get('/quiz-clash', [QuizClashController::class, 'show'])->name('quiz-clash.show');
+Route::middleware('auth')->prefix('quiz-clash')->name('quiz-clash.')->group(function () {
+    Route::get('state', [QuizClashController::class, 'state'])->middleware('throttle:quiz-clash-state')->name('state');
+    Route::post('join', [QuizClashController::class, 'join'])->middleware('throttle:quiz-clash-join')->name('join');
+    Route::post('answer', [QuizClashController::class, 'answer'])->middleware('throttle:quiz-clash-answer')->name('answer');
+});
 
 Route::get('/play/{game:slug}', [GameController::class, 'show'])->name('games.show');
 

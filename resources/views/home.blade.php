@@ -44,6 +44,18 @@
         @endif
     </section>
 
+    @if ($quizClash)
+        <section aria-labelledby="qc-heading">
+            <a href="{{ route('quiz-clash.show') }}" class="card block p-6 transition hover:-translate-y-1 hover:border-indigo-200">
+                <span class="eyebrow">Live multiplayer</span>
+                <h2 id="qc-heading" class="mt-1 text-2xl font-bold text-slate-900">Quiz Clash</h2>
+                <p class="mt-1 text-sm text-slate-600">
+                    {{ $quizClash->title }} starts {{ $quizClash->starts_at->setTimezone(config('vgames.site_timezone'))->format('j M, g:i A') }}. Lobby opens 5 minutes before.
+                </p>
+            </a>
+        </section>
+    @endif
+
     <section aria-labelledby="games-heading">
         <div class="mb-5 flex items-end justify-between gap-4">
             <h2 id="games-heading" class="text-2xl font-bold text-slate-900">Games</h2>

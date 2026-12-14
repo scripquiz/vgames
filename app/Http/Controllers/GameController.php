@@ -24,6 +24,10 @@ class GameController extends Controller
     {
         abort_unless($game->active, 404);
 
+        if ($game->slug === 'quiz-clash') {
+            return redirect()->route('quiz-clash.show');
+        }
+
         $now = CarbonImmutable::instance(now())->utc();
         $user = $request->user();
 

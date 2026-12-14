@@ -32,6 +32,8 @@ class UsersTable
 {
     public static function configure(Table $table): Table
     {
+        $tz = config('vgames.site_timezone');
+
         return $table
             ->defaultSort('created_at', 'desc')
             ->columns([
@@ -48,8 +50,8 @@ class UsersTable
                 IconColumn::make('email_verified_at')->label('Verified')
                     ->boolean()
                     ->getStateUsing(fn (User $record): bool => $record->email_verified_at !== null),
-                TextColumn::make('created_at')->label('Registered')->dateTime()->sortable(),
-                TextColumn::make('last_login_at')->label('Last login')->dateTime()->sortable()->placeholder('Never')
+                TextColumn::make('created_at')->label('Registered')->dateTime(timezone: $tz)->suffix(' IST')->sortable(),
+                TextColumn::make('last_login_at')->label('Last login')->dateTime(timezone: $tz)->suffix(' IST')->sortable()->placeholder('Never')
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([

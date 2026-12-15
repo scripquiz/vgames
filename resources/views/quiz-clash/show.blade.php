@@ -75,7 +75,7 @@
         const status = $('qc-status'), statusIcon = $('qc-status-icon'), playersEl = $('qc-players'), timerBox = $('qc-timer'),
             timerLabel = $('qc-timer-label'), clock = $('qc-clock'), clockIcon = $('qc-clock-icon'), bar = $('qc-bar'),
             body = $('qc-body'), joinBtn = $('qc-join'), msg = $('qc-msg');
-        let s = null, deadline = 0, poll = null, shownKey = '', timeUp = false;
+        let s = null, clockOffset = 0, bestRtt = Infinity, lastText = '', deadline = 0, poll = null, shownKey = '', timeUp = false;
         const picked = {};
 
         const svg = (d, size = 20, extra = '') => '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ' + extra + '>' + d + '</svg>';
@@ -187,11 +187,15 @@
         async function load() {
             clearTimeout(poll);
             try {
+                const sentAt = Date.now();
                 const r = await fetch(root.dataset.stateUrl, { headers });
                 if (r.status === 429) { poll = setTimeout(load, 5000); return; }
                 s = await r.json();
+                const receivedAt = Date.now();
+                const rtt = receivedAt - sentAt;
+                if (s.server_ms && rtt <= bestRtt) { bestRtt = rtt; clockOffset = s.server_ms - (sentAt + receivedAt) / 2; }
             } catch (e) { poll = setTimeout(load, 5000); return; }
-            deadline = performance.now() + (s.remaining_ms || 0);
+            deadline = performance.now() + (s.ends_at_ms ? s.ends_at_ms - (Date.now() + clockOffset) : (s.remaining_ms || 0));
             if (s.state !== 'lobby') stopMusic();
             playEndMusic();
             timeUp = s.state === 'question' && (s.remaining_ms || 0) <= 0;
@@ -225,7 +229,8 @@
             timerBox.classList.toggle('hidden', !on);
             if (!on) return;
             timerLabel.textContent = label;
-            clock.textContent = fmt(left);
+            const text = fmt(left);
+            if (text !== lastText) { lastText = text; clock.textContent = text; }
             if (total > 0) { bar.parentElement.classList.remove('hidden'); bar.style.width = Math.max(0, Math.min(100, left / total * 100)) + '%'; bar.classList.toggle('from-rose-500', left < 10000 && s.state === 'question'); bar.classList.toggle('to-orange-500', left < 10000 && s.state === 'question'); }
             else bar.parentElement.classList.add('hidden');
         }
@@ -388,7 +393,9 @@
         };
 
         clockIcon.innerHTML = icon('clock', 26);
-        setInterval(tick, 200);
+        const frame = () => { tick(); requestAnimationFrame(frame); };
+        requestAnimationFrame(frame);
+        setInterval(() => { if (document.hidden) tick(); }, 500);
         load();
     })();
     </script>

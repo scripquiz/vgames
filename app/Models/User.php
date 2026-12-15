@@ -136,6 +136,12 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->hasRole(Role::SuperAdmin->value);
     }
 
+    /** Whether this user may see and play Quiz Clash (it can be locked to super admins while testing). */
+    public function canAccessQuizClash(): bool
+    {
+        return ! config('vgames.quiz_clash_super_admin_only') || $this->isSuperAdmin();
+    }
+
     public function isAdmin(): bool
     {
         return $this->hasAnyRole([Role::SuperAdmin->value, Role::Admin->value]);

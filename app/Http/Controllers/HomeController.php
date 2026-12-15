@@ -20,7 +20,7 @@ class HomeController extends Controller
     {
         $now = CarbonImmutable::instance(now())->utc();
 
-        $quizClashGame = Game::query()->where('slug', 'quiz-clash')->where('active', true)->where('retired', false)->first();
+        $quizClashGame = $this->quizClashIsVisible() ? Game::query()->where('slug', 'quiz-clash')->where('active', true)->where('retired', false)->first() : null;
         $quizClash = $quizClashGame === null ? null : $this->upcomingQuizClash($now);
 
         $games = Game::query()
@@ -135,9 +135,14 @@ class HomeController extends Controller
         ];
     }
 
+    private function quizClashIsVisible(): bool
+    {
+        return ! config('vgames.quiz_clash_super_admin_only') || auth()->user()?->canAccessQuizClash() === true;
+    }
+
     private function quizClashIsActive(): bool
     {
-        return Game::query()->where('slug', 'quiz-clash')->where('active', true)->where('retired', false)->exists();
+        return $this->quizClashIsVisible() && Game::query()->where('slug', 'quiz-clash')->where('active', true)->where('retired', false)->exists();
     }
 
     /**

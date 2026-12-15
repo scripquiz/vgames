@@ -23,6 +23,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     $this->travelTo(now()->startOfMinute());
     Cache::flush();
+    config(['vgames.quiz_clash_super_admin_only' => false]);
     $this->engine = app(QuizClashEngine::class);
     $this->start = now()->addMinutes(3);
     $this->session = QuizClashSession::factory()->withQuestions()->startingAt($this->start)->create();
@@ -104,6 +105,15 @@ it('never leaks the correct answer while a question is open', function () {
         ->and(json_encode($json))->not->toContain('correct');
 });
 
+it('sends an absolute phase end time so the client countdown ignores network latency', function () {
+    $user = User::factory()->approved()->create();
+    $this->travelTo($this->start->copy()->addSeconds(10));
+
+    $json = $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertOk()->json();
+
+    expect($json['ends_at_ms'])->toBe($json['server_ms'] + $json['remaining_ms']);
+});
+
 it('returns the saved choice so the selection survives a reload', function () {
     $user = User::factory()->approved()->create();
     $this->engine->join($this->session, $user);
@@ -173,6 +183,23 @@ it('shows the last finished game top 5 on the home page until the next game star
     $this->travelTo($next->starts_at->addSeconds(5));
 
     $this->get(route('home'))->assertOk()->assertDontSee('670');
+});
+
+it('locks the game to super admins while the temporary lock is on', function () {
+    config(['vgames.quiz_clash_super_admin_only' => true]);
+    $this->seed(GamesSeeder::class);
+    $this->travelTo($this->start->copy()->addSeconds(10));
+    $player = User::factory()->approved()->create();
+    $superAdmin = adminUser(Role::SuperAdmin);
+
+    $this->actingAs($player)->get(route('quiz-clash.show'))->assertNotFound();
+    $this->getJson(route('quiz-clash.state'))->assertNotFound();
+    $this->postJson(route('quiz-clash.join'))->assertNotFound();
+    $this->get(route('home'))->assertDontSee('Quiz Clash');
+
+    $this->actingAs($superAdmin)->get(route('quiz-clash.show'))->assertOk();
+    $this->getJson(route('quiz-clash.state'))->assertOk();
+    $this->get(route('home'))->assertSee('Quiz Clash');
 });
 
 it('lists a scheduled game in today\'s games and the games grid, and hides it once it has ended', function () {

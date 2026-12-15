@@ -22,6 +22,12 @@ return [
     'rank_points' => [100, 80, 65, 55, 50, 45, 40, 35, 30, 25],
     'rank_points_other' => 10,
 
+    /*
+    | Temporary lock: while true, Quiz Clash is visible and playable by super
+    | admins only. Set to false (or delete the lock) once testing is done.
+    */
+    'quiz_clash_super_admin_only' => true,
+
     'play' => [
         // A submission is still accepted this long after the round ends
         // (the player started before the end and was mid-game).

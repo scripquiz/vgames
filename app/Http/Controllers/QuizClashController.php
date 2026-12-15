@@ -23,6 +23,8 @@ class QuizClashController extends Controller
 
     public function show(Request $request): View
     {
+        $this->abortIfLocked($request->user());
+
         return view('quiz-clash.show', [
             'canPlay' => $this->canPlay($request->user()),
             'loggedIn' => $request->user() !== null,
@@ -32,6 +34,7 @@ class QuizClashController extends Controller
     public function state(Request $request): JsonResponse
     {
         $user = $request->user();
+        $this->abortIfLocked($user);
         $session = $this->engine->currentSession();
 
         if ($session === null) {
@@ -42,12 +45,15 @@ class QuizClashController extends Controller
         $player = $user ? $this->engine->playerFor($session, $user) : null;
         $position = $phase->position;
 
+        $nowMs = $this->nowMs();
+
         $payload = [
-            'server_ms' => $this->nowMs(),
+            'server_ms' => $nowMs,
             'state' => $session->status->value === 'cancelled' ? 'none' : $phase->state,
             'session' => ['id' => $session->id, 'title' => $session->title, 'starts_at' => $session->starts_at->toIso8601String(), 'music_url' => $session->musicUrl(), 'end_music_url' => $session->endMusicUrl()],
             'lobby_ms' => QuizClashSession::LOBBY_MINUTES * 60_000,
             'remaining_ms' => $phase->remainingMs,
+            'ends_at_ms' => $nowMs + $phase->remainingMs,
             'question_ms' => $session->question_seconds * 1000,
             'grace_ms' => QuizClashPhase::GRACE_MS,
             'pause_ms' => max(0, $session->result_seconds * 1000 - QuizClashPhase::GRACE_MS),
@@ -76,6 +82,7 @@ class QuizClashController extends Controller
 
     public function join(Request $request): JsonResponse
     {
+        $this->abortIfLocked($request->user());
         abort_unless($this->canPlay($request->user()), 403, 'Verify your email and wait for approval to play.');
 
         $session = $this->engine->currentSession();
@@ -94,6 +101,7 @@ class QuizClashController extends Controller
 
     public function answer(Request $request): JsonResponse
     {
+        $this->abortIfLocked($request->user());
         abort_unless($this->canPlay($request->user()), 403);
 
         $data = $request->validate([
@@ -148,6 +156,12 @@ class QuizClashController extends Controller
         $block['top'] = array_map(fn (array $r) => ['name' => $r['name'], 'score' => $r['score'], 'rank' => $r['rank']], $block['top']);
 
         return $block;
+    }
+
+    /** Hides the game from everyone but super admins while the temporary lock is on. */
+    private function abortIfLocked(?User $user): void
+    {
+        abort_unless(! config('vgames.quiz_clash_super_admin_only') || $user?->canAccessQuizClash() === true, 404);
     }
 
     private function canPlay(?User $user): bool

@@ -153,8 +153,48 @@ it('finishes ended games and prunes old answers in housekeeping', function () {
 it('redirects the generic game page and shows the home card', function () {
     $this->seed(GamesSeeder::class);
 
-    $this->get(route('home'))->assertOk()->assertSee($this->session->title);
+    $this->get(route('home'))->assertOk()->assertSee(route('quiz-clash.show'), false);
     $this->get(route('games.show', 'quiz-clash'))->assertRedirect(route('quiz-clash.show'));
+});
+
+it('shows the last finished game top 5 on the home page until the next game starts', function () {
+    $this->seed(GamesSeeder::class);
+    foreach (range(1, 6) as $i) {
+        clashPlayer($this->session, ['score' => 700 - $i * 10]);
+    }
+    $this->travelTo($this->session->endsAt()->addMinutes(1));
+    $this->artisan('quiz-clash:housekeep')->assertSuccessful();
+    $this->travelTo($this->session->endsAt()->addMinutes(30));
+
+    $next = QuizClashSession::factory()->withQuestions()->startingAt(now()->addHour())->create();
+
+    $this->get(route('home'))->assertOk()->assertSee('Quiz Clash')->assertSee('670')->assertDontSee('640');
+
+    $this->travelTo($next->starts_at->addSeconds(5));
+
+    $this->get(route('home'))->assertOk()->assertDontSee('670');
+});
+
+it('lists a scheduled game in today\'s games and the games grid, and hides it once it has ended', function () {
+    $this->seed(GamesSeeder::class);
+    $this->travelTo($this->start->copy()->setTimezone(config('vgames.site_timezone'))->startOfDay()->addHour());
+    $this->session->update(['starts_at' => now()->addHours(3)]);
+
+    $this->get(route('home'))->assertOk()
+        ->assertSee('Today\'s games', false)
+        ->assertSee(route('quiz-clash.show'), false)
+        ->assertSee('Live starts in')
+        ->assertSee('Multiplayer')
+        ->assertSee('Lobby opens '.$this->session->lobbyOpensAt()->copy()->setTimezone(config('vgames.site_timezone'))->format('g:i A'))
+        ->assertSee($this->session->starts_at->copy()->setTimezone(config('vgames.site_timezone'))->format('j M, g:i A'))
+        ->assertDontSee($this->session->endsAt()->copy()->setTimezone(config('vgames.site_timezone'))->format('g:i A').'</p>', false)
+        ->assertDontSee('Live multiplayer');
+
+    $this->travelTo($this->session->fresh()->starts_at->addSeconds(5));
+    $this->get(route('home'))->assertOk()->assertSee('Ends in');
+
+    $this->travelTo($this->session->fresh()->endsAt()->addSeconds(5));
+    $this->get(route('home'))->assertOk()->assertDontSee('Ends in')->assertDontSee('Live starts in');
 });
 
 it('lets an admin schedule a game and rejects an overlapping one', function () {

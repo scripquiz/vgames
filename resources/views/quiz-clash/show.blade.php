@@ -350,7 +350,7 @@
             }
 
             if (s.state === 'finished') {
-                setStatus('Final leaderboard', 'trophy');
+                setStatus('Leaderboard', 'trophy');
                 if (s.revealed) body.append(board(s.top, s.me, 'Final standings'));
                 else body.append(el('p', 'Counting final scores…', 'py-6 text-center text-slate-500'));
             }

@@ -31,10 +31,10 @@
                 @foreach ($today as $event)
                     <li class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                         <div>
-                            <a href="{{ route('games.show', $event->game) }}" class="font-semibold text-slate-900 hover:text-indigo-700">{{ $event->game->name }}</a>
-                            <p class="mt-0.5 text-slate-600">{{ Format::range($event->starts_at, $event->ends_at) }}</p>
+                            <a href="{{ $event['url'] }}" class="font-semibold text-slate-900 hover:text-indigo-700">{{ $event['name'] }}</a>
+                            <p class="mt-0.5 text-slate-600">{{ $event['endsAt'] === null ? $event['startsAt']->copy()->setTimezone(config('vgames.site_timezone'))->format('j M, g:i A') : Format::range($event['startsAt'], $event['endsAt']) }}@if ($event['lobbyOpensAt'] ?? null) · Lobby opens {{ $event['lobbyOpensAt']->copy()->setTimezone(config('vgames.site_timezone'))->format('g:i A') }}@endif</p>
                         </div>
-                        @if ($event->starts_at <= now())
+                        @if ($event['startsAt'] <= now())
                             <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">Live</span>
                         @endif
                     </li>
@@ -43,18 +43,6 @@
             <p class="mt-2 text-xs text-slate-500">All times are in IST</p>
         @endif
     </section>
-
-    @if ($quizClash)
-        <section aria-labelledby="qc-heading">
-            <a href="{{ route('quiz-clash.show') }}" class="card block p-6 transition hover:-translate-y-1 hover:border-indigo-200">
-                <span class="eyebrow">Live multiplayer</span>
-                <h2 id="qc-heading" class="mt-1 text-2xl font-bold text-slate-900">Quiz Clash</h2>
-                <p class="mt-1 text-sm text-slate-600">
-                    {{ $quizClash->title }} starts {{ $quizClash->starts_at->setTimezone(config('vgames.site_timezone'))->format('j M, g:i A') }}. Lobby opens 5 minutes before.
-                </p>
-            </a>
-        </section>
-    @endif
 
     <section aria-labelledby="games-heading">
         <div class="mb-5 flex items-end justify-between gap-4">
@@ -67,8 +55,8 @@
             </p>
         @else
             <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                @foreach ($games as ['game' => $game, 'round' => $round, 'isLive' => $isLive])
-                    <a href="{{ route('games.show', $game) }}"
+                @foreach ($games as ['game' => $game, 'url' => $url, 'startsAt' => $startsAt, 'endsAt' => $endsAt, 'isLive' => $isLive, 'showsPractice' => $showsPractice, 'isMultiplayer' => $isMultiplayer, 'showsCountdown' => $showsCountdown])
+                    <a href="{{ $url }}"
                         class="card group relative flex flex-col overflow-hidden p-6 transition duration-200 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-[0_20px_40px_-20px_rgb(79_70_229/0.35)]">
                         <span class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-pink-400 opacity-80" aria-hidden="true"></span>
                         @if ($isLive)
@@ -76,8 +64,11 @@
                                 <span class="size-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
                                 Live
                             </span>
-                        @elseif ($game->practice_availability->isOpen($isLive))
+                        @elseif ($showsPractice)
                             <span class="inline-flex w-fit items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-blue-200">Practice</span>
+                        @endif
+                        @if ($isMultiplayer)
+                            <span class="inline-flex w-fit items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-medium uppercase tracking-wide text-violet-700 ring-1 ring-violet-200">Multiplayer</span>
                         @endif
                         <h3 class="mt-4 text-xl font-bold text-slate-900 transition group-hover:text-indigo-700">{{ $game->name }}</h3>
                         @if ($game->description)
@@ -87,13 +78,13 @@
                             <p class="text-xs text-slate-500">
                                 @if ($isLive)
                                     Ends in
-                                    <span class="mt-0.5 block text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $round->ends_at->toIso8601String() }}" data-countdown-reload>{{ Format::local($round->ends_at) }}</span>
-                                @elseif ($round?->showsCountdown())
+                                    <span class="mt-0.5 block text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $endsAt->toIso8601String() }}" data-countdown-reload>{{ Format::local($endsAt) }}</span>
+                                @elseif ($startsAt && $showsCountdown)
                                     Live starts in
-                                    <span class="mt-0.5 block text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $round->starts_at->toIso8601String() }}" data-countdown-reload>{{ Format::local($round->starts_at) }}</span>
-                                @elseif ($round)
+                                    <span class="mt-0.5 block text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $startsAt->toIso8601String() }}" data-countdown-reload>{{ Format::local($startsAt) }}</span>
+                                @elseif ($startsAt)
                                     Next live:
-                                    <span class="mt-0.5 block text-sm font-semibold text-slate-900">{{ Format::local($round->starts_at) }}</span>
+                                    <span class="mt-0.5 block text-sm font-semibold text-slate-900">{{ Format::local($startsAt) }}</span>
                                 @else
                                     Not scheduled yet
                                 @endif
@@ -109,12 +100,38 @@
         @endif
     </section>
 
-    @if ($boards->isNotEmpty())
+    @if ($boards->isNotEmpty() || $quizClashBoard)
         <section aria-labelledby="boards-heading" class="mt-14">
             <div class="mb-5 flex items-end justify-between gap-4">
                 <h2 id="boards-heading" class="text-2xl font-bold text-slate-900">Latest results</h2>            </div>
 
             <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                @if ($quizClashBoard)
+                    <div class="card p-6">
+                        <h3 class="text-lg font-bold">
+                            <a href="{{ route('quiz-clash.show') }}" class="transition hover:text-indigo-700">Quiz Clash</a>
+                        </h3>
+                        <p class="mt-0.5 text-xs text-slate-500">{{ $quizClashBoard['session']->title }} · {{ \App\Support\Format::local($quizClashBoard['session']->starts_at) }}</p>
+
+                        <ol class="mt-4 divide-y divide-slate-100 text-sm">
+                            @foreach ($quizClashBoard['rows'] as $row)
+                                <li class="flex items-center justify-between gap-3 py-2">
+                                    <span class="flex min-w-0 items-center gap-2.5">
+                                        <span @class([
+                                            'rank-badge',
+                                            'bg-amber-100 text-amber-800 ring-1 ring-amber-200' => $row['rank'] === 1,
+                                            'bg-slate-100 text-slate-700 ring-1 ring-slate-200' => $row['rank'] === 2,
+                                            'bg-orange-100 text-orange-800 ring-1 ring-orange-200' => $row['rank'] === 3,
+                                            'text-slate-400' => $row['rank'] > 3,
+                                        ])>{{ $row['rank'] }}</span>
+                                        <span class="truncate font-medium text-slate-800">{{ $row['name'] }}</span>
+                                    </span>
+                                    <span class="shrink-0 font-semibold tabular-nums text-slate-900">{{ $row['score'] }}</span>
+                                </li>
+                            @endforeach
+                        </ol>
+                    </div>
+                @endif
                 @foreach ($boards as $board)
                     <div class="card p-6">
                         <h3 class="text-lg font-bold">

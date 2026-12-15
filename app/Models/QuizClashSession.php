@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Storage;
  * derived from the clock (see App\Support\QuizClashPhase).
  */
 #[Fillable([
-    'title', 'starts_at', 'status', 'max_players', 'question_seconds', 'result_seconds', 'finished_at', 'music_path',
+    'title', 'starts_at', 'status', 'max_players', 'question_seconds', 'result_seconds', 'finished_at', 'music_path', 'end_music_path',
 ])]
 class QuizClashSession extends Model
 {
@@ -75,11 +75,21 @@ class QuizClashSession extends Model
 
     public function musicUrl(): ?string
     {
-        if (blank($this->music_path) || ! Storage::disk('public')->exists($this->music_path)) {
+        return $this->publicAudioUrl($this->music_path);
+    }
+
+    public function endMusicUrl(): ?string
+    {
+        return $this->publicAudioUrl($this->end_music_path);
+    }
+
+    private function publicAudioUrl(?string $path): ?string
+    {
+        if (blank($path) || ! Storage::disk('public')->exists($path)) {
             return null;
         }
 
-        return Storage::disk('public')->url($this->music_path);
+        return Storage::disk('public')->url($path);
     }
 
     public function lobbyOpensAt(): Carbon

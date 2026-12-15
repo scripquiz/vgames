@@ -183,6 +183,17 @@ it('exposes the lobby music url only when the file exists', function () {
     $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertJsonPath('session.music_url', null);
 });
 
+it('exposes the end of game music url only when the file exists', function () {
+    Storage::fake('public');
+    $user = User::factory()->approved()->create();
+
+    $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertJsonPath('session.end_music_url', null);
+
+    Storage::disk('public')->put('quiz-clash-music/end.mp3', 'audio');
+    $this->session->update(['end_music_path' => 'quiz-clash-music/end.mp3']);
+    $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertJsonPath('session.end_music_url', Storage::disk('public')->url('quiz-clash-music/end.mp3'));
+});
+
 function clashCsv(array $rows, string $header = 'title,question,option_1,option_2,option_3,option_4,correct,explanation'): string
 {
     $path = tempnam(sys_get_temp_dir(), 'qc').'.csv';

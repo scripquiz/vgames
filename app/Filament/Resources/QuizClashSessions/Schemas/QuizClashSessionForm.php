@@ -39,7 +39,14 @@ class QuizClashSessionForm
                         ->directory('quiz-clash-music')
                         ->acceptedFileTypes(['audio/mpeg', 'audio/mp3'])
                         ->maxSize(7168)
-                        ->helperText('Optional. MP3 only, up to 7 MB. Plays only in the lobby, fading in at the start and out over the last 5 seconds.'),
+                        ->helperText('Optional. MP3 only, up to 7 MB. Plays from the start of the track and loops while the lobby is open, fading in at the start and out over the last 5 seconds.'),
+                    FileUpload::make('end_music_path')
+                        ->label('End of game music')
+                        ->disk('public')
+                        ->directory('quiz-clash-music')
+                        ->acceptedFileTypes(['audio/mpeg', 'audio/mp3'])
+                        ->maxSize(7168)
+                        ->helperText('Optional. MP3 only, up to 7 MB. Plays once when the final leaderboard appears.'),
                 ]),
 
             Section::make('Questions')

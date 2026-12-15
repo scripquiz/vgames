@@ -45,7 +45,7 @@ class QuizClashController extends Controller
         $payload = [
             'server_ms' => $this->nowMs(),
             'state' => $session->status->value === 'cancelled' ? 'none' : $phase->state,
-            'session' => ['id' => $session->id, 'title' => $session->title, 'starts_at' => $session->starts_at->toIso8601String(), 'music_url' => $session->musicUrl()],
+            'session' => ['id' => $session->id, 'title' => $session->title, 'starts_at' => $session->starts_at->toIso8601String(), 'music_url' => $session->musicUrl(), 'end_music_url' => $session->endMusicUrl()],
             'lobby_ms' => QuizClashSession::LOBBY_MINUTES * 60_000,
             'remaining_ms' => $phase->remainingMs,
             'question_ms' => $session->question_seconds * 1000,

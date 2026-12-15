@@ -102,7 +102,7 @@
         const headers = { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': root.dataset.csrf };
         const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
-        const FADE_IN_MS = 2500, FADE_OUT_MS = 5000, SYNC_TOLERANCE_S = 1.2;
+        const FADE_IN_MS = 2500, FADE_OUT_MS = 5000;
         let audio = null, audioUrl = '', audioStartedAt = 0, musicMuted = localStorage.getItem('qc-music-muted') === '1';
         const musicBtn = el('button', undefined, 'btn btn-secondary w-full');
         musicBtn.type = 'button';
@@ -115,10 +115,6 @@
             musicBtn.style.gap = '.5rem';
         }
 
-        function lobbyPositionSeconds() {
-            return Math.max(0, ((s.lobby_ms || 300000) - (deadline - performance.now())) / 1000);
-        }
-
         function stopMusic() {
             if (!audio) return;
             audio.pause();
@@ -127,14 +123,6 @@
             audio = null;
             audioUrl = '';
             paintMusicBtn();
-        }
-
-        function syncMusic() {
-            if (!audio || !audio.duration || !isFinite(audio.duration)) return;
-            const want = lobbyPositionSeconds() % audio.duration;
-            let diff = Math.abs(audio.currentTime - want);
-            diff = Math.min(diff, audio.duration - diff);
-            if (diff > SYNC_TOLERANCE_S) audio.currentTime = want;
         }
 
         function musicVolume() {
@@ -154,14 +142,13 @@
                 audio.loop = true;
                 audio.src = url;
                 audioUrl = url;
-                audio.addEventListener('loadedmetadata', syncMusic);
             }
             audio.muted = musicMuted;
             audio.volume = 0;
             audioStartedAt = performance.now();
             try {
+                audio.currentTime = 0;
                 await audio.play();
-                syncMusic();
             } catch (e) {
                 stopMusic();
             }
@@ -181,12 +168,20 @@
             }
         };
 
-        let lastMusicSync = 0;
+        let endAudio = null, endPlayed = false;
+        function playEndMusic() {
+            const url = s && s.state === 'finished' && s.session ? s.session.end_music_url : null;
+            if (!url || endPlayed) return;
+            endPlayed = true;
+            endAudio = new Audio(url);
+            endAudio.muted = musicMuted;
+            endAudio.play().catch(() => {});
+        }
+
         function musicTick(now) {
             if (!audio || audio.paused) return;
             if (!s || s.state !== 'lobby') { stopMusic(); return; }
             audio.volume = musicVolume();
-            if (now - lastMusicSync > 30000) { lastMusicSync = now; syncMusic(); }
         }
 
         async function load() {
@@ -198,6 +193,7 @@
             } catch (e) { poll = setTimeout(load, 5000); return; }
             deadline = performance.now() + (s.remaining_ms || 0);
             if (s.state !== 'lobby') stopMusic();
+            playEndMusic();
             timeUp = s.state === 'question' && (s.remaining_ms || 0) <= 0;
             if (s.state === 'question') { if (s.my_choice !== undefined && s.my_choice !== null) picked[s.position] = s.my_choice; }
             if (s.state === 'results' && s.my_answer) picked[s.position] = s.my_answer.choice;
@@ -222,7 +218,7 @@
             let left = 0, total = 0, label = '', on = true;
             if (s.state === 'question' && s.joined) { left = deadline - now; if (timeUp && left > 1000) { timeUp = false; shownKey = ''; render(); } total = s.question_ms; label = 'Time left'; if (left <= 0 && !timeUp) { timeUp = true; lockTimeUp(); } }
             else if (s.state === 'question') { left = deadline - now; total = s.question_ms; label = 'Question ends in'; }
-            else if (s.state === 'results') { left = resultsEnd() - now; total = s.pause_ms; label = 'Next question in'; }
+            else if (s.state === 'results') { left = resultsEnd() - now; total = s.pause_ms; label = s.position >= s.total ? 'Final results in' : 'Next question in'; }
             else if (s.state === 'lobby') { left = deadline - now; label = 'Game starts in'; }
             else if (s.state === 'waiting') { left = deadline - now; label = 'Lobby opens in'; }
             else on = false;
@@ -258,12 +254,12 @@
             (rows || []).forEach(r => {
                 const mine = me && r.rank === me.rank;
                 const row = el('div', undefined, 'flex items-center gap-3 rounded-xl border px-3 py-2 ' + (mine ? 'border-indigo-400 bg-indigo-50 ring-1 ring-indigo-300' : 'border-slate-100 bg-slate-50'));
-                row.append(medal(r.rank), el('span', r.name + (mine ? ' (you)' : ''), 'min-w-0 flex-1 truncate text-sm font-semibold text-slate-800'), el('span', r.score + ' pts', 'text-sm font-extrabold tabular-nums text-slate-900'));
+                row.append(medal(r.rank), el('span', r.name + (mine ? ' (you)' : ''), 'min-w-0 flex-1 truncate text-base font-semibold text-slate-800'), el('span', String(r.score), 'font-display text-xl font-extrabold tabular-nums text-slate-900'));
                 wrap.append(row);
             });
             if (me && !(rows || []).some(r => r.rank === me.rank)) {
                 const row = el('div', undefined, 'flex items-center gap-3 rounded-xl border border-indigo-400 bg-indigo-50 px-3 py-2 ring-1 ring-indigo-300');
-                row.append(medal(me.rank > 3 ? me.rank : 4), el('span', 'You', 'flex-1 text-sm font-semibold text-slate-800'), el('span', me.score + ' pts', 'text-sm font-extrabold tabular-nums'));
+                row.append(medal(me.rank > 3 ? me.rank : 4), el('span', 'You', 'flex-1 text-base font-semibold text-slate-800'), el('span', String(me.score), 'font-display text-xl font-extrabold tabular-nums text-slate-900'));
                 wrap.append(row);
             }
             return wrap;

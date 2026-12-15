@@ -4,15 +4,18 @@ use App\Enums\QuizClashStatus;
 use App\Enums\Role;
 use App\Exceptions\QuizClashException;
 use App\Filament\Resources\QuizClashSessions\Pages\CreateQuizClashSession;
+use App\Filament\Resources\QuizClashSessions\Pages\EditQuizClashSession;
 use App\Filament\Resources\QuizClashSessions\Pages\ListQuizClashSessions;
 use App\Models\QuizClashPlayer;
 use App\Models\QuizClashSession;
 use App\Models\User;
 use App\Services\QuizClashEngine;
+use App\Support\QuizClashSpreadsheet;
 use Database\Seeders\GamesSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
@@ -51,8 +54,8 @@ it('keeps the seat on a rejoin and never exceeds the seat limit', function () {
 });
 
 it('allows joining until question 4 starts and not after', function () {
-    $q3 = $this->start->copy()->addSeconds(2 * 120 + 60);
-    $q4 = $this->start->copy()->addSeconds(3 * 120);
+    $q3 = $this->start->copy()->addSeconds(2 * 72 + 30);
+    $q4 = $this->start->copy()->addSeconds(3 * 72);
 
     expect($this->engine->join($this->session, User::factory()->approved()->create(), $q3))->toBeInstanceOf(QuizClashPlayer::class);
     expect(fn () => $this->engine->join($this->session, User::factory()->approved()->create(), $q4))->toThrow(QuizClashException::class);
@@ -63,9 +66,9 @@ it('scores 100 plus seconds remaining and 0 for a wrong answer', function () {
     $wrong = clashPlayer($this->session);
 
     $at = $this->start->copy()->addSeconds(10);
-    expect($this->engine->answer($this->session, $fast, 1, 1, $at)['points'])->toBe(190)
+    expect($this->engine->answer($this->session, $fast, 1, 1, $at)['points'])->toBe(140)
         ->and($this->engine->answer($this->session, $wrong, 1, 0, $at)['points'])->toBe(0);
-    expect($fast->fresh()->score)->toBe(190);
+    expect($fast->fresh()->score)->toBe(140);
 });
 
 it('rejects duplicate and late answers', function () {
@@ -75,7 +78,7 @@ it('rejects duplicate and late answers', function () {
     $this->engine->answer($this->session, $player, 1, 1, $at);
     expect(fn () => $this->engine->answer($this->session, $player, 1, 0, $at))->toThrow(QuizClashException::class, 'already answered');
     expect(fn () => $this->engine->answer($this->session, $player, 2, 1, $at))->toThrow(QuizClashException::class);
-    expect(fn () => $this->engine->answer($this->session, clashPlayer($this->session), 1, 1, $this->start->copy()->addSeconds(103)))->toThrow(QuizClashException::class);
+    expect(fn () => $this->engine->answer($this->session, clashPlayer($this->session), 1, 1, $this->start->copy()->addSeconds(53)))->toThrow(QuizClashException::class);
 });
 
 it('gives full ties a unique stable rank by time, then join time, then id', function () {
@@ -101,14 +104,25 @@ it('never leaks the correct answer while a question is open', function () {
         ->and(json_encode($json))->not->toContain('correct');
 });
 
+it('returns the saved choice so the selection survives a reload', function () {
+    $user = User::factory()->approved()->create();
+    $this->engine->join($this->session, $user);
+
+    $this->travelTo($this->start->copy()->addSeconds(5));
+    $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertJsonPath('my_choice', null)->assertJsonPath('answered', false);
+
+    $this->postJson(route('quiz-clash.answer'), ['position' => 1, 'choice' => 2])->assertOk();
+    $this->getJson(route('quiz-clash.state'))->assertJsonPath('my_choice', 2)->assertJsonPath('answered', true);
+});
+
 it('reveals results only after the grace period', function () {
     $user = User::factory()->approved()->create();
     $this->engine->join($this->session, $user);
 
-    $this->travelTo($this->start->copy()->addSeconds(101));
+    $this->travelTo($this->start->copy()->addSeconds(51));
     $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertJsonPath('revealed', false)->assertJsonMissingPath('reveal');
 
-    $this->travelTo($this->start->copy()->addSeconds(103));
+    $this->travelTo($this->start->copy()->addSeconds(53));
     $this->getJson(route('quiz-clash.state'))->assertJsonPath('revealed', true)->assertJsonPath('reveal.correct_index', 1);
 });
 
@@ -153,4 +167,75 @@ it('lets an admin schedule a game and rejects an overlapping one', function () {
         ->fillForm(['title' => 'Clash', 'starts_at' => $this->start->copy()->addMinutes(2), 'max_players' => 100])
         ->call('create')
         ->assertHasFormErrors(['starts_at']);
+});
+
+it('exposes the lobby music url only when the file exists', function () {
+    Storage::fake('public');
+    $user = User::factory()->approved()->create();
+
+    $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertJsonPath('session.music_url', null)->assertJsonPath('lobby_ms', 300000);
+
+    Storage::disk('public')->put('quiz-clash-music/theme.mp3', 'audio');
+    $this->session->update(['music_path' => 'quiz-clash-music/theme.mp3']);
+    $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertJsonPath('session.music_url', Storage::disk('public')->url('quiz-clash-music/theme.mp3'));
+
+    $this->session->update(['music_path' => 'quiz-clash-music/missing.mp3']);
+    $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertJsonPath('session.music_url', null);
+});
+
+function clashCsv(array $rows, string $header = 'title,question,option_1,option_2,option_3,option_4,correct,explanation'): string
+{
+    $path = tempnam(sys_get_temp_dir(), 'qc').'.csv';
+    file_put_contents($path, $header."\n".implode("\n", $rows));
+
+    return $path;
+}
+
+function clashRows(int $count = 5): array
+{
+    return collect(range(1, $count))->map(fn ($n) => ($n === 1 ? 'New title' : '').','."Q{$n},A,B,C,D,2,note")->all();
+}
+
+it('imports five questions from csv and replaces the existing ones', function () {
+    $errors = QuizClashSpreadsheet::import($this->session, clashCsv(clashRows()), 'csv');
+
+    expect($errors)->toBe([])
+        ->and($this->session->fresh()->title)->toBe('New title')
+        ->and($this->session->questions()->pluck('question')->all())->toBe(['Q1', 'Q2', 'Q3', 'Q4', 'Q5'])
+        ->and($this->session->questions()->first()->correct_index)->toBe(1);
+});
+
+it('imports the downloadable xlsx template', function () {
+    $path = tempnam(sys_get_temp_dir(), 'qc').'.xlsx';
+    file_put_contents($path, QuizClashSpreadsheet::template());
+
+    expect(QuizClashSpreadsheet::import($this->session, $path, 'xlsx'))->toBe([])
+        ->and($this->session->fresh()->title)->toBe('Sunday Bible Clash')
+        ->and($this->session->questions()->count())->toBe(5);
+});
+
+it('changes nothing when the file has a wrong row count or a bad row', function () {
+    $before = $this->session->questions()->pluck('question')->all();
+
+    $short = QuizClashSpreadsheet::import($this->session, clashCsv(clashRows(4)), 'csv');
+    $bad = QuizClashSpreadsheet::import($this->session, clashCsv([...clashRows(4), ',Q5,A,,C,D,9,']), 'csv');
+
+    expect($short)->not->toBe([])
+        ->and(implode(' ', $bad))->toContain('Row 6: option_2 is empty', 'Row 6: correct must be 1 to 4')
+        ->and($this->session->questions()->pluck('question')->all())->toBe($before);
+});
+
+it('locks the import once the game has started or has players', function () {
+    expect(QuizClashSpreadsheet::isLocked($this->session))->toBeFalse();
+
+    clashPlayer($this->session);
+    expect(QuizClashSpreadsheet::isLocked($this->session))->toBeTrue();
+});
+
+it('shows the import action on the create and edit pages', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    Livewire::test(CreateQuizClashSession::class)->assertActionExists('importQuestions')->assertActionExists('downloadTemplate');
+    Livewire::test(EditQuizClashSession::class, ['record' => $this->session->getKey()])->assertActionExists('importQuestions');
 });

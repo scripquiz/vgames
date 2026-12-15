@@ -2,17 +2,48 @@
 
 namespace App\Filament\Resources\QuizClashSessions\Pages;
 
+use App\Filament\Resources\QuizClashSessions\Pages\Concerns\HasQuestionImport;
 use App\Filament\Resources\QuizClashSessions\QuizClashSessionResource;
+use App\Support\QuizClashSpreadsheet;
 use Filament\Actions\DeleteAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 
 class EditQuizClashSession extends EditRecord
 {
+    use HasQuestionImport;
+
     protected static string $resource = QuizClashSessionResource::class;
 
     protected function getHeaderActions(): array
     {
         return [
+            $this->downloadTemplateAction(),
+            $this->importQuestionsAction(function (string $path, string $extension): void {
+                $session = $this->getRecord();
+
+                if (QuizClashSpreadsheet::isLocked($session)) {
+                    Notification::make()
+                        ->title('Questions are locked')
+                        ->body('This game has already started or has players, so its questions cannot be replaced.')
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
+
+                $errors = QuizClashSpreadsheet::import($session, $path, $extension);
+
+                if ($errors !== []) {
+                    $this->notifyImportFailed($errors);
+
+                    return;
+                }
+
+                $session->refresh();
+                $this->fillForm();
+                Notification::make()->title('5 questions imported')->success()->send();
+            }),
             DeleteAction::make(),
         ];
     }

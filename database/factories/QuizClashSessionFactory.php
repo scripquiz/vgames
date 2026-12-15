@@ -22,8 +22,8 @@ class QuizClashSessionFactory extends Factory
             'starts_at' => now()->addHour(),
             'status' => QuizClashStatus::Scheduled,
             'max_players' => 100,
-            'question_seconds' => 100,
-            'result_seconds' => 20,
+            'question_seconds' => 50,
+            'result_seconds' => 22,
         ];
     }
 

@@ -9,13 +9,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * One scheduled live game. Only `starts_at` drives the game: every phase is
  * derived from the clock (see App\Support\QuizClashPhase).
  */
 #[Fillable([
-    'title', 'starts_at', 'status', 'max_players', 'question_seconds', 'result_seconds', 'finished_at',
+    'title', 'starts_at', 'status', 'max_players', 'question_seconds', 'result_seconds', 'finished_at', 'music_path',
 ])]
 class QuizClashSession extends Model
 {
@@ -70,6 +71,15 @@ class QuizClashSession extends Model
     public function totalSeconds(): int
     {
         return self::QUESTION_COUNT * $this->cycleSeconds();
+    }
+
+    public function musicUrl(): ?string
+    {
+        if (blank($this->music_path) || ! Storage::disk('public')->exists($this->music_path)) {
+            return null;
+        }
+
+        return Storage::disk('public')->url($this->music_path);
     }
 
     public function lobbyOpensAt(): Carbon

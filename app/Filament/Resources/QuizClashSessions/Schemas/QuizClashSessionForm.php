@@ -6,6 +6,7 @@ use App\Enums\QuizClashStatus;
 use App\Models\QuizClashSession;
 use Closure;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -32,6 +33,13 @@ class QuizClashSessionForm
                         ->helperText('The lobby opens 5 minutes earlier. The game takes about 10 minutes.')
                         ->rule(fn (?QuizClashSession $record): Closure => self::noOverlap($record)),
                     TextInput::make('max_players')->numeric()->required()->default(100)->minValue(2)->maxValue(100),
+                    FileUpload::make('music_path')
+                        ->label('Lobby music')
+                        ->disk('public')
+                        ->directory('quiz-clash-music')
+                        ->acceptedFileTypes(['audio/mpeg', 'audio/mp3'])
+                        ->maxSize(7168)
+                        ->helperText('Optional. MP3 only, up to 7 MB. Plays only in the lobby, fading in at the start and out over the last 5 seconds.'),
                 ]),
 
             Section::make('Questions')

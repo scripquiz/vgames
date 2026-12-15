@@ -45,8 +45,12 @@ class QuizClashController extends Controller
         $payload = [
             'server_ms' => $this->nowMs(),
             'state' => $session->status->value === 'cancelled' ? 'none' : $phase->state,
-            'session' => ['id' => $session->id, 'title' => $session->title, 'starts_at' => $session->starts_at->toIso8601String()],
+            'session' => ['id' => $session->id, 'title' => $session->title, 'starts_at' => $session->starts_at->toIso8601String(), 'music_url' => $session->musicUrl()],
+            'lobby_ms' => QuizClashSession::LOBBY_MINUTES * 60_000,
             'remaining_ms' => $phase->remainingMs,
+            'question_ms' => $session->question_seconds * 1000,
+            'grace_ms' => QuizClashPhase::GRACE_MS,
+            'pause_ms' => max(0, $session->result_seconds * 1000 - QuizClashPhase::GRACE_MS),
             'position' => $position,
             'total' => QuizClashSession::QUESTION_COUNT,
             'players' => $this->engine->playerCount($session),
@@ -59,7 +63,8 @@ class QuizClashController extends Controller
         if ($phase->state === 'question' && $player) {
             $question = $session->questions()->where('position', $position)->first();
             $payload['question'] = $question?->publicPayload();
-            $payload['answered'] = $player->answers()->where('position', $position)->exists();
+            $payload['my_choice'] = $player->answers()->where('position', $position)->value('choice');
+            $payload['answered'] = $payload['my_choice'] !== null;
         }
 
         if (in_array($phase->state, ['results', 'finished'], true)) {
@@ -135,6 +140,7 @@ class QuizClashController extends Controller
         if ($phase->state === 'results') {
             $question = $session->questions()->where('position', $position)->first();
             $mineAnswer = $player?->answers()->where('position', $position)->first();
+            $block['question'] = $question?->publicPayload();
             $block['reveal'] = $question?->revealPayload();
             $block['my_answer'] = $mineAnswer ? ['choice' => $mineAnswer->choice, 'points' => $mineAnswer->points] : null;
         }

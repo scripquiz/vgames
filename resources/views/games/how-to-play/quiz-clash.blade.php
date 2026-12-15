@@ -11,13 +11,13 @@
 
 <h3 class="font-bold text-slate-900">Rounds</h3>
 <ul class="list-disc space-y-1 pl-5">
-    <li>Each question has <strong>100 seconds</strong> to answer, then a <strong>20 second</strong> pause with the answer and the leaderboard.</li>
+    <li>Each question has <strong>50 seconds</strong> to answer, then a <strong>20 second</strong> pause with the answer and the leaderboard.</li>
     <li>Your first answer is final.</li>
 </ul>
 
 <h3 class="font-bold text-slate-900">Scoring</h3>
 <ul class="list-disc space-y-1 pl-5">
-    <li>A correct answer scores <strong>100 points</strong> plus <strong>1 point for every second left</strong> on the timer, up to 200.</li>
+    <li>A correct answer scores <strong>100 points</strong> plus <strong>1 point for every second left</strong> on the timer, up to 150.</li>
     <li>Wrong or unanswered questions score nothing. You never lose points.</li>
     <li>Ranks are always unique. If scores tie, the lower total time on correct answers ranks higher, then whoever joined first.</li>
 </ul>

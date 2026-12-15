@@ -43,7 +43,7 @@
                         <span class="flex items-center gap-1.5 text-3xl font-extrabold tabular-nums text-slate-900"><span id="qc-clock-icon" class="text-indigo-600"></span><span id="qc-clock"></span></span>
                     </div>
                     <div class="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100">
-                        <div id="qc-bar" class="h-full w-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-[width] duration-300 ease-linear"></div>
+                        <div id="qc-bar" class="h-full w-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-none"></div>
                     </div>
                 </div>
                 <div class="space-y-4 px-5 py-5">
@@ -75,7 +75,7 @@
         const status = $('qc-status'), statusIcon = $('qc-status-icon'), playersEl = $('qc-players'), timerBox = $('qc-timer'),
             timerLabel = $('qc-timer-label'), clock = $('qc-clock'), clockIcon = $('qc-clock-icon'), bar = $('qc-bar'),
             body = $('qc-body'), joinBtn = $('qc-join'), msg = $('qc-msg');
-        let s = null, clockOffset = 0, bestRtt = Infinity, lastText = '', deadline = 0, poll = null, shownKey = '', timeUp = false;
+        let s = null, clockOffset = 0, bestRtt = Infinity, lastText = '', lastSecs = Infinity, phaseKey = '', deadline = 0, poll = null, shownKey = '', timeUp = false;
         const picked = {};
 
         const svg = (d, size = 20, extra = '') => '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ' + extra + '>' + d + '</svg>';
@@ -195,7 +195,13 @@
                 const rtt = receivedAt - sentAt;
                 if (s.server_ms && rtt <= bestRtt) { bestRtt = rtt; clockOffset = s.server_ms - (sentAt + receivedAt) / 2; }
             } catch (e) { poll = setTimeout(load, 5000); return; }
-            deadline = performance.now() + (s.ends_at_ms ? s.ends_at_ms - (Date.now() + clockOffset) : (s.remaining_ms || 0));
+            const nextDeadline = performance.now() + (s.ends_at_ms ? s.ends_at_ms - (Date.now() + clockOffset) : (s.remaining_ms || 0));
+            const nextKey = s.state + ':' + s.position;
+            if (nextKey !== phaseKey || Math.abs(nextDeadline - deadline) > 250) {
+                phaseKey = nextKey;
+                deadline = nextDeadline;
+                lastSecs = Infinity;
+            }
             if (s.state !== 'lobby') stopMusic();
             playEndMusic();
             timeUp = s.state === 'question' && (s.remaining_ms || 0) <= 0;
@@ -229,7 +235,8 @@
             timerBox.classList.toggle('hidden', !on);
             if (!on) return;
             timerLabel.textContent = label;
-            const text = fmt(left);
+            lastSecs = Math.min(lastSecs, Math.max(0, Math.ceil(left / 1000)));
+            const text = fmt(lastSecs * 1000);
             if (text !== lastText) { lastText = text; clock.textContent = text; }
             if (total > 0) { bar.parentElement.classList.remove('hidden'); bar.style.width = Math.max(0, Math.min(100, left / total * 100)) + '%'; bar.classList.toggle('from-rose-500', left < 10000 && s.state === 'question'); bar.classList.toggle('to-orange-500', left < 10000 && s.state === 'question'); }
             else bar.parentElement.classList.add('hidden');

@@ -35,7 +35,10 @@
                         <span id="qc-status-icon" class="shrink-0"></span>
                         <span id="qc-status" class="truncate">Loading&hellip;</span>
                     </p>
-                    <p id="qc-players" class="hidden shrink-0 items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm font-bold tabular-nums"></p>
+                    <div class="flex shrink-0 items-center gap-2">
+                        <p id="qc-players" class="hidden items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm font-bold tabular-nums"></p>
+                        <button id="qc-sound" type="button" class="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 transition hover:bg-white/30" aria-label="Mute sound" title="Sound on/off"></button>
+                    </div>
                 </div>
                 <div id="qc-timer" class="hidden border-b border-slate-100 px-5 pb-4 pt-3">
                     <div class="flex items-center justify-between">
@@ -74,7 +77,8 @@
         const $ = (id) => document.getElementById(id);
         const status = $('qc-status'), statusIcon = $('qc-status-icon'), playersEl = $('qc-players'), timerBox = $('qc-timer'),
             timerLabel = $('qc-timer-label'), clock = $('qc-clock'), clockIcon = $('qc-clock-icon'), bar = $('qc-bar'),
-            body = $('qc-body'), joinBtn = $('qc-join'), msg = $('qc-msg');
+            body = $('qc-body'), joinBtn = $('qc-join'), msg = $('qc-msg'), soundBtn = $('qc-sound');
+        let primed = false, resultSoundedFor = -1, finishSounded = false, timeUpSoundedFor = -1, lastTick = '';
         let s = null, clockOffset = 0, bestRtt = Infinity, lastText = '', lastSecs = Infinity, phaseKey = '', deadline = 0, poll = null, shownKey = '', timeUp = false;
         const picked = {};
 
@@ -104,12 +108,28 @@
         const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
         const FADE_IN_MS = 2500, FADE_OUT_MS = 5000;
+        let endAudio = null, endPlayed = false;
         let audio = null, audioUrl = '', audioStartedAt = 0, musicMuted = localStorage.getItem('qc-music-muted') === '1';
         const musicBtn = el('button', undefined, 'btn btn-secondary w-full');
         musicBtn.type = 'button';
         musicBtn.style.animation = 'none';
 
+        function paintSoundBtn() {
+            soundBtn.innerHTML = icon(musicMuted ? 'speakerOff' : 'speaker', 18);
+            soundBtn.setAttribute('aria-label', musicMuted ? 'Unmute sound' : 'Mute sound');
+            soundBtn.setAttribute('aria-pressed', musicMuted ? 'true' : 'false');
+        }
+
+        function setMuted(value) {
+            musicMuted = value;
+            localStorage.setItem('qc-music-muted', value ? '1' : '0');
+            if (audio) audio.muted = value;
+            if (endAudio) endAudio.muted = value;
+            paintMusicBtn();
+        }
+
         function paintMusicBtn() {
+            paintSoundBtn();
             const started = audio !== null && !audio.paused;
             const name = started && !musicMuted ? 'speaker' : 'speakerOff';
             const text = !started ? 'Enable music' : (musicMuted ? 'Unmute music' : 'Mute music');
@@ -159,18 +179,51 @@
 
         musicBtn.onclick = () => {
             if (audio && !audio.paused) {
-                musicMuted = !musicMuted;
-                localStorage.setItem('qc-music-muted', musicMuted ? '1' : '0');
-                audio.muted = musicMuted;
-                paintMusicBtn();
+                setMuted(!musicMuted);
             } else {
-                musicMuted = false;
-                localStorage.setItem('qc-music-muted', '0');
+                setMuted(false);
                 startMusic();
             }
         };
+        soundBtn.onclick = () => setMuted(!musicMuted);
 
-        let endAudio = null, endPlayed = false;
+        let ac = null;
+        function unlockAudio() {
+            try {
+                if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C(); }
+                if (ac.state === 'suspended') ac.resume();
+            } catch (e) {}
+        }
+        document.addEventListener('pointerdown', unlockAudio, { capture: true });
+
+        function note(freq, at, dur, type = 'sine', vol = 0.12) {
+            const t = ac.currentTime + at;
+            const o = ac.createOscillator(), g = ac.createGain();
+            o.type = type;
+            o.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            o.connect(g); g.connect(ac.destination);
+            o.start(t); o.stop(t + dur + 0.05);
+        }
+        const SFX = {
+            tap: () => note(660, 0, 0.09, 'triangle'),
+            question: () => { note(392, 0, 0.12, 'sine', 0.1); note(587, 0.08, 0.16, 'sine', 0.1); },
+            tick: () => note(880, 0, 0.05, 'square', 0.05),
+            beep: () => note(520, 0, 0.12, 'sine', 0.12),
+            timeup: () => note(150, 0, 0.35, 'sawtooth', 0.09),
+            correct: () => { note(784, 0, 0.14, 'sine'); note(1047, 0.12, 0.28, 'sine'); },
+            wrong: () => { note(260, 0, 0.14, 'triangle', 0.14); note(190, 0.13, 0.3, 'triangle', 0.14); },
+            none: () => note(300, 0, 0.2, 'sine', 0.08),
+            fanfare: () => { [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.12, 0.25, 'triangle', 0.12)); },
+            win: () => { note(1047, 0.5, 0.2, 'triangle', 0.12); note(1319, 0.65, 0.2, 'triangle', 0.12); note(1568, 0.8, 0.45, 'triangle', 0.12); },
+        };
+        function sfx(name) {
+            if (musicMuted || !ac || ac.state !== 'running') return;
+            try { SFX[name](); } catch (e) {}
+        }
+
         function playEndMusic() {
             const url = s && s.state === 'finished' && s.session ? s.session.end_music_url : null;
             if (!url || endPlayed) return;
@@ -199,6 +252,9 @@
             } catch (e) { poll = setTimeout(load, 5000); return; }
             const nextDeadline = performance.now() + (s.ends_at_ms ? s.ends_at_ms - (Date.now() + clockOffset) : (s.remaining_ms || 0));
             const nextKey = s.state + ':' + s.position;
+            const phaseChanged = nextKey !== phaseKey;
+            primed = phaseKey !== '';
+            if (phaseChanged && primed && s.state === 'question' && s.joined) sfx('question');
             if (nextKey !== phaseKey || Math.abs(nextDeadline - deadline) > 250) {
                 phaseKey = nextKey;
                 deadline = nextDeadline;
@@ -209,6 +265,14 @@
             timeUp = s.state === 'question' && (s.remaining_ms || 0) <= 0;
             if (s.state === 'question') { if (s.my_choice !== undefined && s.my_choice !== null) picked[s.position] = s.my_choice; }
             if (s.state === 'results' && s.my_answer) picked[s.position] = s.my_answer.choice;
+            if (s.state === 'results' && s.revealed && resultSoundedFor !== s.position) {
+                resultSoundedFor = s.position;
+                if (primed && s.joined) sfx(s.my_answer ? (s.my_answer.points > 0 ? 'correct' : 'wrong') : 'none');
+            }
+            if (s.state === 'finished' && s.revealed && !finishSounded) {
+                finishSounded = true;
+                if (primed && s.joined) { sfx('fanfare'); if (s.me && s.me.rank <= 3) sfx('win'); }
+            }
             render();
             schedule();
         }
@@ -237,7 +301,15 @@
             timerBox.classList.toggle('hidden', !on);
             if (!on) return;
             timerLabel.textContent = label;
-            lastSecs = Math.min(lastSecs, Math.max(0, Math.ceil(left / 1000)));
+            const secs = Math.max(0, Math.ceil(left / 1000));
+            const tickKey = phaseKey + ':' + secs;
+            if (tickKey !== lastTick) {
+                lastTick = tickKey;
+                const answered = picked[s.position] !== undefined && picked[s.position] !== null;
+                if (s.state === 'question' && s.joined && !answered && secs >= 1 && secs <= 5) sfx('tick');
+                else if (s.state === 'lobby' && s.joined && secs >= 1 && secs <= 3) sfx('beep');
+            }
+            lastSecs = Math.min(lastSecs, secs);
             const text = fmt(lastSecs * 1000);
             if (text !== lastText) { lastText = text; clock.textContent = text; }
             if (total > 0) { bar.parentElement.classList.remove('hidden'); bar.style.width = Math.max(0, Math.min(100, left / total * 100)) + '%'; bar.classList.toggle('from-rose-500', left < 10000 && s.state === 'question'); bar.classList.toggle('to-orange-500', left < 10000 && s.state === 'question'); }
@@ -247,6 +319,7 @@
         function lockTimeUp() {
             body.querySelectorAll('button.qc-opt').forEach(b => b.disabled = true);
             if (!picked[s.position] && picked[s.position] !== 0) {
+                if (timeUpSoundedFor !== s.position) { timeUpSoundedFor = s.position; sfx('timeup'); }
                 status.textContent = "Time's up";
                 if (!body.querySelector('[data-timeup]')) { const n = withIcon('p', 'hourglass', 18, 'flex items-center gap-2 text-sm font-semibold text-amber-600'); n.dataset.timeup = '1'; n.append(el('span', "Time's up — counting answers…")); body.append(n); }
             }
@@ -380,6 +453,7 @@
         async function send(position, choice) {
             if (picked[position] !== undefined || timeUp) return;
             picked[position] = choice;
+            sfx('tap');
             shownKey = ''; render();
             let j = {}, ok = false;
             try {
@@ -409,6 +483,7 @@
         };
 
         clockIcon.innerHTML = icon('clock', 26);
+        paintSoundBtn();
         const frame = () => { tick(); requestAnimationFrame(frame); };
         requestAnimationFrame(frame);
         setInterval(() => { if (document.hidden) tick(); }, 500);

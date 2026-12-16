@@ -7,6 +7,7 @@ use App\Filament\Resources\Games\Pages\ListGames;
 use App\Filament\Resources\Rounds\Pages\ListRounds;
 use App\Filament\Resources\ScheduleEntries\Pages\ListScheduleEntries;
 use App\Filament\Resources\Scores\Pages\ListScores;
+use App\Filament\Resources\Scores\ScoreResource;
 use App\Models\Game;
 use App\Models\GameAdmin;
 use App\Models\Round;
@@ -56,6 +57,55 @@ it('shows a game admin only the scores of their own games', function () {
     Livewire::test(ListScores::class)
         ->assertCanSeeTableRecords([$myScore])
         ->assertCanNotSeeTableRecords([$otherScore]);
+});
+
+it('filters scores by game and round', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    $game = Game::factory()->create();
+    $roundA = Round::factory()->for($game)->create();
+    $roundB = Round::factory()->for($game)->create();
+    $inA = Score::factory()->for($roundA)->create();
+    $inB = Score::factory()->for($roundB)->create();
+    $otherGame = Score::factory()->for(Round::factory())->create();
+
+    Livewire::test(ListScores::class)
+        ->filterTable('game_round', ['game' => $game->id])
+        ->assertCanSeeTableRecords([$inA, $inB])
+        ->assertCanNotSeeTableRecords([$otherGame])
+        ->filterTable('game_round', ['game' => $game->id, 'round' => $roundB->id])
+        ->assertCanSeeTableRecords([$inB])
+        ->assertCanNotSeeTableRecords([$inA, $otherGame]);
+});
+
+it('only offers rounds of games the admin may moderate', function () {
+    $admin = adminUser();
+    $mine = Game::factory()->create();
+    $theirs = Game::factory()->create();
+    grantGame($admin, $mine, GamePermission::Entries);
+    $myRound = Round::factory()->for($mine)->create();
+    $theirRound = Round::factory()->for($theirs)->create();
+
+    $this->actingAs($admin);
+
+    $options = ScoreResource::roundOptions($mine->id, 'UTC');
+
+    expect(array_keys($options))->toBe([$myRound->id])
+        ->and(ScoreResource::roundOptions($theirs->id, 'UTC'))->toBe([])
+        ->and(ScoreResource::roundOptions(null, 'UTC'))->toBe([])
+        ->and($theirRound->id)->not->toBeIn(array_keys($options));
+});
+
+it('searches scores by flag reason', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    $flagged = Score::factory()->create(['flagged' => true, 'flag_reason' => 'Suspected bot']);
+    $clean = Score::factory()->create();
+
+    Livewire::test(ListScores::class)
+        ->searchTable('Suspected bot')
+        ->assertCanSeeTableRecords([$flagged])
+        ->assertCanNotSeeTableRecords([$clean]);
 });
 
 it('hides moderation from an admin with reports-only rights', function () {
@@ -187,7 +237,7 @@ it('re-adds only the missing built-in games and leaves existing ones untouched',
         ->assertNotified();
 
     expect(Game::query()->where('slug', 'name-search')->exists())->toBeTrue()
-        ->and(Game::query()->count())->toBe(count(\Database\Seeders\GamesSeeder::definitions()))
+        ->and(Game::query()->count())->toBe(count(Database\Seeders\GamesSeeder::definitions()))
         ->and(Game::query()->where('slug', 'word-search')->value('attempts_per_round'))->toBe(3);
 });
 

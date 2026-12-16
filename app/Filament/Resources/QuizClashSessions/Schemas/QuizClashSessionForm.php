@@ -32,7 +32,6 @@ class QuizClashSessionForm
                         ->required()
                         ->helperText('The lobby opens 5 minutes earlier. The game takes about 10 minutes.')
                         ->rule(fn (?QuizClashSession $record): Closure => self::noOverlap($record)),
-                    TextInput::make('max_players')->numeric()->required()->default(100)->minValue(2)->maxValue(100),
                     FileUpload::make('music_path')
                         ->label('Lobby music')
                         ->disk('public')
@@ -47,6 +46,7 @@ class QuizClashSessionForm
                         ->acceptedFileTypes(['audio/mpeg', 'audio/mp3'])
                         ->maxSize(7168)
                         ->helperText('Optional. MP3 only, up to 7 MB. Plays once when the final leaderboard appears.'),
+                    TextInput::make('max_players')->numeric()->required()->default(100)->minValue(2)->maxValue(100),
                 ]),
 
             Section::make('Questions')
@@ -94,7 +94,7 @@ class QuizClashSessionForm
     /**
      * A game occupies its lobby (5 min before) through its end plus a short linger.
      */
-    private static function noOverlap(?QuizClashSession $record): Closure
+    public static function noOverlap(?QuizClashSession $record): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($record): void {
             $start = Carbon::parse($value);

@@ -236,6 +236,37 @@ it('lets an admin schedule a game and rejects an overlapping one', function () {
         ->assertHasFormErrors(['starts_at']);
 });
 
+it('duplicates a game with its questions and shared music, changing only title and start time', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    $this->session->update(['music_path' => 'quiz-clash-music/theme.mp3', 'end_music_path' => 'quiz-clash-music/end.mp3', 'max_players' => 40]);
+    $newStart = $this->start->copy()->addHours(2);
+
+    Livewire::test(ListQuizClashSessions::class)
+        ->callTableAction('duplicate', $this->session, ['title' => 'Second clash', 'starts_at' => $newStart])
+        ->assertHasNoTableActionErrors();
+
+    $copy = QuizClashSession::where('title', 'Second clash')->firstOrFail();
+    expect($copy->status)->toBe(QuizClashStatus::Scheduled)
+        ->and($copy->music_path)->toBe('quiz-clash-music/theme.mp3')
+        ->and($copy->end_music_path)->toBe('quiz-clash-music/end.mp3')
+        ->and($copy->max_players)->toBe(40)
+        ->and($copy->questions)->toHaveCount(QuizClashSession::QUESTION_COUNT)
+        ->and($copy->questions->pluck('question')->all())->toBe($this->session->questions->pluck('question')->all())
+        ->and($copy->players)->toHaveCount(0);
+});
+
+it('rejects duplicating a game onto an overlapping start time', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    Livewire::test(ListQuizClashSessions::class)
+        ->callTableAction('duplicate', $this->session, ['title' => 'Clash again', 'starts_at' => $this->start->copy()->addMinutes(2)])
+        ->assertHasTableActionErrors(['starts_at']);
+
+    expect(QuizClashSession::count())->toBe(1);
+});
+
 it('exposes the lobby music url only when the file exists', function () {
     Storage::fake('public');
     $user = User::factory()->approved()->create();

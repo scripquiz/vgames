@@ -11,13 +11,17 @@ use App\Services\RoundRanker;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\Indicator;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -55,6 +59,25 @@ class ScoreResource extends Resource
         Notification::make()->success()->title($message)->send();
     }
 
+    /**
+     * Rounds of one game the admin may moderate, newest first, labelled by start time.
+     *
+     * @return array<int, string>
+     */
+    public static function roundOptions(mixed $gameId, string $timezone): array
+    {
+        if (blank($gameId) || ! array_key_exists((int) $gameId, GameScope::options(GamePermission::Entries))) {
+            return [];
+        }
+
+        return Round::query()
+            ->where('game_id', $gameId)
+            ->orderByDesc('starts_at')
+            ->get(['id', 'starts_at'])
+            ->mapWithKeys(fn (Round $round): array => [$round->id => $round->starts_at->timezone($timezone)->format('d M Y H:i')])
+            ->all();
+    }
+
     public static function table(Table $table): Table
     {
         $tz = config('vgames.site_timezone');
@@ -85,6 +108,7 @@ class ScoreResource extends Resource
                 TextColumn::make('flag_reason')
                     ->label('Reason')
                     ->limit(40)
+                    ->searchable()
                     ->placeholder('—')
                     ->toggleable(),
                 TextColumn::make('created_at')
@@ -94,12 +118,46 @@ class ScoreResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('game')
-                    ->label('Game')
-                    ->options(fn (): array => GameScope::options(GamePermission::Entries))
-                    ->query(fn (Builder $q, array $data) => filled($data['value'] ?? null)
-                        ? $q->whereHas('round', fn (Builder $r) => $r->where('game_id', $data['value']))
-                        : $q),
+                Filter::make('game_round')
+                    ->schema([
+                        Select::make('game')
+                            ->label('Game')
+                            ->options(fn (): array => GameScope::options(GamePermission::Entries))
+                            ->live()
+                            ->afterStateUpdated(fn (Set $set) => $set('round', null)),
+                        Select::make('round')
+                            ->label('Round')
+                            ->placeholder(fn (Get $get): string => filled($get('game')) ? 'All rounds' : 'Pick a game first')
+                            ->disabled(fn (Get $get): bool => blank($get('game')))
+                            ->options(fn (Get $get): array => static::roundOptions($get('game'), $tz)),
+                    ])
+                    ->columns(2)
+                    ->query(function (Builder $query, array $data): Builder {
+                        if (filled($data['game'] ?? null)) {
+                            $query->whereHas('round', fn (Builder $round) => $round->where('game_id', $data['game']));
+                        }
+
+                        if (filled($data['round'] ?? null)) {
+                            $query->where('round_id', $data['round']);
+                        }
+
+                        return $query;
+                    })
+                    ->indicateUsing(function (array $data) use ($tz): array {
+                        $indicators = [];
+
+                        if (filled($data['game'] ?? null)) {
+                            $indicators[] = Indicator::make('Game: '.(GameScope::options(GamePermission::Entries)[$data['game']] ?? $data['game']))
+                                ->removeField('game');
+                        }
+
+                        if (filled($data['round'] ?? null)) {
+                            $indicators[] = Indicator::make('Round: '.(static::roundOptions($data['game'] ?? null, $tz)[$data['round']] ?? $data['round']))
+                                ->removeField('round');
+                        }
+
+                        return $indicators;
+                    }),
                 TernaryFilter::make('flagged'),
                 TernaryFilter::make('verified'),
             ])

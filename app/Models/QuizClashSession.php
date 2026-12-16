@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -90,6 +91,28 @@ class QuizClashSession extends Model
         }
 
         return Storage::disk('public')->url($path);
+    }
+
+    /**
+     * Copies the settings, music paths (shared files) and questions into a new
+     * scheduled game. Players, answers and results are not copied.
+     */
+    public function duplicate(string $title, Carbon|string $startsAt): self
+    {
+        return DB::transaction(function () use ($title, $startsAt): self {
+            $copy = self::create([
+                ...$this->only(['max_players', 'question_seconds', 'result_seconds', 'music_path', 'end_music_path']),
+                'title' => $title,
+                'starts_at' => $startsAt,
+                'status' => QuizClashStatus::Scheduled,
+            ]);
+
+            foreach ($this->questions as $question) {
+                $copy->questions()->create($question->only(['position', 'question', 'options', 'correct_index', 'explanation']));
+            }
+
+            return $copy;
+        });
     }
 
     public function lobbyOpensAt(): Carbon

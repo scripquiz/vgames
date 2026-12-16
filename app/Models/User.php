@@ -58,6 +58,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     protected $attributes = [
         'status' => 'pending',
         'whatsapp_opt_in' => false,
+        'must_change_password' => false,
     ];
 
     public function approver(): BelongsTo

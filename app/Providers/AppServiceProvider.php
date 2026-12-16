@@ -3,11 +3,13 @@
 namespace App\Providers;
 
 use App\Enums\Role;
+use App\Listeners\SkipInternalMailDomains;
 use App\Models\User;
 use App\Observers\UserObserver;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -40,6 +42,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Record logins from both the player site and the admin panel without
         // writing an activity-log entry or touching updated_at.
+        Event::listen(MessageSending::class, SkipInternalMailDomains::class);
+
         Event::listen(Login::class, function (Login $event) {
             if ($event->user instanceof User) {
                 User::withoutTimestamps(fn () => $event->user->newQuery()

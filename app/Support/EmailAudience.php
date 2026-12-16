@@ -53,9 +53,15 @@ class EmailAudience
      */
     public static function deliverable(string $audience, array $userIds = [], ?string $countryCode = null): Builder
     {
-        return self::matching($audience, $userIds, $countryCode)
+        $query = self::matching($audience, $userIds, $countryCode)
             ->whereNotNull('email_verified_at')
             ->whereNotIn('status', [UserStatus::Banned->value, UserStatus::Rejected->value]);
+
+        foreach ((array) config('vgames.no_mail_domains', []) as $domain) {
+            $query->where('email', 'not like', '%@'.$domain);
+        }
+
+        return $query;
     }
 
     /**

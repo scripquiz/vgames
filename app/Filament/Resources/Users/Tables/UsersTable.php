@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Users\Tables;
 
 use App\Actions\ErasePlayer;
+use App\Enums\NoteReason;
 use App\Enums\Permission;
 use App\Enums\UserStatus;
 use App\Filament\Resources\Users\UserResource;
@@ -16,7 +17,10 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -26,7 +30,9 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 class UsersTable
 {
@@ -50,6 +56,13 @@ class UsersTable
                 IconColumn::make('email_verified_at')->label('Verified')
                     ->boolean()
                     ->getStateUsing(fn (User $record): bool => $record->email_verified_at !== null),
+                TextColumn::make('admin_note')->label('Note')
+                    ->searchable()
+                    ->limit(40)
+                    ->tooltip(fn (User $record): ?string => $record->admin_note)
+                    ->description(fn (User $record): ?string => $record->note_reason ? NoteReason::tryFrom($record->note_reason)?->label() : null)
+                    ->placeholder('—')
+                    ->toggleable(),
                 TextColumn::make('created_at')->label('Registered')->dateTime(timezone: $tz)->suffix(' IST')->sortable(),
                 TextColumn::make('last_login_at')->label('Last login')->dateTime(timezone: $tz)->suffix(' IST')->sortable()->placeholder('Never')
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -57,6 +70,12 @@ class UsersTable
             ->filters([
                 SelectFilter::make('status')->options(UserStatus::options()),
                 TernaryFilter::make('email_verified_at')->label('Email verified')->nullable(),
+                TernaryFilter::make('has_note')->label('Has note')
+                    ->queries(
+                        true: fn ($query) => $query->whereNotNull('admin_note'),
+                        false: fn ($query) => $query->whereNull('admin_note'),
+                        blank: fn ($query) => $query,
+                    ),
                 TrashedFilter::make(),
             ])
             ->recordActions([
@@ -65,6 +84,7 @@ class UsersTable
                     self::renameAction(),
                     self::emailVerificationAction(),
                     self::sendVerificationEmailAction(),
+                    self::setPasswordAction(),
                     self::statusAction('reject', 'Reject', UserStatus::Rejected, Heroicon::OutlinedXCircle, 'gray', Permission::UsersApprove),
                     self::statusAction('ban', 'Ban', UserStatus::Banned, Heroicon::OutlinedNoSymbol, 'danger', Permission::UsersManage),
                     self::statusAction('reinstate', 'Reinstate', UserStatus::Approved, Heroicon::OutlinedArrowUturnLeft, 'success', Permission::UsersManage)
@@ -152,7 +172,11 @@ class UsersTable
             ->modalDescription(fn (User $record): string => $record->hasVerifiedEmail()
                 ? 'Approving lets this player appear on leaderboards under the name below.'
                 : 'This player has not verified their email. As a super admin you can approve anyway, which also marks their email as verified.')
-            ->fillForm(fn (User $record): array => ['leaderboard_name' => $record->leaderboard_name])
+            ->fillForm(fn (User $record): array => [
+                'leaderboard_name' => $record->leaderboard_name,
+                'note_reason' => $record->note_reason ?? (self::isInternalEmail($record->email) ? NoteReason::NoEmail->value : null),
+                'admin_note' => $record->admin_note,
+            ])
             ->schema(fn (User $record): array => [
                 TextInput::make('leaderboard_name')
                     ->label('Leaderboard name')
@@ -160,6 +184,11 @@ class UsersTable
                     ->maxLength(30)
                     ->rules([new LeaderboardName($record->id)])
                     ->helperText('3–30 letters, numbers, spaces, dots, dashes or underscores. Must be unique.'),
+                Select::make('note_reason')->label('Reason (optional)')
+                    ->options(NoteReason::options()),
+                Textarea::make('admin_note')->label('Admin note (optional)')
+                    ->maxLength(1000)
+                    ->rows(3),
             ])
             ->action(function (User $record, array $data): void {
                 if (! $record->hasVerifiedEmail() && ! auth()->user()?->isSuperAdmin()) {
@@ -177,9 +206,74 @@ class UsersTable
                     'status' => UserStatus::Approved,
                     'approved_by' => auth()->id(),
                     'approved_at' => now(),
+                    'note_reason' => filled($data['note_reason'] ?? null) ? $data['note_reason'] : $record->note_reason,
+                    'admin_note' => filled($data['admin_note'] ?? null) ? trim($data['admin_note']) : $record->admin_note,
                 ])->save();
 
                 Notification::make()->success()->title("{$record->full_name} approved")->send();
+            });
+    }
+
+    private static function isInternalEmail(string $email): bool
+    {
+        return Str::of($email)->lower()->endsWith(
+            collect((array) config('vgames.no_mail_domains', []))->map(fn (string $domain): string => '@'.strtolower($domain))->all()
+        );
+    }
+
+    /**
+     * Super admins can set a password for a player and pass it on by hand (e.g. WhatsApp).
+     */
+    private static function setPasswordAction(): Action
+    {
+        return Action::make('setPassword')
+            ->label('Set password')
+            ->icon(Heroicon::OutlinedKey)
+            ->color('warning')
+            ->visible(fn (User $record): bool => ! $record->trashed() && (bool) auth()->user()?->isSuperAdmin())
+            ->modalDescription('The player must change this password after signing in. No email is sent; the password is shown once so you can share it.')
+            ->fillForm(['generate' => true])
+            ->schema([
+                Toggle::make('generate')->label('Generate a random password')->live(),
+                TextInput::make('password')->label('Password')
+                    ->password()
+                    ->revealable()
+                    ->minLength(8)
+                    ->maxLength(100)
+                    ->visible(fn (callable $get): bool => ! $get('generate'))
+                    ->required(fn (callable $get): bool => ! $get('generate')),
+                Textarea::make('reason')->label('Reason')
+                    ->required()
+                    ->maxLength(500)
+                    ->rows(2),
+            ])
+            ->action(function (User $record, array $data): void {
+                if (! auth()->user()?->isSuperAdmin()) {
+                    return;
+                }
+
+                $plain = ($data['generate'] ?? false) ? Str::password(12, symbols: false) : $data['password'];
+                $reason = trim($data['reason']);
+                $entry = '['.now()->timezone(config('vgames.site_timezone'))->format('Y-m-d').'] Password set by admin: '.$reason;
+
+                $record->forceFill([
+                    'password' => $plain,
+                    'must_change_password' => true,
+                    'remember_token' => Str::random(60),
+                    'note_reason' => $record->note_reason ?? NoteReason::ForgotPassword->value,
+                    'admin_note' => trim(($record->admin_note ? $record->admin_note."\n" : '').$entry),
+                ])->save();
+
+                if (config('session.driver') === 'database') {
+                    DB::table(config('session.table', 'sessions'))->where('user_id', $record->id)->delete();
+                }
+
+                activity('users')->performedOn($record)->causedBy(auth()->user())->log('Password set by admin');
+
+                Notification::make()->success()->persistent()
+                    ->title("Password set for {$record->full_name}")
+                    ->body("Login: {$record->email} — Password: {$plain} — shown once, copy it now.")
+                    ->send();
             });
     }
 

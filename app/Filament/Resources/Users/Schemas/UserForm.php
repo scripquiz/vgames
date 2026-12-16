@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\Schemas;
 
+use App\Enums\NoteReason;
 use App\Enums\Permission;
 use App\Enums\UserStatus;
 use App\Models\User;
@@ -9,6 +10,7 @@ use App\Rules\LeaderboardName;
 use App\Support\Countries;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -54,6 +56,18 @@ class UserForm
                             ->options(UserStatus::options())
                             ->required()
                             ->disabled(fn (?User $record): bool => $record?->id === auth()->id()),
+                    ]),
+
+                Section::make('Admin notes')
+                    ->description('Visible to admins only.')
+                    ->columns(2)
+                    ->schema([
+                        Select::make('note_reason')->label('Reason')
+                            ->options(NoteReason::options()),
+                        Textarea::make('admin_note')->label('Note')
+                            ->maxLength(1000)
+                            ->rows(3)
+                            ->columnSpanFull(),
                     ]),
 
                 Section::make('Admin access')

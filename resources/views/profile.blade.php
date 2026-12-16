@@ -8,6 +8,12 @@
             <p class="eyebrow">Your profile</p>
             <h1 class="mt-2 text-3xl font-extrabold text-slate-900">Hi, {{ $user->full_name }}</h1>
 
+            @if (session('password_notice') || $user->must_change_password)
+                <p class="notice mt-5 border-amber-200 bg-amber-50/80 text-amber-900">
+                    Your password was set by an administrator. Please choose a new password below to continue.
+                </p>
+            @endif
+
             @if ($status === \App\Enums\UserStatus::Approved)
                 <p class="notice mt-5 border-emerald-200 bg-emerald-50/80 text-emerald-900">
                     Your account is approved. Your leaderboard name is

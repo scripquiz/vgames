@@ -51,6 +51,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'status' => UserStatus::class,
             'approved_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'must_change_password' => 'boolean',
         ];
     }
 
@@ -171,7 +172,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['full_name', 'email', 'mobile_e164', 'country_code', 'whatsapp_opt_in', 'leaderboard_name', 'status', 'approved_by', 'deleted_at'])
+            ->logOnly(['full_name', 'email', 'mobile_e164', 'country_code', 'whatsapp_opt_in', 'leaderboard_name', 'status', 'approved_by', 'deleted_at', 'admin_note', 'note_reason', 'must_change_password'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
             ->useLogName('users');

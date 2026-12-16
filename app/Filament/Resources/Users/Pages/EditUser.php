@@ -44,6 +44,8 @@ class EditUser extends EditRecord
 
         $record->fill($data);
         $record->leaderboard_name = $leaderboardName;
+        $record->admin_note = filled($data['admin_note'] ?? null) ? trim($data['admin_note']) : null;
+        $record->note_reason = filled($data['note_reason'] ?? null) ? $data['note_reason'] : null;
 
         if ($record->status !== $status) {
             $record->status = $status;

@@ -61,4 +61,8 @@ return [
         'gandu', 'lund', 'randi', 'harami', 'kamina', 'chod', 'lauda', 'loda',
     ],
 
+    /*
+     | Recipient domains that never receive mail (internal placeholder addresses).
+     */
+    'no_mail_domains' => ['vvlm.in'],
 ];

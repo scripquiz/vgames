@@ -2,18 +2,65 @@
     "id": "disciples",
     "title": "The Twelve Disciples",
     "pairs": [
-        { "name": "Peter", "image": "peter.webp" },
-        { "name": "Andrew", "image": "andrew.webp" },
-        { "name": "James (son of Zebedee)", "image": "james-zebedee.webp" },
-        { "name": "John", "image": "john.webp" },
-        { "name": "Philip", "image": "philip.webp" },
-        { "name": "Bartholomew", "image": "bartholomew.webp" },
-        { "name": "Matthew", "image": "matthew.webp" },
-        { "name": "Thomas", "image": "thomas.webp" },
-        { "name": "James (son of Alphaeus)", "image": "james-alphaeus.webp" },
-        { "name": "Thaddaeus", "image": "thaddeus.webp" },
-        { "name": "Simon the Zealot", "image": "simon.webp" },
-        { "name": "Judas Iscariot", "image": "judas.webp" }
-    ],
-    "trap": { "name": "Thirty pieces of silver", "emoji": "💰" }
+        {
+            "name": "Peter",
+            "image": "peter.webp",
+            "fact": "The rock; first to declare Jesus the Christ."
+        },
+        {
+            "name": "Andrew",
+            "image": "andrew.webp",
+            "fact": "Peter's brother, a fisherman who brought others to Jesus."
+        },
+        {
+            "name": "James (son of Zebedee)",
+            "image": "james-zebedee.webp",
+            "fact": "Brother of John, one of the inner three."
+        },
+        {
+            "name": "John",
+            "image": "john.webp",
+            "fact": "The beloved disciple who wrote the fourth Gospel."
+        },
+        {
+            "name": "Philip",
+            "image": "philip.webp",
+            "fact": "From Bethsaida; he brought Nathanael to Jesus."
+        },
+        {
+            "name": "Bartholomew",
+            "image": "bartholomew.webp",
+            "fact": "Often identified with Nathanael."
+        },
+        {
+            "name": "Matthew",
+            "image": "matthew.webp",
+            "fact": "A tax collector who became a Gospel writer."
+        },
+        {
+            "name": "Thomas",
+            "image": "thomas.webp",
+            "fact": "Doubted, then said \"My Lord and my God!\""
+        },
+        {
+            "name": "James (son of Alphaeus)",
+            "image": "james-alphaeus.webp",
+            "fact": "Known as James the Less."
+        },
+        {
+            "name": "Thaddaeus",
+            "image": "thaddeus.webp",
+            "fact": "Also called Judas, son of James."
+        },
+        {
+            "name": "Simon the Zealot",
+            "image": "simon.webp",
+            "fact": "Once a member of the Zealot movement."
+        },
+        {
+            "name": "Judas Iscariot",
+            "image": "judas.webp",
+            "fact": "The treasurer who betrayed Jesus."
+        }
+    ]
 }

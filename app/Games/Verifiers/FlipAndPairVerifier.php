@@ -13,8 +13,14 @@ class FlipAndPairVerifier implements Verifier
 {
     public const PAIR_COUNT = 12;
 
-    /** Card id of the single unpaired trap card. Keep in step with index.js. */
-    public const TRAP_ID = 12;
+    /** Golden pair bonus parts. Keep in step with index.js. */
+    public const GOLDEN_BASE = 100;
+
+    public const GOLDEN_SPEED_MAX = 100;
+
+    public const GOLDEN_SPEED_DECAY = 8;
+
+    public const GOLDEN_STREAK_STEP = 25;
 
     /** Fastest believable time per matched pair. */
     public const MIN_MS_PER_MATCH = 1500;
@@ -59,7 +65,8 @@ class FlipAndPairVerifier implements Verifier
         }
 
         $matched = [];
-        $trapSeen = false;
+        $goldenBonus = 0;
+        $golden = $this->goldenPair((string) $round->seed, $layoutSeed);
         $pairs = 0;
         $streak = 0;
         $comboBonus = 0;
@@ -82,7 +89,7 @@ class FlipAndPairVerifier implements Verifier
             }
             $prevT = $t;
 
-            if (! is_array($cards) || ! in_array(count($cards), [1, 2], true)) {
+            if (! is_array($cards) || count($cards) !== 2) {
                 return VerificationResult::flag("{$label} has no valid cards.");
             }
             foreach ($cards as $card) {
@@ -91,21 +98,8 @@ class FlipAndPairVerifier implements Verifier
                 }
             }
 
-            if (count($cards) === 1) {
-                if ($deck[$cards[0]] !== self::TRAP_ID) {
-                    return VerificationResult::flag("{$label} is a single flip of a non-trap card.");
-                }
-                if ($trapSeen) {
-                    return VerificationResult::flag("{$label} flips the trap twice.");
-                }
-                $trapSeen = true;
-                $streak = 0;
-
-                continue;
-            }
-
             [$a, $b] = $cards;
-            if ($a === $b || $deck[$a] === self::TRAP_ID || $deck[$b] === self::TRAP_ID) {
+            if ($a === $b) {
                 return VerificationResult::flag("{$label} is not a valid pair attempt.");
             }
             if (isset($matched[$a]) || isset($matched[$b])) {
@@ -117,6 +111,9 @@ class FlipAndPairVerifier implements Verifier
                 $pairs++;
                 $streak++;
                 $comboBonus += 25 * ($streak - 1);
+                if ($deck[$a] === $golden) {
+                    $goldenBonus = self::goldenBonus($i + 1, $streak);
+                }
             } else {
                 $misses++;
                 $streak = 0;
@@ -132,8 +129,8 @@ class FlipAndPairVerifier implements Verifier
             $finishMs = max($finishMs, $elapsedMs - self::NETWORK_ALLOWANCE_MS);
         }
 
-        $claimable = self::points($pairs, $comboBonus, $misses, $trapSeen, $finishMs, $timeLimitMs);
-        if ($score > self::points($pairs, $comboBonus, $misses, $trapSeen, 0, $timeLimitMs)) {
+        $claimable = self::points($pairs, $comboBonus, $misses, $goldenBonus, $finishMs, $timeLimitMs);
+        if ($score > self::points($pairs, $comboBonus, $misses, $goldenBonus, 0, $timeLimitMs)) {
             return VerificationResult::flag("Claimed {$score} points but the moves earn at most {$claimable}.");
         }
 
@@ -165,7 +162,6 @@ class FlipAndPairVerifier implements Verifier
             $deck[] = $id;
             $deck[] = $id;
         }
-        $deck[] = self::TRAP_ID;
 
         $this->seedRng(($layoutSeed !== null && $layoutSeed !== '' ? $layoutSeed : $seed).':deck');
         $n = count($deck);
@@ -178,11 +174,32 @@ class FlipAndPairVerifier implements Verifier
     }
 
     /**
+     * The pair id worth the golden bonus. Mirrors goldenPairFor() in index.js.
+     */
+    public function goldenPair(string $seed, ?string $layoutSeed = null): int
+    {
+        $this->seedRng(($layoutSeed !== null && $layoutSeed !== '' ? $layoutSeed : $seed).':gold');
+
+        return $this->int(self::PAIR_COUNT);
+    }
+
+    /**
+     * Golden pair bonus for a match made on the given move number (1-based) with the given streak length.
+     * Mirrors goldenBonusFor() in index.js.
+     */
+    public static function goldenBonus(int $moveNumber, int $streak): int
+    {
+        $speed = max(0, self::GOLDEN_SPEED_MAX - self::GOLDEN_SPEED_DECAY * ($moveNumber - 1));
+
+        return self::GOLDEN_BASE + $speed + self::GOLDEN_STREAK_STEP * $streak;
+    }
+
+    /**
      * Mirrors breakdownFor() and scoreFor() in index.js.
      */
-    public static function points(int $pairs, int $comboBonus, int $misses, bool $trapHit, int $finishMs, int $limitMs): int
+    public static function points(int $pairs, int $comboBonus, int $misses, int $goldenBonus, int $finishMs, int $limitMs): int
     {
-        $points = $pairs * 100 + $comboBonus - ($trapHit ? 100 : 0);
+        $points = $pairs * 100 + $comboBonus + $goldenBonus;
 
         if ($pairs === self::PAIR_COUNT) {
             $points += intdiv(max(0, $limitMs - $finishMs), 1000) * 2;

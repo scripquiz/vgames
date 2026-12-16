@@ -11,16 +11,19 @@ const images = import.meta.glob('./sets/*/*.webp', { eager: true, query: '?url',
 const imageUrl = (file) => images[`./sets/${SET_ID}/${file}`];
 
 const PAIR_COUNT = cardSet.pairs.length;
-const TRAP_ID = PAIR_COUNT;
-const COLS = 5;
+const COLS = 4;
+const GOLDEN_BASE = 100;
+const GOLDEN_SPEED_MAX = 100;
+const GOLDEN_SPEED_DECAY = 8;
+const GOLDEN_STREAK_STEP = 25;
+const URGENT_MS = 30000;
 const MUTE_KEY = 'vgames.flip-and-pair.muted';
 const LOCK_MATCH_MS = 400;
-const LOCK_TRAP_MS = 700;
 const LOCK_MISS_MS = 950;
 
 export const rules = [
     'Flip two cards at a time to find the matching pairs.',
-    `Avoid the ${cardSet.trap.name.toLowerCase()} card: it costs 100 points.`,
+    'One hidden pair is golden: find it early and on a streak for a bigger bonus (100 to 300 points).',
 ];
 
 let state = null;
@@ -39,11 +42,10 @@ function h(tag, className, text) {
     return node;
 }
 
-/** Card ids in board order: every pair twice plus the trap once, shuffled. Mirrored by FlipAndPairVerifier::deck(). */
+/** Card ids in board order: every pair twice, shuffled. Mirrored by FlipAndPairVerifier::deck(). */
 export function buildDeck(layoutSeed) {
     const deck = [];
     for (let id = 0; id < PAIR_COUNT; id++) deck.push(id, id);
-    deck.push(TRAP_ID);
     const rng = createRng(`${layoutSeed}:deck`);
     for (let i = 0; i < deck.length; i++) {
         const j = i + rng.int(deck.length - i);
@@ -52,21 +54,35 @@ export function buildDeck(layoutSeed) {
     return deck;
 }
 
+/** The pair id that earns the golden bonus. Mirrored by FlipAndPairVerifier::goldenPair(). */
+export function goldenPairFor(layoutSeed) {
+    return createRng(`${layoutSeed}:gold`).int(PAIR_COUNT);
+}
+
+/**
+ * Golden pair bonus: base, plus a speed part that shrinks with the move number, plus a step per streak match.
+ * Mirrored by FlipAndPairVerifier::goldenBonus().
+ */
+export function goldenBonusFor(moveNumber, streak) {
+    const speed = Math.max(0, GOLDEN_SPEED_MAX - GOLDEN_SPEED_DECAY * (moveNumber - 1));
+    return GOLDEN_BASE + speed + GOLDEN_STREAK_STEP * streak;
+}
+
 /** Score parts. Mirrored by FlipAndPairVerifier::breakdown(). */
-export function breakdownFor({ pairs, comboBonus, misses, trapHit, finishMs, limitMs }) {
+export function breakdownFor({ pairs, comboBonus, misses, goldenBonus, finishMs, limitMs }) {
     const complete = pairs === PAIR_COUNT;
     return {
         pairs: pairs * 100,
         combo: comboBonus,
         time: complete ? Math.floor(Math.max(0, limitMs - finishMs) / 1000) * 2 : 0,
         accuracy: complete ? Math.max(0, 20 - misses) * 10 : 0,
-        trap: trapHit ? -100 : 0,
+        golden: goldenBonus,
     };
 }
 
 export function scoreFor(input) {
     const b = breakdownFor(input);
-    return Math.max(0, b.pairs + b.combo + b.time + b.accuracy + b.trap);
+    return Math.max(0, b.pairs + b.combo + b.time + b.accuracy + b.golden);
 }
 
 export function init(el, ctx) {
@@ -76,9 +92,10 @@ export function init(el, ctx) {
     const layoutSeed = ctx.mode === 'practice' ? randomSeed() : ctx.layoutSeed || seed;
     const timeLimitMs = (Number(ctx.config?.time_limit) || 300) * 1000;
     const deck = buildDeck(layoutSeed);
+    const goldenId = goldenPairFor(layoutSeed);
 
     const s = (state = {
-        el, ctx, deck, pairs: 0, comboBonus: 0, streak: 0, misses: 0, trapHit: false,
+        el, ctx, deck, pairs: 0, comboBonus: 0, streak: 0, misses: 0, goldenFound: false, goldenBonus: 0,
         open: [], matched: new Set(), locked: false, moves: [],
         startedAt: performance.now(), finished: false, cleanups: [], timer: null, confetti: null,
         muted: localStorage.getItem(MUTE_KEY) === '1',
@@ -110,7 +127,9 @@ export function init(el, ctx) {
     const count = h('span', 'fp-count', `0/${PAIR_COUNT}`);
     const timerWrap = h('div');
     const timer = h('span', 'fp-timer', clock(timeLimitMs));
-    timerWrap.appendChild(timer);
+    const streakBadge = h('span', 'fp-streak');
+    streakBadge.hidden = true;
+    timerWrap.append(timer, streakBadge);
     const tools = h('span', 'fp-tools');
     const mute = h('button', 'fp-mute');
     mute.type = 'button';
@@ -123,7 +142,8 @@ export function init(el, ctx) {
     const overlay = h('div', 'fp-overlay');
     overlay.hidden = true;
     board.append(grid, overlay);
-    root.append(bar, board);
+    const note = h('p', 'fp-note');
+    root.append(bar, note, board);
 
     const renderMute = () => {
         mute.innerHTML = soundIcon(s.muted);
@@ -145,16 +165,11 @@ export function init(el, ctx) {
         const inner = h('div', 'fp-inner');
         const back = h('div', 'fp-face fp-back');
         const front = h('div', 'fp-face fp-front');
-        if (id === TRAP_ID) {
-            front.classList.add('fp-front--trap');
-            front.appendChild(h('span', 'fp-emoji', cardSet.trap.emoji));
-        } else {
-            const img = h('img', 'fp-img');
-            img.src = imageUrl(cardSet.pairs[id].image);
-            img.alt = cardSet.pairs[id].name;
-            img.draggable = false;
-            front.appendChild(img);
-        }
+        const img = h('img', 'fp-img');
+        img.src = imageUrl(cardSet.pairs[id].image);
+        img.alt = cardSet.pairs[id].name;
+        img.draggable = false;
+        front.appendChild(img);
         inner.append(back, front);
         card.appendChild(inner);
         card.style.setProperty('--delay', `${index * 25}ms`);
@@ -162,8 +177,12 @@ export function init(el, ctx) {
         return card;
     });
 
-    const showPill = (card, text, loss) => {
-        const pill = h('span', loss ? 'fp-gain fp-gain--loss' : 'fp-gain', text);
+    const buzz = (pattern) => {
+        if (!s.muted) navigator.vibrate?.(pattern);
+    };
+
+    const showPill = (card, text, golden) => {
+        const pill = h('span', golden ? 'fp-gain fp-gain--gold' : 'fp-gain', text);
         pill.style.left = `${card.offsetLeft + card.offsetWidth / 2}px`;
         pill.style.top = `${card.offsetTop + card.offsetHeight / 2}px`;
         grid.appendChild(pill);
@@ -173,7 +192,7 @@ export function init(el, ctx) {
     const tick = () => {
         const left = timeLimitMs - (performance.now() - s.startedAt);
         timer.textContent = clock(left);
-        timer.classList.toggle('fp-timer--low', left <= 60000);
+        timer.classList.toggle('fp-timer--low', left <= URGENT_MS && left > 0);
         if (left <= 0) finish(false);
     };
     s.timer = setInterval(tick, 250);
@@ -187,19 +206,9 @@ export function init(el, ctx) {
         const card = event.target.closest('.fp-card');
         if (!card || s.finished || s.locked) return;
         const index = Number(card.dataset.index);
-        if (s.matched.has(index) || s.open.includes(index) || card.classList.contains('fp-card--spent')) return;
+        if (s.matched.has(index) || s.open.includes(index)) return;
 
         card.classList.add('fp-card--flipped');
-
-        if (deck[index] === TRAP_ID) {
-            s.moves.push({ t: now(), c: [index] });
-            s.trapHit = true;
-            s.streak = 0;
-            card.classList.add('fp-card--spent');
-            showPill(card, '-100', true);
-            unlockAfter(LOCK_TRAP_MS);
-            return;
-        }
 
         s.open.push(index);
         if (s.open.length < 2) return;
@@ -213,10 +222,20 @@ export function init(el, ctx) {
             s.pairs += 1;
             s.streak += 1;
             s.comboBonus += 25 * (s.streak - 1);
-            cards[a].classList.add('fp-card--matched');
-            cards[b].classList.add('fp-card--matched');
+            const golden = deck[a] === goldenId;
+            if (golden) {
+                s.goldenFound = true;
+                s.goldenBonus = goldenBonusFor(s.moves.length, s.streak);
+            }
+            [cards[a], cards[b]].forEach((c) => c.classList.add('fp-card--matched', ...(golden ? ['fp-card--golden'] : [])));
             count.textContent = `${s.pairs}/${PAIR_COUNT}`;
-            showPill(cards[b], cardSet.pairs[deck[a]].name, false);
+            const pair = cardSet.pairs[deck[a]];
+            showPill(cards[b], golden ? `${pair.name} +${s.goldenBonus}` : pair.name, golden);
+            note.textContent = golden ? `★ Golden pair! ${pair.name}: ${pair.fact}` : `${pair.name}: ${pair.fact}`;
+            note.classList.toggle('fp-note--gold', golden);
+            streakBadge.hidden = s.streak < 2;
+            streakBadge.textContent = `🔥 x${s.streak} streak`;
+            buzz(golden ? [60, 40, 60, 40, 120] : 40);
             play('found');
             if (s.pairs === PAIR_COUNT) {
                 finish(true);
@@ -226,6 +245,8 @@ export function init(el, ctx) {
         } else {
             s.misses += 1;
             s.streak = 0;
+            streakBadge.hidden = true;
+            buzz([30, 50, 30]);
             [cards[a], cards[b]].forEach((c) => c.classList.add('fp-card--miss'));
             unlockAfter(LOCK_MISS_MS);
             later(() => {
@@ -243,7 +264,7 @@ export function init(el, ctx) {
         const durationMs = now();
         const input = {
             pairs: s.pairs, comboBonus: s.comboBonus, misses: s.misses,
-            trapHit: s.trapHit, finishMs: durationMs, limitMs: timeLimitMs,
+            goldenBonus: s.goldenBonus, finishMs: durationMs, limitMs: timeLimitMs,
         };
         const parts = breakdownFor(input);
         const points = scoreFor(input);
@@ -265,7 +286,7 @@ export function init(el, ctx) {
             ['Combo bonus', parts.combo],
             ['Time bonus', parts.time],
             [`Accuracy (${s.misses} misses)`, parts.accuracy],
-            [cardSet.trap.name, parts.trap],
+            ['★ Golden pair', parts.golden],
         ];
         rows.forEach(([label, value]) => {
             if (value === 0 && label !== `Pairs (${s.pairs}/${PAIR_COUNT})`) return;
@@ -276,7 +297,7 @@ export function init(el, ctx) {
         result.dataset.resultSlot = '';
         message.replaceChildren(
             close,
-            h('p', 'fp-message__title', completed ? 'Well done! All pairs found 🎉' : "Time's up! Game Over!!"),
+            h('p', 'fp-message__title', completed ? '🎉 Well done 🎉' : "Time's up! Game Over!!"),
             h('p', 'fp-message__points', points.toLocaleString()),
             list,
             result,

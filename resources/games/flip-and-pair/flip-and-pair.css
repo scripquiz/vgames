@@ -28,7 +28,27 @@
     font-variant-numeric: tabular-nums;
 }
 .fp-count { justify-self: start; margin-left: 10px; font-weight: 400; }
-.fp-timer--low { color: #dc2626; }
+.fp-timer--low { color: #dc2626; animation: fp-pulse 1s ease-in-out infinite; }
+@keyframes fp-pulse { 50% { transform: scale(1.18); } }
+.fp-streak {
+    margin-left: 0.5rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background: #fff1d6;
+    color: #b45309;
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.fp-note {
+    min-height: 2.6em;
+    margin: 0 0 0.5rem;
+    text-align: center;
+    font-size: 0.85rem;
+    line-height: 1.3;
+    color: #475569;
+}
+.fp-note--gold { color: #b45309; font-weight: 600; }
 .fp-tools { display: flex; justify-self: end; margin-right: 10px; }
 
 .fp-mute {
@@ -59,13 +79,13 @@
 .fp-grid {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
-    gap: clamp(5px, 1.6vw, 9px);
+    grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+    gap: 5px;
     width: 100%;
 }
 
 .fp-card {
-    aspect-ratio: 3 / 4;
+    aspect-ratio: 1 / 1;
     padding: 0;
     border: 0;
     background: none;
@@ -98,14 +118,13 @@
     -webkit-backface-visibility: hidden;
 }
 
-/* Bible-themed back: indigo with a cross and a gold frame. */
+/* Back: midnight slate with the site logo and a gold frame. */
 .fp-back {
     background:
-        linear-gradient(#f5d58a, #f5d58a) center / 4px 46% no-repeat,
-        linear-gradient(#f5d58a, #f5d58a) center 38% / 30% 4px no-repeat,
-        radial-gradient(circle at 50% 40%, #4f46e5, #1e1b4b 80%);
+        url('/favicon.png?v=6') center / 52% no-repeat,
+        radial-gradient(circle at 50% 40%, #334155, #0b1220 80%);
     border: 2px solid #f5d58a;
-    box-shadow: inset 0 0 0 3px #1e1b4b, 0 3px 8px rgba(15, 23, 42, 0.3);
+    box-shadow: inset 0 0 0 3px #0b1220, 0 3px 8px rgba(15, 23, 42, 0.3);
 }
 
 .fp-front {
@@ -113,9 +132,7 @@
     background: linear-gradient(160deg, #fffdf7, #f4e9d3);
     border: 2px solid #e7d4ae;
 }
-.fp-img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-.fp-front--trap { background: linear-gradient(160deg, #fff7d6, #f5d58a); }
-.fp-emoji { font-size: clamp(1.6rem, 8vw, 2.6rem); line-height: 1; }
+.fp-img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 
 .fp-card--matched .fp-front {
     border-color: #4caf50;
@@ -126,9 +143,12 @@
     border-color: #dc2626;
     box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.55);
 }
-.fp-card--miss { animation: fp-shake 0.4s; }
-.fp-card--spent { cursor: default; }
-.fp-card--spent .fp-front { filter: grayscale(0.7) brightness(0.85); border-color: #dc2626; }
+.fp-card--miss { animation: fp-deal 0.4s ease-out backwards var(--delay, 0ms), fp-shake 0.4s 0ms; }
+
+.fp-card--golden .fp-front {
+    border-color: #f5b301;
+    box-shadow: 0 0 0 3px rgba(245, 179, 1, 0.75), 0 0 16px 4px rgba(245, 179, 1, 0.65);
+}
 
 @keyframes fp-deal {
     from { opacity: 0; transform: translateY(-14px) scale(0.9); }
@@ -158,12 +178,12 @@
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
     animation: fp-rise 1.2s ease-out forwards;
 }
-.fp-gain--loss { background: #c62828; }
+.fp-gain--gold { background: #b45309; }
 @keyframes fp-rise {
     60% { opacity: 1; }
     to { opacity: 0; transform: translate(-50%, -150%); }
 }
-@media (prefers-reduced-motion: reduce) { .fp-gain { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fp-gain, .fp-timer--low { animation: none; } }
 
 .fp-breakdown {
     display: grid;

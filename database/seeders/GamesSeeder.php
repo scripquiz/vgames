@@ -120,7 +120,7 @@ class GamesSeeder extends Seeder
             ],
             'flip-and-pair' => [
                 'name' => 'Flip and Pair',
-                'description' => 'Flip the cards and match all twelve pairs of disciples. Chain matches for a combo bonus, and steer clear of the thirty pieces of silver.',
+                'description' => 'Flip the cards and match all twelve pairs of disciples. Chain matches for a combo bonus, and hunt for the hidden golden pair whose bonus grows the earlier you find it and the longer your streak.',
                 'active' => true,
                 'sort_direction' => SortDirection::Desc,
                 'score_rule' => ScoreRule::First,

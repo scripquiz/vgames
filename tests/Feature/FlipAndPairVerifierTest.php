@@ -34,24 +34,35 @@ function fpPerfectMoves(string $seed = FP_SEED): array
     return $moves;
 }
 
-it('builds a 25 card deck with twelve pairs and one trap', function () {
+it('builds a 24 card deck with every pair twice', function () {
     $deck = (new FlipAndPairVerifier)->deck(FP_SEED);
-    $counts = array_count_values($deck);
 
-    expect($deck)->toHaveCount(25)
-        ->and($counts[FlipAndPairVerifier::TRAP_ID])->toBe(1)
+    expect($deck)->toHaveCount(24)
+        ->and(array_values(array_unique(array_count_values($deck))))->toBe([2])
         ->and($deck)->toBe((new FlipAndPairVerifier)->deck(FP_SEED))
         ->and((new FlipAndPairVerifier)->deck(FP_SEED, 'other'))->not->toBe($deck);
+});
+
+it('picks a stable golden pair that varies with the layout seed', function () {
+    $verifier = new FlipAndPairVerifier;
+    $golden = $verifier->goldenPair(FP_SEED);
+    $others = collect(range(1, 30))->map(fn (int $n) => $verifier->goldenPair(FP_SEED, "layout-{$n}"));
+
+    expect($golden)->toBeInt()->toBeBetween(0, 11)
+        ->and($verifier->goldenPair(FP_SEED))->toBe($golden)
+        ->and($others->unique()->count())->toBeGreaterThan(1)
+        ->and($others->every(fn (int $id) => $id >= 0 && $id <= 11))->toBeTrue();
 });
 
 it('verifies a perfect game and uses the replayed score', function () {
     $moves = fpPerfectMoves();
 
     $result = (new FlipAndPairVerifier)->verify(fpRound(), 1, 30_000, $moves);
+    $goldenMove = (new FlipAndPairVerifier)->goldenPair(FP_SEED) + 1;
 
     expect($result->verified)->toBeTrue()
         ->and($result->flag)->toBeFalse()
-        ->and($result->score)->toBe(FlipAndPairVerifier::points(12, 25 * (11 * 12 / 2), 0, false, 24_000, 300_000));
+        ->and($result->score)->toBe(FlipAndPairVerifier::points(12, 25 * (11 * 12 / 2), 0, FlipAndPairVerifier::goldenBonus($goldenMove, $goldenMove), 24_000, 300_000));
 });
 
 it('flags a score above what the moves can earn', function () {
@@ -64,12 +75,46 @@ it('flags a score claimed without moves', function () {
     expect((new FlipAndPairVerifier)->verify(fpRound(), 500, 30_000, [])->flag)->toBeTrue();
 });
 
-it('flags a pair attempt that includes the trap', function () {
-    $deck = (new FlipAndPairVerifier)->deck(FP_SEED);
-    $trap = array_search(FlipAndPairVerifier::TRAP_ID, $deck, true);
-    $other = $trap === 0 ? 1 : 0;
+it('flags a single card move', function () {
+    $result = (new FlipAndPairVerifier)->verify(fpRound(), 1, 30_000, [['t' => 2000, 'c' => [0]]]);
 
-    $result = (new FlipAndPairVerifier)->verify(fpRound(), 1, 30_000, [['t' => 2000, 'c' => [$trap, $other]]]);
+    expect($result->flag)->toBeTrue();
+});
+
+it('flags a pair attempt on the same card twice', function () {
+    $result = (new FlipAndPairVerifier)->verify(fpRound(), 1, 30_000, [['t' => 2000, 'c' => [3, 3]]]);
+
+    expect($result->flag)->toBeTrue();
+});
+
+it('awards the golden bonus only when the golden pair is matched', function () {
+    $verifier = new FlipAndPairVerifier;
+    $golden = $verifier->goldenPair(FP_SEED);
+    $deck = $verifier->deck(FP_SEED);
+    $positions = array_keys(array_filter($deck, fn (int $id) => $id === $golden));
+    $otherId = $golden === 0 ? 1 : 0;
+    $otherPositions = array_keys(array_filter($deck, fn (int $id) => $id === $otherId));
+
+    $withGolden = $verifier->verify(fpRound(), 0, 30_000, [['t' => 2000, 'c' => $positions]]);
+    $without = $verifier->verify(fpRound(), 0, 30_000, [['t' => 2000, 'c' => $otherPositions]]);
+
+    expect($withGolden->score)->toBe(100 + 225)
+        ->and($without->score)->toBe(100);
+});
+
+it('pays the golden pair more for an early find and a longer streak', function () {
+    expect(FlipAndPairVerifier::goldenBonus(1, 1))->toBe(225)
+        ->and(FlipAndPairVerifier::goldenBonus(5, 1))->toBe(193)
+        ->and(FlipAndPairVerifier::goldenBonus(5, 5))->toBe(293)
+        ->and(FlipAndPairVerifier::goldenBonus(40, 1))->toBe(125);
+});
+
+it('flags a score that claims a bigger golden bonus than the moves earn', function () {
+    $verifier = new FlipAndPairVerifier;
+    $golden = $verifier->goldenPair(FP_SEED);
+    $positions = array_keys(array_filter($verifier->deck(FP_SEED), fn (int $id) => $id === $golden));
+
+    $result = $verifier->verify(fpRound(), 326, 30_000, [['t' => 2000, 'c' => $positions]]);
 
     expect($result->flag)->toBeTrue();
 });

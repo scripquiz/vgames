@@ -348,3 +348,13 @@ it('shows the import action on the create and edit pages', function () {
     Livewire::test(CreateQuizClashSession::class)->assertActionExists('importQuestions')->assertActionExists('downloadTemplate');
     Livewire::test(EditQuizClashSession::class, ['record' => $this->session->getKey()])->assertActionExists('importQuestions');
 });
+
+it('keeps the player\'s screen awake and tips them about the screen timeout', function () {
+    $this->seed(GamesSeeder::class);
+    $this->travelTo($this->start->copy()->addSeconds(10));
+
+    $this->actingAs(adminUser(Role::SuperAdmin))->get(route('quiz-clash.show'))
+        ->assertOk()
+        ->assertSee("navigator.wakeLock.request('screen')", false)
+        ->assertSee('screen timeout to 2 minutes or more');
+});

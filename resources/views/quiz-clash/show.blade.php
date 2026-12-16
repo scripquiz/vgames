@@ -196,6 +196,21 @@
         }
         document.addEventListener('pointerdown', unlockAudio, { capture: true });
 
+        let wakeLock = null, keepAwakeWanted = true;
+        async function keepAwake() {
+            if (!keepAwakeWanted || wakeLock || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+            try {
+                wakeLock = await navigator.wakeLock.request('screen');
+                wakeLock.addEventListener('release', () => { wakeLock = null; });
+            } catch (e) { wakeLock = null; }
+        }
+        function releaseAwake() {
+            keepAwakeWanted = false;
+            if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+        }
+        document.addEventListener('pointerdown', keepAwake, { capture: true });
+        document.addEventListener('visibilitychange', keepAwake);
+
         function note(freq, at, dur, type = 'sine', vol = 0.12) {
             const t = ac.currentTime + at;
             const o = ac.createOscillator(), g = ac.createGain();
@@ -281,7 +296,7 @@
 
         function schedule() {
             if (s.state === 'none') { poll = setTimeout(load, 30000); return; }
-            if (s.state === 'finished' && s.revealed !== false) return;
+            if (s.state === 'finished' && s.revealed !== false) { releaseAwake(); return; }
             if ((s.state === 'results' || s.state === 'finished') && s.revealed === false) { poll = setTimeout(load, s.retry_ms || 1000); return; }
             if (s.state === 'waiting' || s.state === 'lobby') { poll = setTimeout(load, Math.min(5000, Math.max(500, deadline - performance.now() + 300))); return; }
             poll = setTimeout(load, Math.max(300, deadline - performance.now() + 250));
@@ -409,6 +424,7 @@
                     tip.append(tipIcon, el('p', 'Use Headphones', 'font-semibold'), el('p', 'Do not disturb others', 'text-sm'));
                     paintMusicBtn(); body.append(tip, musicBtn);
                 }
+                body.append(el('p', 'Tip: set your phone\u2019s screen timeout to 2 minutes or more so the screen stays on.', 'px-2 pb-3 text-center text-xs text-slate-500'));
                 return;
             }
 

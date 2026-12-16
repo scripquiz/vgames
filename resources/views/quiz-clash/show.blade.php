@@ -320,10 +320,11 @@
             body.replaceChildren();
 
             if (s.state === 'none') { setStatus('No game right now', 'hourglass'); body.append(el('p', 'No Quiz Clash is scheduled right now. Check back soon.', 'py-6 text-center text-slate-500')); return; }
-            if (s.state === 'waiting') { setStatus(s.session.title, 'hourglass'); body.append(el('p', 'The lobby opens 5 minutes before the start. Stay on this page.', 'py-4 text-center text-slate-500')); return; }
+            const twoLines = (first, second, cls) => { const p = el('div', undefined, 'py-4 text-center ' + cls); p.append(el('p', first, 'text-lg'), el('p', second, 'mt-1')); return p; };
+            if (s.state === 'waiting') { setStatus(s.session.title, 'hourglass'); body.append(twoLines('Lobby opens 5 minutes early.', 'Please stay here.', 'text-slate-500')); return; }
             if (s.state === 'lobby') {
                 setStatus(s.session.title, 'door');
-                body.append(el('p', s.joined ? "You're in! Get ready — the game starts automatically." : 'The lobby is open. Press Join game to take a seat.', 'py-4 text-center font-medium text-slate-700'));
+                body.append(s.joined ? el('p', "You're in! Get ready — the game starts automatically.", 'py-4 text-center font-medium text-slate-700') : twoLines('Lobby open', 'Press “Join game” to take your seat.', 'font-medium text-slate-700'));
                 if (s.session.music_url) { paintMusicBtn(); body.append(musicBtn); }
                 return;
             }
@@ -340,13 +341,13 @@
                 body.append(options(s.question, 'question'));
                 const has = chosen !== undefined && chosen !== null;
                 if (has) body.append(withIcon('p', 'lock', 16, 'flex items-center gap-2 text-sm font-medium text-indigo-700'));
-                if (has) body.lastChild.append(el('span', 'Answer locked in — wait for the results.'));
+                if (has) body.lastChild.append(el('span', 'Answer locked. Please wait...'));
                 if (timeUp) lockTimeUp();
                 return;
             }
 
             if (s.state === 'results') {
-                setStatus('Results · question ' + s.position + ' of ' + s.total, 'trophy');
+                setStatus('Results ' + s.position + ' of ' + s.total, 'trophy');
                 if (!s.revealed) { body.append(withIcon('p', 'hourglass', 18, 'flex items-center justify-center gap-2 py-8 font-semibold text-slate-500')); body.lastChild.append(el('span', 'Counting answers…')); return; }
                 if (s.question) body.append(el('p', s.question.question, 'text-base font-bold text-slate-900'));
                 if (s.question) body.append(options(s.question, 'results'));

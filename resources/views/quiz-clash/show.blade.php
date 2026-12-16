@@ -90,6 +90,7 @@
             door: '<path d="M4 21V4a1 1 0 0 1 1-1h9v18M14 21h6M10 12h.01"/><path d="m14 3 5 2v14"/>',
             lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
             crown: '<path d="m3 8 4 4 5-7 5 7 4-4-2 11H5L3 8z"/>',
+            headphones: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
             speaker: '<path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
             speakerOff: '<path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>',
             sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
@@ -106,6 +107,7 @@
         let audio = null, audioUrl = '', audioStartedAt = 0, musicMuted = localStorage.getItem('qc-music-muted') === '1';
         const musicBtn = el('button', undefined, 'btn btn-secondary w-full');
         musicBtn.type = 'button';
+        musicBtn.style.animation = 'none';
 
         function paintMusicBtn() {
             const started = audio !== null && !audio.paused;
@@ -321,11 +323,17 @@
 
             if (s.state === 'none') { setStatus('No game right now', 'hourglass'); body.append(el('p', 'No Quiz Clash is scheduled right now. Check back soon.', 'py-6 text-center text-slate-500')); return; }
             const twoLines = (first, second, cls) => { const p = el('div', undefined, 'py-4 text-center ' + cls); p.append(el('p', first, 'text-lg'), el('p', second, 'mt-1')); return p; };
-            if (s.state === 'waiting') { setStatus(s.session.title, 'hourglass'); body.append(twoLines('Lobby opens 5 minutes early.', 'Please stay here.', 'text-slate-500')); return; }
+            if (s.state === 'waiting') { setStatus(s.session.title, 'hourglass'); body.append(twoLines('Lobby opens 5 minutes early', 'Please stay here', 'text-slate-500')); return; }
             if (s.state === 'lobby') {
                 setStatus(s.session.title, 'door');
-                body.append(s.joined ? el('p', "You're in! Get ready — the game starts automatically.", 'py-4 text-center font-medium text-slate-700') : twoLines('Lobby open', 'Press “Join game” to take your seat.', 'font-medium text-slate-700'));
-                if (s.session.music_url) { paintMusicBtn(); body.append(musicBtn); }
+                body.append(s.joined ? twoLines('You are in Lobby', 'The game starts automatically', 'font-medium text-slate-700') : twoLines('Lobby open', 'Press “Join game” to take your seat', 'font-medium text-slate-700'));
+                if (s.session.music_url) {
+                    const tip = el('div', undefined, 'pb-3 text-center text-slate-600');
+                    const tipIcon = el('div', undefined, 'mb-1 flex justify-center text-indigo-600');
+                    tipIcon.innerHTML = icon('headphones', 28);
+                    tip.append(tipIcon, el('p', 'Use Headphones', 'font-semibold'), el('p', 'Do not disturb others', 'text-sm'));
+                    paintMusicBtn(); body.append(tip, musicBtn);
+                }
                 return;
             }
 

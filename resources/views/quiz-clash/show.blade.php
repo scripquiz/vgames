@@ -363,7 +363,7 @@
                 if (s.joined) {
                     const ok = s.my_answer && s.my_answer.points > 0;
                     const chip = withIcon('p', ok ? 'check' : 'x', 18, 'flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold ' + (ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'));
-                    chip.append(el('span', ok ? 'Correct! +' + s.my_answer.points + ' points' : (s.my_answer ? 'Wrong answer — 0 points' : 'No answer — 0 points')));
+                    chip.append(el('span', ok ? 'Correct. +' + s.my_answer.points + ' points' : (s.my_answer ? 'Wrong answer — 0 points' : 'No answer — 0 points')));
                     body.append(chip);
                 }
                 body.append(board(s.top, s.me));

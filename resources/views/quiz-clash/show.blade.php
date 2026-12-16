@@ -107,7 +107,7 @@
         const headers = { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': root.dataset.csrf };
         const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
-        const FADE_IN_MS = 2500, FADE_OUT_MS = 5000;
+        const FADE_IN_MS = 2500, FADE_OUT_MS = 6000, FADE_OUT_END_MS = 4000;
         let endAudio = null, endPlayed = false;
         let audio = null, audioUrl = '', audioStartedAt = 0, musicMuted = localStorage.getItem('qc-music-muted') === '1';
         const musicBtn = el('button', undefined, 'btn btn-secondary w-full');
@@ -150,7 +150,7 @@
         function musicVolume() {
             const remaining = deadline - performance.now();
             const fadeIn = Math.min(1, (performance.now() - audioStartedAt) / FADE_IN_MS);
-            const fadeOut = Math.max(0, Math.min(1, remaining / FADE_OUT_MS));
+            const fadeOut = Math.max(0, Math.min(1, (remaining - FADE_OUT_END_MS) / FADE_OUT_MS));
             return Math.max(0, Math.min(1, fadeIn * fadeOut));
         }
 
@@ -228,9 +228,11 @@
             const url = s && s.state === 'finished' && s.session ? s.session.end_music_url : null;
             if (!url || endPlayed) return;
             endPlayed = true;
-            endAudio = new Audio(url);
-            endAudio.muted = musicMuted;
-            endAudio.play().catch(() => {});
+            setTimeout(() => {
+                endAudio = new Audio(url);
+                endAudio.muted = musicMuted;
+                endAudio.play().catch(() => {});
+            }, 1500);
         }
 
         function musicTick(now) {

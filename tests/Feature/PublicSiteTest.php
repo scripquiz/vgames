@@ -521,3 +521,19 @@ it('says the game is unavailable when it has no live round and Practice is off',
         ->assertDontSee('data-game-mount', false)
         ->assertDontSee('to participate in Live games');
 });
+
+// Social previews
+
+it('uses a game\'s own social preview image when it has one, and the site image otherwise', function () {
+    $flipAndPair = Game::factory()->create(['slug' => 'flip-and-pair']);
+    $plain = Game::factory()->create(['slug' => 'no-preview-image']);
+
+    $this->get(route('games.show', $flipAndPair))
+        ->assertOk()
+        ->assertSee('<meta property="og:image" content="'.asset('images/og-flip-and-pair.png').'">', false)
+        ->assertSee('<meta name="twitter:image" content="'.asset('images/og-flip-and-pair.png').'">', false);
+
+    $this->get(route('games.show', $plain))
+        ->assertOk()
+        ->assertSee('<meta property="og:image" content="'.asset('images/og-image.png').'">', false);
+});

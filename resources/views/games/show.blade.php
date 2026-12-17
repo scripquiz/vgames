@@ -1,4 +1,10 @@
-@extends('layouts.app', ['title' => $game->name])
+@php($ogFile = "images/og-{$game->slug}.png")
+@php($hasOgImage = file_exists(public_path($ogFile)))
+@extends('layouts.app', [
+    'title' => $game->name,
+    'ogImage' => $hasOgImage ? asset($ogFile) : null,
+    'ogImageAlt' => $hasOgImage ? $game->name.' on Viviliam Games' : null,
+])
 
 @section('content')
     @use('App\Support\Format')

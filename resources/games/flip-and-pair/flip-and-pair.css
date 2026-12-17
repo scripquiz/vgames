@@ -43,10 +43,12 @@
     white-space: nowrap;
 }
 .fp-note {
+    /* Always two lines: name, then a short fact. The size shrinks a little on very narrow phones. */
     min-height: 2.6em;
     margin: 0 0 0.5rem;
+    white-space: pre-line;
     text-align: center;
-    font-size: 0.85rem;
+    font-size: min(1rem, 4.3vw);
     line-height: 1.3;
     color: #475569;
 }

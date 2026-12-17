@@ -5,27 +5,27 @@
         {
             "name": "Peter",
             "image": "peter.webp",
-            "fact": "The rock; first to declare Jesus the Christ."
+            "fact": "First to call Jesus the Christ."
         },
         {
             "name": "Andrew",
             "image": "andrew.webp",
-            "fact": "Peter's brother, a fisherman who brought others to Jesus."
+            "fact": "A fisherman and Peter's brother."
         },
         {
             "name": "James (son of Zebedee)",
             "image": "james-zebedee.webp",
-            "fact": "Brother of John, one of the inner three."
+            "fact": "John's brother, of the inner three."
         },
         {
             "name": "John",
             "image": "john.webp",
-            "fact": "The beloved disciple who wrote the fourth Gospel."
+            "fact": "Beloved disciple and Gospel writer."
         },
         {
             "name": "Philip",
             "image": "philip.webp",
-            "fact": "From Bethsaida; he brought Nathanael to Jesus."
+            "fact": "He brought Nathanael to Jesus."
         },
         {
             "name": "Bartholomew",
@@ -35,12 +35,12 @@
         {
             "name": "Matthew",
             "image": "matthew.webp",
-            "fact": "A tax collector who became a Gospel writer."
+            "fact": "A tax collector and Gospel writer."
         },
         {
             "name": "Thomas",
             "image": "thomas.webp",
-            "fact": "Doubted, then said \"My Lord and my God!\""
+            "fact": "Doubted, then cried \"My Lord!\""
         },
         {
             "name": "James (son of Alphaeus)",
@@ -55,7 +55,7 @@
         {
             "name": "Simon the Zealot",
             "image": "simon.webp",
-            "fact": "Once a member of the Zealot movement."
+            "fact": "Once a member of the Zealots."
         },
         {
             "name": "Judas Iscariot",

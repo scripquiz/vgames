@@ -242,7 +242,7 @@ export function init(el, ctx) {
             count.textContent = `${s.pairs}/${PAIR_COUNT}`;
             const pair = cardSet.pairs[deck[a]];
             showPill(cards[b], golden ? `${pair.name} +${s.goldenBonus}` : pair.name, golden);
-            note.textContent = golden ? `★ Golden pair! ${pair.name}: ${pair.fact}` : `${pair.name}: ${pair.fact}`;
+            note.textContent = golden ? `★ Golden pair! ${pair.name}\n${pair.fact}` : `${pair.name}\n${pair.fact}`;
             note.classList.toggle('fp-note--gold', golden);
             streakBadge.hidden = s.streak < 2;
             streakBadge.textContent = `🔥 x${s.streak} streak`;

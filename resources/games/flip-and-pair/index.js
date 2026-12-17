@@ -20,10 +20,13 @@ const URGENT_MS = 30000;
 const MUTE_KEY = 'vgames.flip-and-pair.muted';
 const LOCK_MATCH_MS = 400;
 const LOCK_MISS_MS = 950;
+/** Deal animation (about 1 s) plus 3 s with every tile face up. Keep in step with FlipAndPairVerifier::PREVIEW_MS. */
+const PREVIEW_MS = 4000;
 
 export const rules = [
+    'All tiles are shown for 3 seconds at the start: memorise them.',
     'Flip two cards at a time to find the matching pairs.',
-    'One hidden pair is golden: find it early and on a streak for a bigger bonus (100 to 300 points).',
+    'One hidden pair is golden: it pays 125 to 412 points, more on a long streak and with fewer attempts.',
 ];
 
 let state = null;
@@ -96,7 +99,7 @@ export function init(el, ctx) {
 
     const s = (state = {
         el, ctx, deck, pairs: 0, comboBonus: 0, streak: 0, misses: 0, goldenFound: false, goldenBonus: 0,
-        open: [], matched: new Set(), locked: false, moves: [],
+        open: [], matched: new Set(), locked: true, moves: [],
         startedAt: performance.now(), finished: false, cleanups: [], timer: null, confetti: null,
         muted: localStorage.getItem(MUTE_KEY) === '1',
         sounds: { found: new Audio(foundSoundUrl), finish: new Audio(finishSoundUrl) },
@@ -158,7 +161,7 @@ export function init(el, ctx) {
     });
 
     const cards = deck.map((id, index) => {
-        const card = h('button', 'fp-card');
+        const card = h('button', 'fp-card fp-card--flipped');
         card.type = 'button';
         card.dataset.index = String(index);
         card.ariaLabel = 'Card';
@@ -195,7 +198,15 @@ export function init(el, ctx) {
         timer.classList.toggle('fp-timer--low', left <= URGENT_MS && left > 0);
         if (left <= 0) finish(false);
     };
-    s.timer = setInterval(tick, 250);
+    // The clock only starts once the tiles are turned face down.
+    note.textContent = 'Memorise the tiles!';
+    later(() => {
+        cards.forEach((card) => card.classList.remove('fp-card--flipped'));
+        note.textContent = '';
+        s.locked = false;
+        s.startedAt = performance.now();
+        s.timer = setInterval(tick, 250);
+    }, PREVIEW_MS);
 
     const unlockAfter = (ms) => {
         s.locked = true;

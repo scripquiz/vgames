@@ -33,6 +33,9 @@ class FlipAndPairVerifier implements Verifier
     /** Seconds, used when the game has no config.time_limit. Keep in step with index.js. */
     public const DEFAULT_TIME_LIMIT = 300;
 
+    /** Time the tiles are shown before the clock starts. Keep in step with index.js. */
+    public const PREVIEW_MS = 4000;
+
     public const NETWORK_ALLOWANCE_MS = 5000;
 
     public const TIMER_SLACK_MS = 2000;
@@ -126,7 +129,7 @@ class FlipAndPairVerifier implements Verifier
 
         $finishMs = $moves === [] ? 0 : $prevT;
         if ($elapsedMs !== null) {
-            $finishMs = max($finishMs, $elapsedMs - self::NETWORK_ALLOWANCE_MS);
+            $finishMs = max($finishMs, $elapsedMs - self::PREVIEW_MS - self::NETWORK_ALLOWANCE_MS);
         }
 
         $claimable = self::points($pairs, $comboBonus, $misses, $goldenBonus, $finishMs, $timeLimitMs);

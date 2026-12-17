@@ -138,3 +138,12 @@ it('flags a submission long after the time limit', function () {
 
     expect($result->flag)->toBeTrue();
 });
+
+it('does not count the opening preview against the time bonus', function () {
+    $elapsedMs = 60_000;
+    $result = (new FlipAndPairVerifier)->verify(fpRound(), 1, 30_000, fpPerfectMoves(), null, $elapsedMs);
+    $goldenMove = (new FlipAndPairVerifier)->goldenPair(FP_SEED) + 1;
+    $finishMs = $elapsedMs - FlipAndPairVerifier::PREVIEW_MS - FlipAndPairVerifier::NETWORK_ALLOWANCE_MS;
+
+    expect($result->score)->toBe(FlipAndPairVerifier::points(12, 25 * (11 * 12 / 2), 0, FlipAndPairVerifier::goldenBonus($goldenMove, $goldenMove), $finishMs, 300_000));
+});

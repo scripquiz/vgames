@@ -13,7 +13,7 @@
     <li>Match pairs back to back for a <strong>combo bonus</strong>: +25, then +50, then +75 and so on. A miss resets it.</li>
     <li>Find all 12 pairs and every second left on the clock is <strong>+2 bonus points</strong>.</li>
     <li>Find all 12 pairs and you also get <strong>10 points for each of 20 attempts you did not use</strong>, so fewer misses score more.</li>
-    <li>One hidden pair is <strong>golden</strong>. Find it for a bonus of <strong>100 to 300 points</strong>: the earlier you find it and the longer your streak, the more it pays. It is a different pair every round.</li>
+    <li>One hidden pair is <strong>golden</strong>. Match it for a bonus of <strong>125 to 412 points</strong>: it pays more the longer your streak and the fewer attempts you have made. It is a different pair every round.</li>
 </ul>
 <p class="text-slate-500">
     You have {{ intdiv((int) ($game->config['time_limit'] ?? 300), 60) }} minutes. The time and accuracy bonuses only count if you find every pair.

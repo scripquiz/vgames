@@ -13,6 +13,8 @@
     -webkit-user-select: none;
 }
 .fp-root [hidden] { display: none !important; }
+/* Narrower sides than the mount's default p-4 / sm:p-6, so the tiles get more width. */
+[data-game-mount]:has(> .fp-root) { padding-inline: 2px; }
 
 .fp-bar {
     width: 100%;

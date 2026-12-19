@@ -85,6 +85,9 @@
                         @elseif ($showsPractice)
                             <span class="inline-flex w-fit items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-blue-200">Practice</span>
                         @endif
+                        @if (! $isLive && $startsAt && $showsCountdown)
+                            <span class="inline-flex w-fit items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200">Upcoming Live</span>
+                        @endif
                         @if ($isMultiplayer)
                             <span class="inline-flex w-fit items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-medium uppercase tracking-wide text-violet-700 ring-1 ring-violet-200">Multiplayer</span>
                         @endif

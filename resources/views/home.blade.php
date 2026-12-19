@@ -27,15 +27,33 @@
         @if ($today->isEmpty())
             <p class="mt-3 rounded-2xl border border-dashed border-slate-300 bg-white/60 p-6 text-center text-sm text-slate-500">No game today</p>
         @else
-            <ul class="mt-3 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+            <ul class="mt-3 divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 @foreach ($today as $event)
-                    <li class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                    @php $isLiveNow = $event['startsAt'] <= now(); @endphp
+                    <li @class([
+                        'relative flex items-center justify-between gap-3 px-4 py-3 text-sm',
+                        'border-l-4 border-l-emerald-500 bg-emerald-50/60 transition hover:bg-emerald-100/70' => $isLiveNow,
+                    ])>
                         <div>
-                            <a href="{{ $event['url'] }}" class="font-semibold text-slate-900 hover:text-indigo-700">{{ $event['name'] }}</a>
+                            <div class="flex items-center gap-2">
+                                <a href="{{ $event['url'] }}" @class([
+                                    'font-semibold text-slate-900',
+                                    'after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-indigo-500' => $isLiveNow,
+                                    'hover:text-indigo-700' => ! $isLiveNow,
+                                ])>{{ $event['name'] }}</a>
+                                @if ($isLiveNow)
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
+                                        <span class="size-1.5 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none" aria-hidden="true"></span>
+                                        Live
+                                    </span>
+                                @endif
+                            </div>
                             <p class="mt-0.5 text-slate-600">{{ $event['endsAt'] === null ? $event['startsAt']->copy()->setTimezone(config('vgames.site_timezone'))->format('j M, g:i A') : Format::range($event['startsAt'], $event['endsAt']) }}@if ($event['lobbyOpensAt'] ?? null) · Lobby opens {{ $event['lobbyOpensAt']->copy()->setTimezone(config('vgames.site_timezone'))->format('g:i A') }}@endif</p>
                         </div>
-                        @if ($event['startsAt'] <= now())
-                            <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">Live</span>
+                        @if ($isLiveNow)
+                            <span aria-hidden="true" class="flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                                <svg class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l5 5-5 5"/></svg>
+                            </span>
                         @endif
                     </li>
                 @endforeach
@@ -130,9 +148,12 @@
 
             <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($resultBoards as $board)
-                    <div class="card p-6">
-                        <h3 class="text-lg font-bold">
-                            <a href="{{ $board['url'] }}" class="transition hover:text-indigo-700">{{ $board['title'] }}</a>
+                    <div class="card group relative p-6 transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+                        <span aria-hidden="true" class="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition group-hover:bg-indigo-600 group-hover:text-white">
+                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l5 5-5 5"/></svg>
+                        </span>
+                        <h3 class="pr-10 text-lg font-bold">
+                            <a href="{{ $board['url'] }}" class="transition after:absolute after:inset-0 after:rounded-[inherit] group-hover:text-indigo-700 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-indigo-500">{{ $board['title'] }}</a>
                         </h3>
                         <p class="mt-0.5 text-xs text-slate-500">{{ $board['subtitle'] }}</p>
 

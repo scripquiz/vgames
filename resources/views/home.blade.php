@@ -100,44 +100,41 @@
         @endif
     </section>
 
-    @if ($boards->isNotEmpty() || $quizClashBoard)
+    @php
+        // Most recently finished first; Quiz Clash is slotted in by when its session ended.
+        $resultBoards = $boards->map(fn ($board) => [
+            'finishedAt' => $board['round']->ends_at,
+            'url' => route('leaderboards.show', $board['round']->game),
+            'title' => $board['round']->game->name,
+            'subtitle' => 'Round of '.\App\Support\Format::local($board['round']->starts_at),
+            'rows' => $board['rows'],
+        ]);
+
+        if ($quizClashBoard) {
+            $resultBoards->push([
+                'finishedAt' => $quizClashBoard['session']->endsAt(),
+                'url' => route('quiz-clash.show'),
+                'title' => 'Quiz Clash',
+                'subtitle' => $quizClashBoard['session']->title.' · '.\App\Support\Format::local($quizClashBoard['session']->starts_at),
+                'rows' => $quizClashBoard['rows'],
+            ]);
+        }
+
+        $resultBoards = $resultBoards->sortByDesc(fn ($board) => $board['finishedAt']->getTimestamp())->values();
+    @endphp
+
+    @if ($resultBoards->isNotEmpty())
         <section aria-labelledby="boards-heading" class="mt-14">
             <div class="mb-5 flex items-end justify-between gap-4">
                 <h2 id="boards-heading" class="text-2xl font-bold text-slate-900">Latest results</h2>            </div>
 
             <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                @if ($quizClashBoard)
+                @foreach ($resultBoards as $board)
                     <div class="card p-6">
                         <h3 class="text-lg font-bold">
-                            <a href="{{ route('quiz-clash.show') }}" class="transition hover:text-indigo-700">Quiz Clash</a>
+                            <a href="{{ $board['url'] }}" class="transition hover:text-indigo-700">{{ $board['title'] }}</a>
                         </h3>
-                        <p class="mt-0.5 text-xs text-slate-500">{{ $quizClashBoard['session']->title }} · {{ \App\Support\Format::local($quizClashBoard['session']->starts_at) }}</p>
-
-                        <ol class="mt-4 divide-y divide-slate-100 text-sm">
-                            @foreach ($quizClashBoard['rows'] as $row)
-                                <li class="flex items-center justify-between gap-3 py-2">
-                                    <span class="flex min-w-0 items-center gap-2.5">
-                                        <span @class([
-                                            'rank-badge',
-                                            'bg-amber-100 text-amber-800 ring-1 ring-amber-200' => $row['rank'] === 1,
-                                            'bg-slate-100 text-slate-700 ring-1 ring-slate-200' => $row['rank'] === 2,
-                                            'bg-orange-100 text-orange-800 ring-1 ring-orange-200' => $row['rank'] === 3,
-                                            'text-slate-400' => $row['rank'] > 3,
-                                        ])>{{ $row['rank'] }}</span>
-                                        <span class="truncate font-medium text-slate-800">{{ $row['name'] }}</span>
-                                    </span>
-                                    <span class="shrink-0 font-semibold tabular-nums text-slate-900">{{ $row['score'] }}</span>
-                                </li>
-                            @endforeach
-                        </ol>
-                    </div>
-                @endif
-                @foreach ($boards as $board)
-                    <div class="card p-6">
-                        <h3 class="text-lg font-bold">
-                            <a href="{{ route('leaderboards.show', $board['round']->game) }}" class="transition hover:text-indigo-700">{{ $board['round']->game->name }}</a>
-                        </h3>
-                        <p class="mt-0.5 text-xs text-slate-500">Round of {{ \App\Support\Format::local($board['round']->starts_at) }}</p>
+                        <p class="mt-0.5 text-xs text-slate-500">{{ $board['subtitle'] }}</p>
 
                         <ol class="mt-4 divide-y divide-slate-100 text-sm">
                             @foreach ($board['rows'] as $row)

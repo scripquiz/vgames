@@ -71,7 +71,6 @@ class HomeController extends Controller
             ->orderByDesc('ends_at')
             ->get()
             ->unique('game_id')
-            ->sortBy('game.name')
             ->map(fn (Round $round) => [
                 'round' => $round,
                 'rows' => array_slice($ranker->leaderboard($round), 0, 5),

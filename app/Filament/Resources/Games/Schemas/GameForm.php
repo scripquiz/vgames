@@ -58,7 +58,7 @@ class GameForm
                         Select::make('score_rule')
                             ->label('Score that counts')
                             ->options(ScoreRule::options())
-                            ->default(ScoreRule::First->value)
+                            ->default(ScoreRule::Best->value)
                             ->required(),
                         Select::make('practice_availability')
                             ->label('Practice mode')

@@ -59,5 +59,5 @@ it('does not show an answer sheet for other games', function () {
 it('explains how to play on the game page', function () {
     [$game] = quizRound(['finalized_at' => now()]);
 
-    $this->get(route('games.show', $game))->assertOk()->assertSee('How to Play')->assertSee('Question types');
+    $this->get(route('games.show', $game))->assertOk()->assertSee('aria-label="How to play"', false)->assertSee('Question types');
 });

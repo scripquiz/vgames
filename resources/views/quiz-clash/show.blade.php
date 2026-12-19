@@ -3,10 +3,13 @@
 @section('content')
     <div class="mx-auto max-w-2xl space-y-6">
         <header>
-            <a href="{{ route('home') }}" class="eyebrow transition hover:text-indigo-800">&larr; Home</a>
-            <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-                <h1 class="text-3xl font-extrabold text-slate-900 sm:text-4xl">Quiz Clash</h1>
-                <button type="button" popovertarget="how-to-play" class="how-to-play-badge">How to Play</button>
+            <div class="flex items-center justify-between gap-3">
+                <h1 class="min-w-0 truncate text-2xl font-extrabold text-slate-900 sm:text-4xl">Quiz Clash</h1>
+                <button type="button" popovertarget="how-to-play" aria-label="How to play" class="inline-grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-indigo-50 text-indigo-700 transition hover:bg-indigo-100">
+                    <svg viewBox="0 0 20 20" fill="currentColor" class="size-5" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm1-11.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a1 1 0 0 1 2 0v5a1 1 0 1 1-2 0V9Z" clip-rule="evenodd" />
+                    </svg>
+                </button>
             </div>
         </header>
 

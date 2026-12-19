@@ -482,18 +482,18 @@ it('gives unranked play a different puzzle and keeps the round seed off the page
     'name search' => ['name-search', NameSearchVerifier::class],
 ]);
 
-it('shows a How to Play badge only for games that have a guide', function () {
+it('shows a How to play info icon only for games that have a guide', function () {
     $withGuide = Game::factory()->create(['slug' => 'name-search', 'active' => true]);
     $without = Game::factory()->create(['slug' => 'no-guide-game', 'active' => true]);
 
     $this->get(route('games.show', $withGuide))
         ->assertOk()
-        ->assertSee('How to Play')
+        ->assertSee('aria-label="How to play"', false)
         ->assertSee('10 points per letter');
 
     $this->get(route('games.show', $without))
         ->assertOk()
-        ->assertDontSee('How to Play');
+        ->assertDontSee('aria-label="How to play"', false);
 });
 
 it('hides a game from the home page while it has no live round and Practice is off', function () {

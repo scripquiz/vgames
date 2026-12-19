@@ -74,12 +74,4 @@ class EditGame extends EditRecord
                 }),
         ];
     }
-
-    /** Turning a game on or off changes which future rounds should exist. */
-    protected function afterSave(): void
-    {
-        if ($this->record->wasChanged('active')) {
-            app(RoundScheduler::class)->generate();
-        }
-    }
 }

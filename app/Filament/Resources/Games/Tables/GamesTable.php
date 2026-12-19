@@ -8,6 +8,7 @@ use App\Enums\SortDirection;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 
@@ -23,8 +24,13 @@ class GamesTable
                 TextColumn::make('slug')
                     ->searchable()
                     ->color('gray'),
-                IconColumn::make('active')
-                    ->boolean(),
+                ToggleColumn::make('active')
+                    ->label('On')
+                    ->disabled(fn (): bool => auth()->user()?->isSuperAdmin() !== true)
+                    ->beforeStateUpdated(function (): void {
+                        abort_unless(auth()->user()?->isSuperAdmin() === true, 403);
+                    })
+                    ->tooltip('Only a super admin can switch a game on or off.'),
                 IconColumn::make('retired')
                     ->label('Rtd')
                     ->boolean()

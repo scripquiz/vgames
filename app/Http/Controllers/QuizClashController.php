@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\QuizClashException;
+use App\Models\Game;
 use App\Models\QuizClashPlayer;
 use App\Models\QuizClashSession;
 use App\Models\User;
@@ -11,6 +12,7 @@ use App\Support\QuizClashPhase;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /**
  * Quiz Clash (live scheduled quiz). The page loads once; the browser then asks
@@ -21,9 +23,12 @@ class QuizClashController extends Controller
 {
     public function __construct(private readonly QuizClashEngine $engine) {}
 
-    public function show(Request $request): View
+    public function show(Request $request): View|Response
     {
-        $this->abortIfLocked($request->user());
+
+        if (! $this->gameEnabled()) {
+            return response()->view('games.unavailable', ['game' => $this->clashGame()], 404);
+        }
 
         return view('quiz-clash.show', [
             'canPlay' => $this->canPlay($request->user()),
@@ -33,8 +38,11 @@ class QuizClashController extends Controller
 
     public function state(Request $request): JsonResponse
     {
+        if (! $this->gameEnabled()) {
+            return response()->json(['message' => 'This game is currently unavailable.'], 404);
+        }
+
         $user = $request->user();
-        $this->abortIfLocked($user);
         $session = $this->engine->currentSession();
 
         if ($session === null) {
@@ -82,7 +90,10 @@ class QuizClashController extends Controller
 
     public function join(Request $request): JsonResponse
     {
-        $this->abortIfLocked($request->user());
+        if (! $this->gameEnabled()) {
+            return response()->json(['message' => 'This game is currently unavailable.'], 404);
+        }
+
         abort_unless($this->canPlay($request->user()), 403, 'Verify your email and wait for approval to play.');
 
         $session = $this->engine->currentSession();
@@ -101,7 +112,10 @@ class QuizClashController extends Controller
 
     public function answer(Request $request): JsonResponse
     {
-        $this->abortIfLocked($request->user());
+        if (! $this->gameEnabled()) {
+            return response()->json(['message' => 'This game is currently unavailable.'], 404);
+        }
+
         abort_unless($this->canPlay($request->user()), 403);
 
         $data = $request->validate([
@@ -158,10 +172,17 @@ class QuizClashController extends Controller
         return $block;
     }
 
-    /** Hides the game from everyone but super admins while the temporary lock is on. */
-    private function abortIfLocked(?User $user): void
+    private function clashGame(): ?Game
     {
-        abort_unless(! config('vgames.quiz_clash_super_admin_only') || $user?->canAccessQuizClash() === true, 404);
+        return Game::query()->where('slug', 'quiz-clash')->first();
+    }
+
+    /** A Quiz Clash game row that has been switched off or retired turns the whole mode off. */
+    private function gameEnabled(): bool
+    {
+        $game = $this->clashGame();
+
+        return $game === null || $game->isEnabled();
     }
 
     private function canPlay(?User $user): bool

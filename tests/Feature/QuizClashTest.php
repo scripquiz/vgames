@@ -23,7 +23,6 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     $this->travelTo(now()->startOfMinute());
     Cache::flush();
-    config(['vgames.quiz_clash_super_admin_only' => false]);
     $this->engine = app(QuizClashEngine::class);
     $this->start = now()->addMinutes(3);
     $this->session = QuizClashSession::factory()->withQuestions()->startingAt($this->start)->create();
@@ -185,19 +184,12 @@ it('shows the last finished game top 5 on the home page until the next game star
     $this->get(route('home'))->assertOk()->assertDontSee('670');
 });
 
-it('locks the game to super admins while the temporary lock is on', function () {
-    config(['vgames.quiz_clash_super_admin_only' => true]);
+it('is available to regular approved players when a session is scheduled', function () {
     $this->seed(GamesSeeder::class);
     $this->travelTo($this->start->copy()->addSeconds(10));
     $player = User::factory()->approved()->create();
-    $superAdmin = adminUser(Role::SuperAdmin);
 
-    $this->actingAs($player)->get(route('quiz-clash.show'))->assertNotFound();
-    $this->getJson(route('quiz-clash.state'))->assertNotFound();
-    $this->postJson(route('quiz-clash.join'))->assertNotFound();
-    $this->get(route('home'))->assertDontSee('Quiz Clash');
-
-    $this->actingAs($superAdmin)->get(route('quiz-clash.show'))->assertOk();
+    $this->actingAs($player)->get(route('quiz-clash.show'))->assertOk();
     $this->getJson(route('quiz-clash.state'))->assertOk();
     $this->get(route('home'))->assertSee('Quiz Clash');
 });

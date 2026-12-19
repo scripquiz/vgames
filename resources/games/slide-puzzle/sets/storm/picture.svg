@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2=".6"><stop offset="0" stop-color="#020617"/><stop offset=".55" stop-color="#334155"/><stop offset="1" stop-color="#fdba74"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#fef9c3"/><stop offset="1" stop-color="#fef9c3" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#sky)"/>
+  <g fill="#fef08a"><circle cx="40" cy="40" r="4"/><circle cx="280" cy="30" r="3"/><circle cx="560" cy="40" r="5"/><circle cx="520" cy="150" r="3"/></g>
+  <path d="M500 40a46 46 0 1 0 40 70a38 38 0 0 1-40-70z" fill="#fef3c7"/>
+  <g fill="#1e293b"><ellipse cx="120" cy="100" rx="100" ry="40"/><circle cx="90" cy="75" r="42"/><circle cx="150" cy="70" r="35"/></g>
+  <g fill="#475569"><ellipse cx="350" cy="120" rx="80" ry="30"/><circle cx="335" cy="98" r="32"/><circle cx="380" cy="105" r="24"/></g>
+  <path d="M130 130l-45 90h35l-30 80 85-105h-40l35-65z" fill="#facc15"/>
+  <g stroke="#93c5fd" stroke-width="4" stroke-linecap="round"><path d="M40 170l-14 30M70 230l-14 30M30 290l-14 30M190 150l-14 30M235 90l-14 30M200 250l-14 30"/></g>
+  <circle cx="330" cy="270" r="140" fill="url(#glow)"/>
+  <path d="M385 110v290" stroke="#78350f" stroke-width="12"/>
+  <path d="M395 125q130 70 105 210l-105-10z" fill="#e2e8f0"/><g stroke="#94a3b8" stroke-width="4" fill="none"><path d="M395 190q75 10 108 45M395 260q60 5 111 35"/></g>
+  <path d="M385 112l-55 18 55 20z" fill="#dc2626"/>
+  <!-- Jesus, standing with an outstretched hand -->
+  <g>
+    <path d="M260 280h60l25 130H235z" fill="#f8fafc"/><path d="M265 285l55 110h-28l-42-90z" fill="#b91c1c"/>
+    <path d="M265 300l-80-45" stroke="#f8fafc" stroke-width="22" stroke-linecap="round"/><circle cx="180" cy="251" r="12" fill="#c08457"/>
+    <circle cx="290" cy="245" r="32" fill="#c08457"/><path d="M258 248q-5-45 33-45t32 48l-7 27q2-48-25-49t-26 45z" fill="#451a03"/><path d="M270 260q20 36 40 0q-20 12-40 0z" fill="#451a03"/><g fill="#0f172a"><circle cx="280" cy="243" r="3"/><circle cx="300" cy="243" r="3"/></g>
+  </g>
+  <g><circle cx="180" cy="370" r="24" fill="#d6a77a"/><path d="M155 368a25 25 0 0 1 50 0z" fill="#0f172a"/><path d="M155 392h50l8 30h-66z" fill="#15803d"/></g>
+  <g><circle cx="445" cy="365" r="24" fill="#c08457"/><path d="M420 362a25 25 0 0 1 50 0z" fill="#e5e7eb"/><path d="M420 387h50l8 34h-66z" fill="#7c3aed"/></g>
+  <path d="M90 390q220 45 440-10l-55 100q-165 40-320 0z" fill="#92400e"/><path d="M90 390q220 45 440-10l-12 24q-205 50-413 9z" fill="#d97706"/>
+  <path d="M0 470q40-70 90-20q20-35 45-5q40 45 100 25q60-25 120 5t110-10q50-55 90-25q20 15 45 0V600H0z" fill="#1d4ed8"/>
+  <path d="M0 525q75-45 150 0t150 0t150 0t150 0V600H0z" fill="#1e3a8a"/>
+  <g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M45 440q30-15 45 8M495 448q28-14 46 4M200 505q25-12 40 6M400 562q30-16 48 4M70 570q22-12 36 4"/></g>
+  <g fill="#fb923c"><path d="M270 560q24-20 50 0q-26 20-50 0l-18 13v-26z"/></g>
+</svg>

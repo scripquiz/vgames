@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /**
  * Game page (PLAN.md §7 step 18). Picks the play mode: ranked, shown to players
@@ -20,9 +21,11 @@ use Illuminate\Http\Request;
  */
 class GameController extends Controller
 {
-    public function show(Request $request, Game $game): View|RedirectResponse
+    public function show(Request $request, Game $game): View|RedirectResponse|Response
     {
-        abort_unless($game->active, 404);
+        if (! $game->isEnabled()) {
+            return response()->view('games.unavailable', ['game' => $game], 404);
+        }
 
         if ($game->slug === 'quiz-clash') {
             return redirect()->route('quiz-clash.show');

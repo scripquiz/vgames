@@ -41,7 +41,10 @@ class GameForm
                             ->rows(3)
                             ->columnSpanFull(),
                         Toggle::make('active')
-                            ->helperText('Inactive games get no new rounds.')
+                            ->label('Game is on')
+                            ->helperText('Off hides the game, its page and leaderboards from players and stops new rounds. Super admins only.')
+                            ->disabled(fn (): bool => auth()->user()?->isSuperAdmin() !== true)
+                            ->dehydrated(fn (): bool => auth()->user()?->isSuperAdmin() === true)
                             ->default(true),
                     ]),
                 Section::make('Scoring')

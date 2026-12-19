@@ -9,6 +9,7 @@ use App\Games\Verifiers\BookSwipeVerifier;
 use App\Games\Verifiers\BookTapVerifier;
 use App\Games\Verifiers\FlipAndPairVerifier;
 use App\Games\Verifiers\NameSearchVerifier;
+use App\Games\Verifiers\SlidePuzzleVerifier;
 use App\Games\Verifiers\TamilQuizVerifier;
 use App\Games\Verifiers\WordSearchVerifier;
 use App\Models\Game;
@@ -127,6 +128,16 @@ class GamesSeeder extends Seeder
                 'attempts_per_round' => 1,
                 'config' => ['time_limit' => 300],
                 'verifier' => FlipAndPairVerifier::class,
+            ],
+            'slide-puzzle' => [
+                'name' => 'Bible Slide',
+                'description' => 'Slide the tiles to rebuild three Bible pictures, from Noah\'s Ark to the calmed storm, against one clock. Fewer moves score more, and each finished picture reveals its verse.',
+                'active' => true,
+                'sort_direction' => SortDirection::Desc,
+                'score_rule' => ScoreRule::First,
+                'attempts_per_round' => 1,
+                'config' => ['time_limit' => 300],
+                'verifier' => SlidePuzzleVerifier::class,
             ],
         ];
     }

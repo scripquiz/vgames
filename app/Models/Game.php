@@ -6,6 +6,7 @@ use App\Enums\PracticeAvailability;
 use App\Enums\ScoreRule;
 use App\Enums\SortDirection;
 use App\Games\Contracts\Verifier;
+use App\Services\RoundScheduler;
 use Carbon\CarbonInterface;
 use Database\Factories\GameFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -68,9 +69,34 @@ class Game extends Model
     /**
      * Games that can still be scheduled and played: not retired.
      */
+    protected static function booted(): void
+    {
+        // Switching a game on or off changes which future rounds should exist,
+        // whether it was done from the edit form or the list toggle.
+        static::updated(function (Game $game): void {
+            if ($game->wasChanged('active')) {
+                app(RoundScheduler::class)->generate();
+            }
+        });
+    }
+
     public function scopeNotRetired(Builder $query): Builder
     {
         return $query->where('retired', false);
+    }
+
+    /**
+     * Games switched on and not retired: the only ones players can see or play.
+     */
+    public function scopeEnabled(Builder $query): Builder
+    {
+        return $query->where('active', true)->where('retired', false);
+    }
+
+    /** Whether the game is switched on and not retired. */
+    public function isEnabled(): bool
+    {
+        return $this->active && ! $this->retired;
     }
 
     /** Whether Practice is offered for this game at $now. */

@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /** Leaderboards (PLAN.md §7 step 19): overall standings, past winners, per-game boards. */
 class LeaderboardController extends Controller
@@ -63,9 +64,11 @@ class LeaderboardController extends Controller
      * The latest round of a game whose leaderboard is visible. A board is
      * shown only after its round ends and until its visibility window closes.
      */
-    public function show(Game $game, RoundRanker $ranker): View
+    public function show(Game $game, RoundRanker $ranker): View|Response
     {
-        abort_unless($game->active, 404);
+        if (! $game->isEnabled()) {
+            return response()->view('games.unavailable', ['game' => $game], 404);
+        }
 
         $now = CarbonImmutable::instance(now())->utc();
 

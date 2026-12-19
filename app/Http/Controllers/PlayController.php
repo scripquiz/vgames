@@ -31,7 +31,7 @@ class PlayController extends Controller
             return response()->json(['message' => 'Verify your email to play.'], 403);
         }
 
-        $game = Game::query()->where('slug', $data['game'])->where('active', true)->where('retired', false)->first();
+        $game = Game::query()->where('slug', $data['game'])->enabled()->first();
         $round = $game ? Round::query()->where('game_id', $game->id)->liveAt(now())->orderBy('starts_at')->first() : null;
         if ($round === null) {
             return response()->json(['message' => 'This game is not live right now.'], 404);
@@ -95,6 +95,9 @@ class PlayController extends Controller
         }
 
         $round = $session->round;
+        if (! $round->game->isEnabled()) {
+            return $this->unavailable();
+        }
         if (now()->greaterThan($round->ends_at)) {
             return response()->json(['message' => 'This round has closed.'], 410);
         }
@@ -137,6 +140,9 @@ class PlayController extends Controller
 
         $round = $session->round;
         $game = $round->game;
+        if (! $game->isEnabled()) {
+            return $this->unavailable();
+        }
         $deadline = $round->ends_at->copy()->addSeconds((int) config('vgames.play.submit_grace_seconds'));
         if ($now->greaterThan($deadline)) {
             return response()->json(['message' => 'This round has closed.'], 410);
@@ -197,5 +203,10 @@ class PlayController extends Controller
             'status' => $saved->flagged ? 'under_review' : 'accepted',
             'ranked' => $user->isApproved(),
         ], 201);
+    }
+
+    private function unavailable(): JsonResponse
+    {
+        return response()->json(['message' => 'This game is currently unavailable.'], 404);
     }
 }

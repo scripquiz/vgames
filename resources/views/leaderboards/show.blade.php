@@ -45,17 +45,18 @@
                 <table class="w-full text-sm">
                     <thead class="table-head border-b border-slate-100 bg-slate-50/70">
                         <tr>
-                            <th class="w-16 px-5 py-3">#</th>
-                            <th class="px-5 py-3">Player</th>
-                            <th class="px-5 py-3 text-right">Score</th>
+                            <th class="w-10 px-1.5 py-2.5 text-center sm:w-16 sm:px-5 sm:py-3 sm:text-left">#</th>
+                            <th class="px-1.5 py-2.5 sm:px-5 sm:py-3">Player</th>
+                            <th class="w-20 py-2.5 pl-1.5 pr-3 text-right sm:hidden">Score / Pts</th>
+                            <th class="hidden px-5 py-3 text-right sm:table-cell">Score</th>
                             <th class="hidden px-5 py-3 text-right sm:table-cell">Time</th>
-                            <th class="px-5 py-3 text-right">Pts</th>
+                            <th class="hidden px-5 py-3 text-right sm:table-cell">Pts</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($rows as $row)
                             <tr @class(['transition hover:bg-slate-50/70', 'bg-amber-50' => $row['rank'] === 1])>
-                                <td class="px-5 py-3">
+                                <td class="px-1.5 py-2.5 text-center sm:px-5 sm:py-3 sm:text-left">
                                     <span @class([
                                         'rank-badge',
                                         'bg-amber-100 text-amber-800 ring-1 ring-amber-200' => $row['rank'] === 1,
@@ -64,10 +65,14 @@
                                         'text-slate-400' => $row['rank'] > 3,
                                     ])>{{ $row['rank'] }}</span>
                                 </td>
-                                <td class="max-w-0 truncate px-5 py-3 font-medium text-slate-800">{{ $row['name'] }}</td>
-                                <td class="px-5 py-3 text-right font-semibold tabular-nums text-slate-900">{{ $row['score'] }}</td>
+                                <td class="break-words px-1.5 py-2.5 font-medium leading-tight text-slate-800 sm:max-w-0 sm:truncate sm:px-5 sm:py-3 sm:leading-normal">{{ $row['name'] }}</td>
+                                <td class="py-2.5 pl-1.5 pr-3 text-right tabular-nums leading-tight sm:hidden">
+                                    <span class="block font-semibold text-slate-900">{{ $row['score'] }}</span>
+                                    <span class="mt-0.5 block text-xs text-slate-500">{{ $row['points'] }} pts</span>
+                                </td>
+                                <td class="hidden px-5 py-3 text-right font-semibold tabular-nums text-slate-900 sm:table-cell">{{ $row['score'] }}</td>
                                 <td class="hidden px-5 py-3 text-right tabular-nums text-slate-500 sm:table-cell">{{ Format::duration($row['duration_ms']) }}</td>
-                                <td class="px-5 py-3 text-right tabular-nums text-slate-500">{{ $row['points'] }}</td>
+                                <td class="hidden px-5 py-3 text-right tabular-nums text-slate-500 sm:table-cell">{{ $row['points'] }}</td>
                             </tr>
                         @endforeach
                     </tbody>

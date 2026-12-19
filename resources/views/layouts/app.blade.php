@@ -39,17 +39,21 @@
     @endif
     <x-announcement-banner />
 
-    <header class="sticky top-0 z-30 border-b border-slate-900/5 bg-[#f8f7f4]/80 backdrop-blur-lg">
+    <header class="sticky top-0 z-30 border-b border-slate-900/5 bg-[#f8f7f4] sm:bg-[#f8f7f4]/80 sm:backdrop-blur-lg">
         <nav class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-3">
             <a href="{{ route('home') }}" class="group flex items-center gap-2.5">
                 <img src="/favicon.png?v=6" alt="" class="size-8 transition group-hover:rotate-[-6deg]">
                 <span class="font-display whitespace-nowrap text-lg font-bold text-slate-900">Viviliam Games</span>
             </a>
-            {{-- Phones only. app.js toggles data-open on the menu. --}}
+            {{-- Phones: the menu is a right-side panel. app.js toggles data-open on the menu and backdrop. --}}
             <button type="button" data-menu-button aria-controls="site-menu" aria-expanded="false" aria-label="Menu" class="-mr-2 cursor-pointer rounded-lg p-2 text-slate-700 hover:bg-slate-900/5 sm:hidden">
                 <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
             </button>
-            <div id="site-menu" class="hidden w-full flex-col gap-1 pt-3 text-sm font-medium data-open:flex sm:flex sm:w-auto sm:flex-row sm:items-center sm:pt-0">
+            <div data-menu-backdrop class="fixed inset-0 z-40 hidden bg-slate-900/40 data-open:block sm:hidden"></div>
+            <div id="site-menu" class="invisible fixed inset-y-0 right-0 z-50 flex w-72 max-w-[85%] translate-x-full flex-col gap-1 overflow-y-auto bg-white p-4 pt-16 text-sm font-medium shadow-2xl transition-[transform,visibility] duration-300 data-open:visible data-open:translate-x-0 sm:visible sm:static sm:z-auto sm:w-auto sm:max-w-none sm:translate-x-0 sm:flex-row sm:items-center sm:overflow-visible sm:bg-transparent sm:p-0 sm:shadow-none">
+                <button type="button" data-menu-close aria-label="Close menu" class="absolute right-3 top-3 cursor-pointer rounded-lg p-2 text-slate-700 hover:bg-slate-900/5 sm:hidden">
+                    <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
                 <a href="{{ route('leaderboards.index') }}" @class(['nav-link', 'bg-slate-900/5 text-slate-900' => request()->routeIs('leaderboards.*')])>Leaderboards</a>
                 @auth
                     @if (auth()->user()->isApproved())

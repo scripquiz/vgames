@@ -55,12 +55,41 @@ if (countdowns.length > 0) {
     setInterval(tick, 1000);
 }
 
-// Phone menu: the header links stay hidden until the hamburger button opens them.
+// Phone menu: the header links live in a right-side panel that the hamburger button slides in.
 const menuButton = document.querySelector('[data-menu-button]');
-menuButton?.addEventListener('click', () => {
+
+if (menuButton) {
     const menu = document.getElementById(menuButton.getAttribute('aria-controls'));
-    menuButton.setAttribute('aria-expanded', String(menu.toggleAttribute('data-open')));
-});
+    const backdrop = document.querySelector('[data-menu-backdrop]');
+    const closeButton = menu.querySelector('[data-menu-close]');
+
+    const setMenu = (open) => {
+        menu.toggleAttribute('data-open', open);
+        backdrop.toggleAttribute('data-open', open);
+        menuButton.setAttribute('aria-expanded', String(open));
+        document.body.style.overflow = open ? 'hidden' : '';
+
+        if (open) {
+            closeButton.focus();
+        } else {
+            menuButton.focus({ preventScroll: true });
+        }
+    };
+
+    menuButton.addEventListener('click', () => setMenu(true));
+    closeButton.addEventListener('click', () => setMenu(false));
+    backdrop.addEventListener('click', () => setMenu(false));
+    menu.addEventListener('click', (event) => {
+        if (event.target.closest('a')) {
+            setMenu(false);
+        }
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && menu.hasAttribute('data-open')) {
+            setMenu(false);
+        }
+    });
+}
 
 // Beta ribbon: the info button opens a dialog with a short note and the feedback form.
 const betaDialog = document.querySelector('[data-beta-dialog]');

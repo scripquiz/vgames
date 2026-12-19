@@ -47,3 +47,14 @@ it('signs in with a valid token', function () {
     $this->assertAuthenticated();
     Http::assertSent(fn ($request) => $request['secret'] === 'test-secret' && $request['response'] === 'good');
 });
+
+it('refuses protected form posts in production when no secret key is configured', function () {
+    config(['vgames.turnstile.secret_key' => null]);
+    app()->detectEnvironment(fn () => 'production');
+
+    $this->withSession(['_token' => 'tok'])
+        ->post('/login', ['_token' => 'tok', 'email' => 'p@example.com', 'password' => 'Secret-pass-123'])
+        ->assertStatus(503);
+
+    $this->assertGuest();
+});

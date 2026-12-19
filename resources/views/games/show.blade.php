@@ -12,7 +12,7 @@
     @php($hasHowToPlay = view()->exists('games.how-to-play.'.$game->slug))
 
     <div class="mx-auto max-w-3xl space-y-6">
-        <header>
+        <header class="mb-2.5">
             <div class="flex items-center justify-between gap-3">
                 <h1 class="min-w-0 truncate text-2xl font-extrabold text-slate-900 sm:text-4xl">{{ $game->name }}</h1>
                 @if ($hasHowToPlay)
@@ -35,17 +35,17 @@
 
         {{-- With no round, nothing scheduled and no practice, the blocked card below already says so. --}}
         @unless (! $round && ! $next && $practiceBlocked)
-        <section class="card flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm text-slate-600">
+        <section class="card flex items-center justify-between gap-3 px-4 py-2.5 text-sm text-slate-600">
             @if ($round)
-                <p class="flex items-center gap-2" data-countdown-done="This round has ended.">
+                <p class="flex items-center gap-2 whitespace-nowrap" data-countdown-done="This round has ended.">
                     <span class="size-2 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
-                    Round ends in
+                    Ends in
                     <span class="font-semibold tabular-nums text-slate-900" data-countdown="{{ $round->ends_at->toIso8601String() }}">{{ Format::local($round->ends_at) }}</span>
                 </p>
                 @if ($canPlayLive)
-                    <p data-attempts-left class="rounded-full bg-slate-900/5 px-3 py-1">
+                    <p data-attempts-left class="shrink-0 rounded-full bg-slate-900/5 px-3 py-1">
                         <span class="font-semibold text-slate-900">{{ $attemptsLeft }}</span>
-                        {{ Str::plural('attempt', $attemptsLeft) }} left
+                        left
                     </p>
                 @endif
             @elseif ($next?->showsCountdown())
@@ -59,7 +59,7 @@
                     <span class="font-semibold text-slate-900">{{ Format::local($next->starts_at) }}</span>.
                 </p>
             @else
-                <p>No round is scheduled right now.{{ $practiceOpen ? ' You can still practise.' : '' }}</p>
+                <p>No round is scheduled.</p>
             @endif
         </section>
         @endunless

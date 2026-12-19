@@ -2,7 +2,7 @@
 
 @section('content')
     <div class="mx-auto max-w-2xl space-y-6">
-        <header>
+        <header class="mb-2.5">
             <div class="flex items-center justify-between gap-3">
                 <h1 class="min-w-0 truncate text-2xl font-extrabold text-slate-900 sm:text-4xl">Quiz Clash</h1>
                 <button type="button" popovertarget="how-to-play" aria-label="How to play" class="inline-grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-indigo-50 text-indigo-700 transition hover:bg-indigo-100">

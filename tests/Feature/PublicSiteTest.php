@@ -496,16 +496,18 @@ it('shows a How to play info icon only for games that have a guide', function ()
         ->assertDontSee('aria-label="How to play"', false);
 });
 
-it('hides a game from the home page while it has no live round and Practice is off', function () {
+it('shows a Practice-off game on the home page only once it has a round, and hides it with none', function () {
     Round::factory()->for(Game::factory()->create(['name' => 'Open Puzzle']))->upcoming()->create();
     Round::factory()->for(Game::factory()->create(['name' => 'Closed Puzzle', 'practice_availability' => 'off']))->upcoming()->create();
     Round::factory()->for(Game::factory()->create(['name' => 'Running Puzzle', 'practice_availability' => 'off']))->create();
+    Game::factory()->create(['name' => 'Empty Puzzle', 'practice_availability' => 'off']);
 
     $this->get('/')
         ->assertOk()
         ->assertSee('Open Puzzle')
         ->assertSee('Running Puzzle')
-        ->assertDontSee('Closed Puzzle')
+        ->assertSee('Closed Puzzle')
+        ->assertDontSee('Empty Puzzle')
         ->assertSee('>Practice</span>', false);
 });
 

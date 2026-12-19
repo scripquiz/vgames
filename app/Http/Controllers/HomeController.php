@@ -39,8 +39,10 @@ class HomeController extends Controller
 
                 return [$this->roundCard($game, $game->rounds->first(), false)];
             })
-            // A game with no live round and no Practice has nothing to play, so it gets no card.
-            ->filter(fn (array $card): bool => $card['isLive'] || $card['game']->practice_availability->isOpen(false))
+            // A game with no live round, no upcoming round and no Practice has nothing to play, so it gets no card.
+            ->filter(fn (array $card): bool => $card['isLive']
+                || $card['startsAt'] !== null
+                || $card['game']->practice_availability->isOpen(false))
             // Quiz Clash has no Practice and a card only while a session is scheduled or running.
             ->when($quizClash !== null, fn ($cards) => $cards->push([
                 'game' => $quizClashGame,

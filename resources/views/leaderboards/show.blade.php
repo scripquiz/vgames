@@ -7,7 +7,7 @@
         <header class="flex flex-wrap items-end justify-between gap-4">
             <div>
                 <p class="eyebrow">Leaderboard</p>
-                <h1 class="mt-2 text-3xl font-extrabold text-slate-900 sm:text-4xl">{{ $game->name }}</h1>
+                <h1 class="mt-2 text-3xl font-extrabold text-slate-900 sm:text-4xl">{{ $game->name }}@if ($quiz?->subject) <span class="text-slate-500">({{ $quiz->subject }})</span>@endif</h1>
                 @if ($round)
                     <p class="mt-1.5 text-sm text-slate-600">Round of {{ \App\Support\Format::local($round->starts_at) }}</p>
                 @endif

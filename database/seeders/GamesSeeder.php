@@ -98,8 +98,8 @@ class GamesSeeder extends Seeder
                 'verifier' => BookTapVerifier::class,
             ],
             'tamil-quiz' => [
-                'name' => 'Tamil Bible Quiz',
-                'description' => 'Ten Bible questions in Tamil: true or false, pick one, pick all that apply, or type a number. Faster correct answers earn a bonus.',
+                'name' => 'Tamil Quiz (Bible)',
+                'description' => 'Ten questions in Tamil: true or false, pick one, pick all that apply, or type a number. Faster correct answers earn a bonus.',
                 'active' => true,
                 'sort_direction' => SortDirection::Desc,
                 'score_rule' => ScoreRule::Best,

@@ -18,6 +18,7 @@ class QuizzesTable
             ->columns([
                 TextColumn::make('code')->searchable()->sortable(),
                 TextColumn::make('title')->searchable(),
+                TextColumn::make('subject')->searchable(),
                 TextColumn::make('questions_count')->counts('questions')->label('Questions')->sortable(),
                 IconColumn::make('active')->boolean(),
                 TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),

@@ -11,9 +11,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A set of exactly ten questions. `code` is the human identifier (yymmdd,
  * with a -2, -3 suffix for extra quizzes on the same day); it is never a date
- * the game depends on.
+ * the game depends on. `subject` is an optional label (for example "Bible")
+ * shown in brackets after the game name, so one game can run different subjects.
  */
-#[Fillable(['code', 'title', 'active'])]
+#[Fillable(['code', 'title', 'subject', 'active'])]
 class Quiz extends Model
 {
     /** @use HasFactory<QuizFactory> */

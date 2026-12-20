@@ -34,6 +34,9 @@ class QuizForm
                     TextInput::make('title')
                         ->required()
                         ->maxLength(255),
+                    TextInput::make('subject')
+                        ->maxLength(60)
+                        ->helperText('Optional. Shown in brackets after the game name, for example "Tamil Quiz (Bible)".'),
                     Toggle::make('active')
                         ->helperText('A quiz can only be activated with exactly 10 valid questions. It is switched back off on save if it is not ready.'),
                 ]),

@@ -98,3 +98,14 @@ it('saves an imported quiz that keeps its legacy code', function () {
         ->call('save')
         ->assertHasNoFormErrors();
 });
+
+it('saves an optional subject on a quiz', function () {
+    $quiz = Quiz::factory()->withQuestions(10)->create(['subject' => null]);
+
+    Livewire::test(EditQuiz::class, ['record' => $quiz->getRouteKey()])
+        ->fillForm(['subject' => 'Bible'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($quiz->fresh()->subject)->toBe('Bible');
+});

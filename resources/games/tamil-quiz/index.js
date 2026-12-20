@@ -1,4 +1,4 @@
-// Tamil Bible Quiz — game module for the Viviliam Games loader.
+// Tamil Quiz (Bible) — game module for the Viviliam Games loader.
 // Contract: init(el, ctx) / destroy(); ctx = {token, questionsUrl, mode, onFinish}.
 // Live only: the questions are fetched with the session token (answers never reach the browser).
 // The module reports one move per question, {q: position, a: answer, t: ms}, and the server marks them.
@@ -104,7 +104,7 @@ async function fetchQuestions(ctx) {
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     if (!Array.isArray(data.questions) || data.questions.length === 0) throw new Error('empty');
-    return { title: typeof data.title === 'string' ? data.title : '', questions: data.questions };
+    return { title: typeof data.title === 'string' ? data.title : '', subject: typeof data.subject === 'string' ? data.subject : '', questions: data.questions };
 }
 
 /** One renderer per question type. Each calls submit(answer) once the player has committed. */
@@ -402,10 +402,11 @@ export function init(el, ctx) {
     }
 
     fetchQuestions(ctx)
-        .then(({ title: quizTitle, questions }) => {
+        .then(({ title: quizTitle, subject, questions }) => {
             if (s.destroyed) return;
-            title.textContent = quizTitle;
-            title.hidden = quizTitle === '';
+            const heading = subject ? (quizTitle ? `${subject} · ${quizTitle}` : subject) : quizTitle;
+            title.textContent = heading;
+            title.hidden = heading === '';
             ask(questions, 0);
         })
         .catch((error) => {

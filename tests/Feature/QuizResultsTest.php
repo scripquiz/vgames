@@ -61,3 +61,20 @@ it('explains how to play on the game page', function () {
 
     $this->get(route('games.show', $game))->assertOk()->assertSee('aria-label="How to play"', false)->assertSee('Question types');
 });
+
+it('shows the quiz subject in brackets after the game name', function () {
+    [$game, $quiz] = quizRound(['finalized_at' => now()]);
+    $quiz->update(['subject' => 'Bible']);
+
+    $this->get(route('leaderboards.show', $game))
+        ->assertOk()
+        ->assertSee('(Bible)', false);
+});
+
+it('shows no brackets when the quiz has no subject', function () {
+    [$game] = quizRound(['finalized_at' => now()]);
+
+    $this->get(route('leaderboards.show', $game))
+        ->assertOk()
+        ->assertDontSee('()', false);
+});

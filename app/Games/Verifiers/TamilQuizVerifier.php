@@ -9,7 +9,7 @@ use App\Models\Quiz;
 use App\Models\Round;
 
 /**
- * Tamil Bible Quiz: the round's puzzle_id is a Quiz. The client sends one move per question,
+ * Tamil Quiz (Bible): the round's puzzle_id is a Quiz. The client sends one move per question,
  * in order, as ['q' => position, 'a' => response|null, 't' => ms spent on it, optional 's' => true when it was skipped first]. The score is
  * recomputed here from the stored answer key by QuizMarker; the claimed score only has to
  * not exceed it.

@@ -40,7 +40,7 @@
                                     'font-semibold text-slate-900',
                                     'after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-indigo-500' => $isLiveNow,
                                     'hover:text-indigo-700' => ! $isLiveNow,
-                                ])>{{ $event['name'] }}</a>
+                                ])>{{ $event['name'] }}@if ($event['subject'] ?? null) ({{ $event['subject'] }})@endif</a>
                                 @if ($isLiveNow)
                                     <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
                                         <span class="size-1.5 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none" aria-hidden="true"></span>
@@ -73,7 +73,7 @@
             </p>
         @else
             <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                @foreach ($games as ['game' => $game, 'url' => $url, 'startsAt' => $startsAt, 'endsAt' => $endsAt, 'isLive' => $isLive, 'showsPractice' => $showsPractice, 'isMultiplayer' => $isMultiplayer, 'showsCountdown' => $showsCountdown])
+                @foreach ($games as ['game' => $game, 'subject' => $subject, 'url' => $url, 'startsAt' => $startsAt, 'endsAt' => $endsAt, 'isLive' => $isLive, 'showsPractice' => $showsPractice, 'isMultiplayer' => $isMultiplayer, 'showsCountdown' => $showsCountdown])
                     <a href="{{ $url }}"
                         class="card group relative flex flex-col overflow-hidden p-6 transition duration-200 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-[0_20px_40px_-20px_rgb(79_70_229/0.35)]">
                         <span class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-pink-400 opacity-80" aria-hidden="true"></span>
@@ -91,7 +91,7 @@
                         @if ($isMultiplayer)
                             <span class="inline-flex w-fit items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-medium uppercase tracking-wide text-violet-700 ring-1 ring-violet-200">Multiplayer</span>
                         @endif
-                        <h3 class="mt-4 text-xl font-bold text-slate-900 transition group-hover:text-indigo-700">{{ $game->name }}</h3>
+                        <h3 class="mt-4 text-xl font-bold text-slate-900 transition group-hover:text-indigo-700">{{ $game->name }}@if ($subject) ({{ $subject }})@endif</h3>
                         @if ($game->description)
                             <p class="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600">{{ $game->description }}</p>
                         @endif
@@ -126,7 +126,7 @@
         $resultBoards = $boards->map(fn ($board) => [
             'finishedAt' => $board['round']->ends_at,
             'url' => route('leaderboards.show', $board['round']->game),
-            'title' => $board['round']->game->name,
+            'title' => $board['round']->game->name.($board['subject'] ? ' ('.$board['subject'].')' : ''),
             'subtitle' => 'Round of '.\App\Support\Format::local($board['round']->starts_at),
             'rows' => $board['rows'],
         ]);

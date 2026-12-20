@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\QuizClashStatus;
 use App\Models\Game;
+use App\Models\Quiz;
 use App\Models\QuizClashPlayer;
 use App\Models\QuizClashSession;
 use App\Models\Round;
@@ -16,9 +17,13 @@ use Illuminate\Contracts\View\View;
 /** Home (PLAN.md §7 step 17): every active game with its live or next round, and the latest leaderboards. */
 class HomeController extends Controller
 {
+    /** @var array<int, string> Quiz subjects keyed by quiz id, so cards can show "Tamil Quiz (Bible)". */
+    private array $quizSubjects = [];
+
     public function __invoke(RoundRanker $ranker): View
     {
         $now = CarbonImmutable::instance(now())->utc();
+        $this->quizSubjects = Quiz::query()->whereNotNull('subject')->pluck('subject', 'id')->all();
 
         $quizClashGame = Game::query()->where('slug', 'quiz-clash')->where('active', true)->where('retired', false)->first();
         $quizClash = $quizClashGame === null ? null : $this->upcomingQuizClash($now);
@@ -46,6 +51,7 @@ class HomeController extends Controller
             // Quiz Clash has no Practice and a card only while a session is scheduled or running.
             ->when($quizClash !== null, fn ($cards) => $cards->push([
                 'game' => $quizClashGame,
+                'subject' => null,
                 'url' => route('quiz-clash.show'),
                 'startsAt' => $quizClash->starts_at,
                 'endsAt' => $quizClash->endsAt(),
@@ -73,6 +79,7 @@ class HomeController extends Controller
             ->unique('game_id')
             ->map(fn (Round $round) => [
                 'round' => $round,
+                'subject' => $this->subjectFor($round->game, $round),
                 'rows' => array_slice($ranker->leaderboard($round), 0, 5),
             ])
             ->filter(fn (array $board): bool => $board['rows'] !== [])
@@ -87,6 +94,7 @@ class HomeController extends Controller
             ->get()
             ->map(fn (Round $round): array => [
                 'name' => $round->game->name,
+                'subject' => $this->subjectFor($round->game, $round),
                 'url' => route('games.show', $round->game),
                 'startsAt' => $round->starts_at,
                 'endsAt' => $round->ends_at,
@@ -96,6 +104,7 @@ class HomeController extends Controller
         if ($quizClash !== null && $quizClash->starts_at->setTimezone(config('vgames.site_timezone'))->isSameDay($now->setTimezone(config('vgames.site_timezone')))) {
             $today = $today->push([
                 'name' => $quizClashGame->name,
+                'subject' => null,
                 'url' => route('quiz-clash.show'),
                 'startsAt' => $quizClash->starts_at,
                 'endsAt' => null,
@@ -126,6 +135,7 @@ class HomeController extends Controller
     {
         return [
             'game' => $game,
+            'subject' => $this->subjectFor($game, $round),
             'url' => route('games.show', $game),
             'startsAt' => $round?->starts_at,
             'endsAt' => $round?->ends_at,
@@ -134,6 +144,16 @@ class HomeController extends Controller
             'isMultiplayer' => false,
             'showsCountdown' => $round?->showsCountdown() ?? false,
         ];
+    }
+
+    /** The subject label of a Tamil Quiz round's quiz, if it has one. */
+    private function subjectFor(Game $game, ?Round $round): ?string
+    {
+        if ($round === null || $round->puzzle_id === null || $game->slug !== 'tamil-quiz') {
+            return null;
+        }
+
+        return $this->quizSubjects[$round->puzzle_id] ?? null;
     }
 
     private function quizClashIsActive(): bool

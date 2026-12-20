@@ -3,6 +3,7 @@
 use App\Games\Verifiers\NameSearchVerifier;
 use App\Games\Verifiers\WordSearchVerifier;
 use App\Models\Game;
+use App\Models\Quiz;
 use App\Models\Round;
 use App\Models\Score;
 use App\Models\Setting;
@@ -538,4 +539,23 @@ it('uses a game\'s own social preview image when it has one, and the site image 
     $this->get(route('games.show', $plain))
         ->assertOk()
         ->assertSee('<meta property="og:image" content="'.asset('images/og-image.png').'">', false);
+});
+
+it('shows the quiz subject in brackets on home cards, today rows and latest results', function () {
+    $quiz = Quiz::factory()->create(['subject' => 'Bible']);
+    $game = Game::factory()->create(['name' => 'Tamil Quiz', 'slug' => 'tamil-quiz']);
+    Round::factory()->for($game)->create(['puzzle_id' => $quiz->id]);
+    finishedRoundFor($game, User::factory()->approved()->create(), ['puzzle_id' => $quiz->id]);
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('Tamil Quiz (Bible)');
+});
+
+it('shows no brackets on home when the quiz has no subject', function () {
+    $quiz = Quiz::factory()->create(['subject' => null]);
+    $game = Game::factory()->create(['name' => 'Tamil Quiz', 'slug' => 'tamil-quiz']);
+    Round::factory()->for($game)->create(['puzzle_id' => $quiz->id]);
+
+    $this->get('/')->assertOk()->assertDontSee('Tamil Quiz (');
 });

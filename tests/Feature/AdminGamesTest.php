@@ -284,8 +284,8 @@ it('forces Practice off for a game that only runs in Live rounds', function () {
     expect($game->fresh()->practice_availability)->toBe(PracticeAvailability::Off);
 });
 
-it('leaves Practice alone for a game that has a practice mode', function () {
-    $game = Game::factory()->create(['slug' => 'flip-and-pair', 'practice_availability' => 'always']);
+it('leaves Practice alone for a game that has a practice mode', function (string $slug) {
+    $game = Game::factory()->create(['slug' => $slug, 'practice_availability' => 'always']);
 
     expect($game->fresh()->practice_availability)->toBe(PracticeAvailability::Always);
-});
+})->with(['flip-and-pair', 'book-swipe', 'book-tap']);

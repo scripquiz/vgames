@@ -29,7 +29,7 @@ class Game extends Model
      *
      * @var list<string>
      */
-    public const LIVE_ONLY_SLUGS = ['book-swipe', 'book-tap', 'tamil-quiz', 'quiz-clash'];
+    public const LIVE_ONLY_SLUGS = ['tamil-quiz', 'quiz-clash'];
 
     protected $attributes = [
         'active' => true,

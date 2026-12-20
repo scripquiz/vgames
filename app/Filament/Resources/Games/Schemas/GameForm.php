@@ -8,6 +8,7 @@ use App\Enums\Role;
 use App\Enums\ScoreRule;
 use App\Enums\SortDirection;
 use App\Games\Contracts\Verifier;
+use App\Models\Game;
 use App\Models\User;
 use Closure;
 use Filament\Forms\Components\CheckboxList;
@@ -17,6 +18,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 
 class GameForm
@@ -64,7 +66,15 @@ class GameForm
                             ->label('Practice mode')
                             ->options(PracticeAvailability::options())
                             ->default(PracticeAvailability::Always->value)
-                            ->helperText('Hiding Practice while a round is live keeps players on the Live game.')
+                            ->live()
+                            ->disabled(fn (Get $get): bool => in_array($get('slug'), Game::LIVE_ONLY_SLUGS, true))
+                            ->dehydrated()
+                            ->dehydrateStateUsing(fn (Get $get, ?string $state): ?string => in_array($get('slug'), Game::LIVE_ONLY_SLUGS, true)
+                                ? PracticeAvailability::Off->value
+                                : $state)
+                            ->helperText(fn (Get $get): string => in_array($get('slug'), Game::LIVE_ONLY_SLUGS, true)
+                                ? 'This game has no Practice mode. It can only be played in Live rounds.'
+                                : 'Hiding Practice while a round is live keeps players on the Live game.')
                             ->required(),
                         TextInput::make('attempts_per_round')
                             ->integer()

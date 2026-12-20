@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\GamePermission;
+use App\Enums\PracticeAvailability;
 use App\Enums\Role;
 use App\Filament\Pages\Settings;
 use App\Filament\Resources\Games\Pages\ListGames;
@@ -271,4 +272,20 @@ it('serves the site normally when maintenance mode is off', function () {
     Setting::set('maintenance_enabled', false);
 
     $this->get('/rules')->assertOk();
+});
+
+it('forces Practice off for a game that only runs in Live rounds', function () {
+    $game = Game::factory()->create(['slug' => 'tamil-quiz', 'practice_availability' => 'always']);
+
+    expect($game->fresh()->practice_availability)->toBe(PracticeAvailability::Off);
+
+    $game->update(['practice_availability' => PracticeAvailability::AfterRound]);
+
+    expect($game->fresh()->practice_availability)->toBe(PracticeAvailability::Off);
+});
+
+it('leaves Practice alone for a game that has a practice mode', function () {
+    $game = Game::factory()->create(['slug' => 'flip-and-pair', 'practice_availability' => 'always']);
+
+    expect($game->fresh()->practice_availability)->toBe(PracticeAvailability::Always);
 });

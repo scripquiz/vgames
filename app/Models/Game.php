@@ -24,6 +24,13 @@ class Game extends Model
     /** @use HasFactory<GameFactory> */
     use HasFactory, LogsActivity;
 
+    /**
+     * Games that only run in Live rounds: they have no Practice mode to offer.
+     *
+     * @var list<string>
+     */
+    public const LIVE_ONLY_SLUGS = ['book-swipe', 'book-tap', 'tamil-quiz', 'quiz-clash'];
+
     protected $attributes = [
         'active' => true,
         'retired' => false,
@@ -44,6 +51,12 @@ class Game extends Model
             'attempts_per_round' => 'integer',
             'config' => 'array',
         ];
+    }
+
+    /** Whether the game has no Practice mode, so it can only be played in Live rounds. */
+    public function isLiveOnly(): bool
+    {
+        return in_array($this->slug, self::LIVE_ONLY_SLUGS, true);
     }
 
     public function rounds(): HasMany
@@ -71,6 +84,12 @@ class Game extends Model
      */
     protected static function booted(): void
     {
+        static::saving(function (Game $game): void {
+            if ($game->isLiveOnly()) {
+                $game->practice_availability = PracticeAvailability::Off;
+            }
+        });
+
         // Switching a game on or off changes which future rounds should exist,
         // whether it was done from the edit form or the list toggle.
         static::updated(function (Game $game): void {

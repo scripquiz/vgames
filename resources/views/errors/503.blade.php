@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#f8f7f4">
     <link rel="icon" href="/favicon.ico?v=6" sizes="48x48">
     <link rel="icon" href="/favicon.png?v=6" type="image/png" sizes="96x96">
+    @include('partials.theme-script')
     <style>
         * { box-sizing: border-box; }
         body {
@@ -25,6 +26,9 @@
         img { width: 4rem; height: 4rem; border-radius: 1rem; box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
         h1 { margin: 1.25rem 0 .5rem; font-family: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif; font-size: 2rem; }
         p { margin: 0; color: #475569; line-height: 1.6; }
+        [data-theme='dark'] { color-scheme: dark; }
+        [data-theme='dark'] body { background: #101614; color: #eef3f0; }
+        [data-theme='dark'] p { color: #aab7b1; }
     </style>
 </head>
 <body>

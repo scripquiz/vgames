@@ -18,13 +18,20 @@
     }
 }
 
+/* The `dark:` classes in shared views (pagination) follow the header button, not the device. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+    --page-bg: #f8f7f4;
+}
+
 @layer base {
     html {
         scroll-behavior: smooth;
     }
 
     body {
-        background-color: #f8f7f4;
+        background-color: var(--page-bg);
         background-image:
             radial-gradient(60rem 30rem at 85% -10%, rgb(99 102 241 / 0.10), transparent 70%),
             radial-gradient(50rem 28rem at -10% 10%, rgb(244 114 182 / 0.07), transparent 70%);
@@ -393,4 +400,230 @@
         font-size: 16px;
         line-height: 25px;
     }
+}
+
+.theme-icon-sun,
+[data-theme='dark'] .theme-icon-moon {
+    display: none;
+}
+
+[data-theme='dark'] .theme-icon-sun {
+    display: block;
+}
+
+/*
+ * Dark mode. The colour utilities read these variables, so pages keep their
+ * light classes: pale shades become dark surfaces and dark shades become light text.
+ */
+[data-theme='dark'] {
+    color-scheme: dark;
+
+    --page-bg: #101614;
+
+    --color-slate-50: #1f2825;
+    --color-slate-100: #24302b;
+    --color-slate-200: #2c3833;
+    --color-slate-300: #3f4e48;
+    --color-slate-400: #8b9b94;
+    --color-slate-500: #9daca5;
+    --color-slate-600: #aab7b1;
+    --color-slate-700: #c5d0cb;
+    --color-slate-800: #dde5e1;
+    --color-slate-900: #eef3f0;
+
+    --color-indigo-50: #14352c;
+    --color-indigo-100: #1a4438;
+    --color-indigo-200: #235648;
+    --color-indigo-300: #2f7a66;
+    --color-indigo-400: #34b895;
+    --color-indigo-500: #34b895;
+    --color-indigo-600: #34b895;
+    --color-indigo-700: #6fd6b9;
+    --color-indigo-900: #b4ecda;
+    --color-indigo-950: #d3f5ea;
+    --color-violet-500: #6fd6b9;
+    --color-violet-600: #6fd6b9;
+
+    --color-emerald-50: #13322a;
+    --color-emerald-100: #1a4438;
+    --color-emerald-200: #24594a;
+    --color-emerald-700: #6fd6b9;
+    --color-emerald-800: #8fe0c8;
+    --color-emerald-900: #b4ecda;
+    --color-emerald-950: #d3f5ea;
+    --color-green-700: #6fd6a0;
+
+    --color-amber-50: #30270f;
+    --color-amber-100: #403313;
+    --color-amber-200: #5a4718;
+    --color-amber-300: #7a611f;
+    --color-amber-600: #e0a53a;
+    --color-amber-700: #efc36a;
+    --color-amber-800: #f3d08a;
+    --color-amber-900: #f7dfab;
+    --color-amber-950: #fbedcd;
+
+    --color-orange-100: #40241a;
+    --color-orange-200: #633a29;
+    --color-orange-800: #f4a98b;
+    --color-orange-950: #fbdccb;
+
+    --color-red-200: #5c2b2b;
+    --color-red-600: #f87171;
+    --color-red-700: #fca5a5;
+
+    --color-rose-50: #3a1d26;
+    --color-rose-300: #8a3a50;
+    --color-rose-600: #fb7185;
+    --color-rose-700: #fda4af;
+    --color-rose-800: #fecdd3;
+    --color-rose-950: #ffe4e6;
+
+    --color-sky-50: #12333c;
+    --color-sky-200: #1f5563;
+    --color-sky-950: #d5f0f6;
+    --color-blue-700: #93bdf6;
+}
+
+[data-theme='dark'] body {
+    background-image:
+        radial-gradient(60rem 30rem at 85% -10%, rgb(52 184 149 / 0.1), transparent 70%),
+        radial-gradient(50rem 28rem at -10% 10%, rgb(52 184 149 / 0.05), transparent 70%);
+}
+
+[data-theme='dark'] ::selection {
+    background-color: rgb(52 184 149 / 0.35);
+}
+
+[data-theme='dark'] ::backdrop {
+    background-color: rgb(0 0 0 / 0.6);
+}
+
+/* White surfaces turn dark, but white text inside them stays white: the variable is not inherited. */
+@property --color-white {
+    syntax: '<color>';
+    inherits: false;
+    initial-value: #fff;
+}
+
+[data-theme='dark'] :is(.bg-white, .bg-white\/60, .bg-white\/70, .bg-white\/80, .from-white, .card, .btn-secondary, .input, .mode-help) {
+    --color-white: #19211e;
+}
+
+/* Solid fills with their own text colour keep a deep shade. */
+[data-theme='dark'] :is(.bg-slate-900, .btn-primary) {
+    --color-slate-900: #0f7a5e;
+    --color-indigo-600: #0c6950;
+}
+
+[data-theme='dark'] :is(.bg-indigo-600, .group-hover\:bg-indigo-600) {
+    --color-indigo-600: #0f7a5e;
+}
+
+[data-theme='dark'] .from-indigo-600.to-violet-600 {
+    --color-indigo-600: #0f7a5e;
+    --color-violet-600: #0c6950;
+}
+
+[data-theme='dark'] .bg-slate-900\/40 {
+    --color-slate-900: #000;
+}
+
+[data-theme='dark'] .btn {
+    --tw-ring-offset-color: var(--page-bg);
+}
+
+[data-theme='dark'] .bg-red-600 {
+    --color-red-600: #dc2626;
+    --color-red-700: #b91c1c;
+}
+
+[data-theme='dark'] .bg-rose-600 {
+    --color-rose-600: #e11d48;
+}
+
+[data-theme='dark'] .bg-blue-700 {
+    --color-blue-700: #1d4ed8;
+}
+
+[data-theme='dark'] :is(.bg-emerald-700, .bg-emerald-800) {
+    --color-emerald-700: #047857;
+    --color-emerald-800: #065f46;
+}
+
+[data-theme='dark'] .mode-banner > button {
+    --color-green-700: #15803d;
+}
+
+[data-theme='dark'] :is(.bg-amber-300, .bg-amber-400, .bg-amber-600) {
+    --color-amber-100: #fef3c7;
+    --color-amber-300: #fcd34d;
+    --color-amber-600: #b45309;
+    --color-amber-950: #451a03;
+}
+
+[data-theme='dark'] .bg-slate-300 {
+    --color-slate-300: #cbd5e1;
+    --color-slate-800: #1e293b;
+}
+
+[data-theme='dark'] .bg-orange-300 {
+    --color-orange-950: #431407;
+}
+
+[data-theme='dark'] .game-card {
+    --sf: #19211e;
+    --bd: #2c3833;
+    --tx: #eef3f0;
+    --mu: #aab7b1;
+    --ac: #34b895;
+    --so: #24302b;
+}
+
+[data-theme='dark'] .game-card[data-game='word-search'] {
+    --t: #14352c;
+    --i: #6fd6b9;
+}
+
+[data-theme='dark'] .game-card[data-game='name-search'] {
+    --t: #182b45;
+    --i: #93bdf6;
+}
+
+[data-theme='dark'] .game-card[data-game='tamil-quiz'] {
+    --t: #3a2d12;
+    --i: #efc36a;
+}
+
+[data-theme='dark'] .game-card[data-game='slide-puzzle'] {
+    --t: #40241a;
+    --i: #f4a98b;
+}
+
+[data-theme='dark'] .game-card[data-game='book-tap'] {
+    --t: #2c2548;
+    --i: #bcaaf6;
+}
+
+[data-theme='dark'] .game-card[data-game='book-swipe'] {
+    --t: #12333c;
+    --i: #7ccfdf;
+}
+
+[data-theme='dark'] .game-card[data-game='flip-and-pair'] {
+    --t: #40202e;
+    --i: #f3a0bc;
+}
+
+[data-theme='dark'] .game-card[data-game='quiz-clash'] {
+    --t: #2e3416;
+    --i: #c6d678;
+}
+
+[data-theme='dark'] :is(.game-card-pill-live, .game-card.is-live .game-card-button) {
+    background: #0f7a5e;
+}
+
+[data-theme='dark'] .game-card.is-live:hover .game-card-button {
+    background: #0c6950;
 }

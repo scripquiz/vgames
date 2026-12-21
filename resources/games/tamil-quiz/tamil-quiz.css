@@ -175,3 +175,118 @@
 @media (prefers-reduced-motion: reduce) {
     .tq-option { transition: none; }
 }
+
+/* Dark mode */
+[data-theme='dark'] .tq,
+[data-theme='dark'] .tq-title {
+    color: #eef3f0;
+}
+
+[data-theme='dark'] .tq-status,
+[data-theme='dark'] .tq-progress,
+[data-theme='dark'] .tq-hint,
+[data-theme='dark'] .tq-option__en,
+[data-theme='dark'] .tq-skip,
+[data-theme='dark'] .tq-result__later {
+    color: #aab7b1;
+}
+
+[data-theme='dark'] .tq-status--error {
+    color: #fda4af;
+}
+
+[data-theme='dark'] .tq-mute {
+    background: #24302b;
+    color: #aab7b1;
+}
+
+[data-theme='dark'] .tq-sticky {
+    background: #19211e;
+}
+
+[data-theme='dark'] .tq-sticky::after {
+    background: linear-gradient(#19211e, rgb(25 33 30 / 0));
+}
+
+[data-theme='dark'] .tq-points {
+    background: #24302b;
+    color: #eef3f0;
+}
+
+[data-theme='dark'] .tq-points--bonus {
+    background: #173a2f;
+}
+
+[data-theme='dark'] .tq-points__score {
+    background: #0f7a5e;
+}
+
+[data-theme='dark'] .tq-points__bonus {
+    color: #eef3f0;
+}
+
+[data-theme='dark'] .tq-points:not(.tq-points--bonus) .tq-points__bonus {
+    color: #aab7b1;
+}
+
+[data-theme='dark'] .tq-tag {
+    background: #403313;
+    color: #f3d08a;
+}
+
+[data-theme='dark'] .tq-timer {
+    background: #2c3833;
+}
+
+[data-theme='dark'] .tq-timer__bar {
+    background: #34b895;
+}
+
+[data-theme='dark'] .tq-timer.is-low .tq-timer__bar {
+    background: #f87171;
+}
+
+[data-theme='dark'] .tq-timer.is-low ~ .tq-timer__text {
+    color: #f87171;
+}
+
+[data-theme='dark'] .tq-option {
+    border-color: #3b4742;
+    background: #1f2925;
+}
+
+[data-theme='dark'] .tq-option:hover {
+    border-color: #34b895;
+}
+
+[data-theme='dark'] .tq-option.is-picked {
+    border-color: #34b895;
+    background: #173a2f;
+}
+
+[data-theme='dark'] .tq-option--check::before {
+    border-color: #6b7a73;
+    background: #19211e;
+}
+
+[data-theme='dark'] .tq-option--check.is-picked::before {
+    border-color: #34b895;
+    background: #34b895;
+    box-shadow: inset 0 0 0 2px #19211e;
+}
+
+[data-theme='dark'] .tq-number {
+    border-color: #3b4742;
+}
+
+[data-theme='dark'] .tq-confirm {
+    background: #0f7a5e;
+}
+
+[data-theme='dark'] .tq-confirm:hover:not(:disabled) {
+    background: #0c6950;
+}
+
+[data-theme='dark'] .tq-result__saved {
+    color: #34b895;
+}

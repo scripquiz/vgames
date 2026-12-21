@@ -252,3 +252,47 @@
     z-index: 9999;
     pointer-events: none;
 }
+
+/* Dark mode */
+[data-theme='dark'] .fp-root {
+    color: #eef3f0;
+}
+
+[data-theme='dark'] .fp-timer--low {
+    color: #f87171;
+}
+
+[data-theme='dark'] .fp-streak {
+    background: #403313;
+    color: #f3d08a;
+}
+
+[data-theme='dark'] .fp-note {
+    color: #aab7b1;
+}
+
+[data-theme='dark'] .fp-note--gold {
+    color: #fbbf24;
+}
+
+[data-theme='dark'] .fp-front {
+    color: #1e293b;
+}
+
+[data-theme='dark'] .fp-overlay > .fp-message {
+    background: #19211e;
+}
+
+[data-theme='dark'] .fp-mute,
+[data-theme='dark'] .fp-close {
+    color: #aab7b1;
+}
+
+[data-theme='dark'] .fp-mute:hover,
+[data-theme='dark'] .fp-close:hover {
+    color: #34b895;
+}
+
+[data-theme='dark'] .fp-mute[data-muted='true'] {
+    color: #6b7a73;
+}

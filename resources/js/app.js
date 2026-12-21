@@ -91,6 +91,48 @@ if (menuButton) {
     });
 }
 
+// Light and dark mode: the head script picks the theme before the page is painted; this button switches and saves it.
+const themeToggle = document.querySelector('[data-theme-toggle]');
+
+if (themeToggle) {
+    const deviceTheme = window.matchMedia('(prefers-color-scheme: dark)');
+
+    const savedTheme = () => {
+        try {
+            return localStorage.getItem('vgames-theme');
+        } catch {
+            return null;
+        }
+    };
+
+    const showTheme = (isDark) => {
+        document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]').content = isDark ? '#101614' : '#f8f7f4';
+        themeToggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+    };
+
+    showTheme(document.documentElement.dataset.theme === 'dark');
+
+    themeToggle.addEventListener('click', () => {
+        const isDark = document.documentElement.dataset.theme !== 'dark';
+
+        showTheme(isDark);
+
+        try {
+            localStorage.setItem('vgames-theme', isDark ? 'dark' : 'light');
+        } catch {
+            // Storage is blocked: the choice lasts until the next page.
+        }
+    });
+
+    // Until the player chooses, follow the device.
+    deviceTheme.addEventListener('change', (event) => {
+        if (! savedTheme()) {
+            showTheme(event.matches);
+        }
+    });
+}
+
 // Beta ribbon: the info button opens a dialog with a short note and the feedback form.
 const betaDialog = document.querySelector('[data-beta-dialog]');
 

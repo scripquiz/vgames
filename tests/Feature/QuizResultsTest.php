@@ -76,5 +76,5 @@ it('shows no brackets when the quiz has no subject', function () {
 
     $this->get(route('leaderboards.show', $game))
         ->assertOk()
-        ->assertDontSee('()', false);
+        ->assertSee(e($game->name).'</h1>', false);
 });

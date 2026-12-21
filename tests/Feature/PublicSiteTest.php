@@ -560,3 +560,15 @@ it('shows no brackets on home when the quiz has no subject', function () {
 
     $this->get('/')->assertOk()->assertDontSee('Tamil Quiz (');
 });
+
+// Dark mode
+
+it('sets the theme before the styles load and offers a switch', function () {
+    $this->get('/')
+        ->assertOk()
+        ->assertSeeInOrder(["localStorage.getItem('vgames-theme')", 'rel="stylesheet"', 'data-theme-toggle'], false);
+});
+
+it('renders the maintenance page with the saved theme', function () {
+    $this->view('errors.503')->assertSee("localStorage.getItem('vgames-theme')", false);
+});

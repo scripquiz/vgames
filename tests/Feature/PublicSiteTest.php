@@ -65,7 +65,7 @@ it('offers practice for a game with no round scheduled', function () {
 
     $this->get('/')
         ->assertOk()
-        ->assertSeeInOrder(['Practice', 'Idle Puzzle', 'Not scheduled yet', 'Play']);
+        ->assertSeeInOrder(['Practice open', 'Idle Puzzle', 'Not scheduled yet', 'Practise']);
 });
 
 it('lists live games first, then the soonest next round, then unscheduled games', function () {
@@ -509,7 +509,7 @@ it('shows a Practice-off game on the home page only once it has a round, and hid
         ->assertSee('Running Puzzle')
         ->assertSee('Closed Puzzle')
         ->assertDontSee('Empty Puzzle')
-        ->assertSee('>Practice</span>', false);
+        ->assertSee('Practice open');
 });
 
 it('says the game is unavailable when it has no live round and Practice is off', function () {
@@ -541,7 +541,7 @@ it('uses a game\'s own social preview image when it has one, and the site image 
         ->assertSee('<meta property="og:image" content="'.asset('images/og-image.png').'">', false);
 });
 
-it('shows the quiz subject in brackets on home cards, today rows and latest results', function () {
+it('shows the quiz subject on home cards, and in brackets on today rows and latest results', function () {
     $quiz = Quiz::factory()->create(['subject' => 'Bible']);
     $game = Game::factory()->create(['name' => 'Tamil Quiz', 'slug' => 'tamil-quiz']);
     Round::factory()->for($game)->create(['puzzle_id' => $quiz->id]);
@@ -549,6 +549,7 @@ it('shows the quiz subject in brackets on home cards, today rows and latest resu
 
     $this->get('/')
         ->assertOk()
+        ->assertSee('<p class="game-card-subject">Bible</p>', false)
         ->assertSee('Tamil Quiz (Bible)');
 });
 

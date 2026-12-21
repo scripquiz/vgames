@@ -145,3 +145,252 @@
 .mode-banner[data-mode='practice'] .when-live {
     @apply hidden;
 }
+
+/* Home page game cards. The layout follows the width of the list, not the screen. */
+.game-cards {
+    container-type: inline-size;
+}
+
+.game-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+    grid-auto-rows: 1fr;
+    gap: 18px;
+}
+
+.game-card {
+    --t: #e6e9ee;
+    --i: #3b4a63;
+    --sf: #ffffff;
+    --bd: #e2e4e1;
+    --tx: #0f172a;
+    --mu: #50596a;
+    --ac: #0c7a61;
+    --so: #eef0ec;
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    gap: 14px;
+    padding: 14px;
+    overflow: hidden;
+    border: 1px solid var(--bd);
+    border-radius: 18px;
+    background: var(--sf);
+    color: var(--tx);
+    transition: border-color 0.2s;
+}
+
+.game-card[data-game='word-search'] { --t: #d9efe6; --i: #0a6650; }
+.game-card[data-game='name-search'] { --t: #dbe8fb; --i: #2559a8; }
+.game-card[data-game='tamil-quiz'] { --t: #fbe9c6; --i: #835500; }
+.game-card[data-game='slide-puzzle'] { --t: #fbdfd3; --i: #a03c18; }
+.game-card[data-game='book-tap'] { --t: #e7e1fa; --i: #5638ae; }
+.game-card[data-game='book-swipe'] { --t: #d3edf2; --i: #0c5f70; }
+.game-card[data-game='flip-and-pair'] { --t: #fadce6; --i: #9c2751; }
+.game-card[data-game='quiz-clash'] { --t: #e6ecc8; --i: #505e16; }
+
+.game-card.is-live,
+.game-card:hover {
+    border-color: var(--ac);
+}
+
+.game-card:focus-visible {
+    outline: 3px solid var(--ac);
+    outline-offset: 3px;
+}
+
+.game-card-wide,
+.game-card-square {
+    width: 100%;
+    background: var(--t);
+    font-family: 'Instrument Sans', 'Anek Tamil', sans-serif;
+}
+
+.game-card-wide {
+    display: none;
+    height: 100%;
+}
+
+.game-card-square {
+    display: block;
+    height: 96px;
+    border-radius: 12px;
+}
+
+.game-card-text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.game-card-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.game-card-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    background: var(--so);
+}
+
+.game-card-pill-live { background: var(--ac); color: #fff; }
+.game-card-pill-soon { background: var(--t); color: var(--i); }
+.game-card-pill-quiet { color: var(--mu); }
+
+.game-card-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 99px;
+    background: #fff;
+    animation: game-card-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes game-card-pulse {
+    50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .game-card-dot { animation: none; }
+}
+
+.game-card-multiplayer {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--mu);
+}
+
+.game-card h3 {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.game-card-subject {
+    margin-top: 3px;
+    color: var(--i);
+    font-family: 'Instrument Sans', 'Anek Tamil', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.game-card-description {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--mu);
+    font-size: 14px;
+    line-height: 21px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+
+.game-card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.game-card-foot p {
+    color: var(--mu);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.game-card-foot strong {
+    display: block;
+    color: var(--tx);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    line-height: 20px;
+}
+
+.game-card.is-live .game-card-foot strong {
+    font-size: 20px;
+    line-height: 26px;
+}
+
+.game-card-button {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    padding: 0 18px;
+    border: 1px solid var(--bd);
+    border-radius: 99px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.game-card:hover .game-card-button {
+    border-color: var(--ac);
+    color: var(--ac);
+}
+
+.game-card.is-live .game-card-button {
+    border-color: transparent;
+    background: var(--tx);
+    color: #fff;
+}
+
+.game-card.is-live:hover .game-card-button {
+    background: var(--ac);
+}
+
+@container (min-width: 600px) {
+    .game-card {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 140px 1fr auto;
+        gap: 0;
+        padding: 0;
+    }
+
+    .game-card-wide { display: block; }
+    .game-card-square { display: none; }
+    .game-card-text { padding: 16px 16px 0; }
+
+    .game-card-foot {
+        grid-column: auto;
+        padding: 14px 16px 16px;
+    }
+
+    /* The first live game takes two columns, with its picture on the left. */
+    .game-card.is-featured {
+        grid-column: span 2;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: 1fr auto;
+    }
+
+    .is-featured .game-card-wide { display: none; }
+
+    .is-featured .game-card-square {
+        display: block;
+        grid-row: span 2;
+        height: 100%;
+        min-height: 96px;
+        border-radius: 0;
+    }
+
+    .is-featured .game-card-text { padding: 24px 24px 0; }
+    .is-featured .game-card-foot { padding: 16px 24px 24px; }
+    .game-card.is-featured h3 { font-size: 32px; }
+
+    .is-featured .game-card-description {
+        font-size: 16px;
+        line-height: 25px;
+    }
+}

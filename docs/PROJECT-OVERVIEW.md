@@ -41,7 +41,7 @@ The cron on the server must run `php artisan schedule:run` every minute, or no r
 |---|---|---|
 | Word Search | `word-search` | 36 fixed puzzles in `puzzles.json`, each marked LIVE or PRACTICE. Speed scoring: 50 per word, up to 50 speed bonus per word, up to 150 finish bonus. 5-minute limit. |
 | Name Search | `name-search` | 9×9 grid with 12 Bible names, 5-minute limit. |
-| Flip and Pair | `flip-and-pair` | Card matching with disciples, combo bonus, "thirty pieces of silver" penalty card. Verifier and client are new and uncommitted. The `Flip and Pair/` folder at the repo root is the original standalone version it was ported from. |
+| Flip and Pair | `flip-and-pair` | Card matching with disciples, combo bonus, hidden golden pair with a bonus that grows the earlier it is found. Verifier and client are new and uncommitted. The `Flip and Pair/` folder at the repo root is the original standalone version it was ported from. |
 
 All three games default to 1 attempt per round, with the first attempt counting.
 

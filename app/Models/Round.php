@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['game_id', 'play_date', 'seed', 'puzzle_id', 'starts_at', 'ends_at', 'leaderboard_until', 'finalized_at'])]
+#[Fillable(['game_id', 'play_date', 'seed', 'puzzle_id', 'starts_at', 'ends_at', 'leaderboard_until', 'finalized_at', 'hidden_at'])]
 class Round extends Model
 {
     /** @use HasFactory<RoundFactory> */
@@ -27,6 +27,7 @@ class Round extends Model
             'ends_at' => 'datetime',
             'leaderboard_until' => 'datetime',
             'finalized_at' => 'datetime',
+            'hidden_at' => 'datetime',
             'puzzle_id' => 'integer',
         ];
     }
@@ -95,5 +96,22 @@ class Round extends Model
     public function leaderboardCacheKey(): string
     {
         return "leaderboard:round:{$this->id}";
+    }
+
+    /**
+     * Rounds currently in one state: the query form of state().
+     *
+     * @param  Builder<Round>  $query
+     */
+    public function scopeInState(Builder $query, RoundStatus $state): void
+    {
+        $now = now()->utc();
+
+        match ($state) {
+            RoundStatus::Scheduled => $query->where('starts_at', '>', $now),
+            RoundStatus::Live => $query->where('starts_at', '<=', $now)->where('ends_at', '>', $now),
+            RoundStatus::Ended => $query->where('ends_at', '<=', $now)->whereNull('finalized_at'),
+            RoundStatus::Finalized => $query->where('ends_at', '<=', $now)->whereNotNull('finalized_at'),
+        };
     }
 }

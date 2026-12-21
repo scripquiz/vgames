@@ -13,6 +13,7 @@ use App\Models\Game;
 use App\Models\GameAdmin;
 use App\Models\Round;
 use App\Models\RoundResult;
+use App\Models\ScheduleEntry;
 use App\Models\Score;
 use App\Models\Setting;
 use App\Models\User;
@@ -77,6 +78,22 @@ it('filters scores by game and round', function () {
         ->filterTable('game_round', ['game' => $game->id, 'round' => $roundB->id])
         ->assertCanSeeTableRecords([$inB])
         ->assertCanNotSeeTableRecords([$inA, $otherGame]);
+});
+
+it('shows only schedule entries of active games until the toggle is switched off', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    $running = ScheduleEntry::factory()->create();
+    $noGame = ScheduleEntry::factory()->special('2030-01-01')->create();
+    $paused = ScheduleEntry::factory()->create(['active' => false]);
+    $gameOff = ScheduleEntry::factory()->for(Game::factory()->state(['active' => false]))->create();
+    $gameRetired = ScheduleEntry::factory()->for(Game::factory()->state(['retired' => true]))->create();
+
+    Livewire::test(ListScheduleEntries::class)
+        ->assertCanSeeTableRecords([$running, $noGame])
+        ->assertCanNotSeeTableRecords([$paused, $gameOff, $gameRetired])
+        ->filterTable('active_games', false)
+        ->assertCanSeeTableRecords([$running, $noGame, $paused, $gameOff, $gameRetired]);
 });
 
 it('only offers rounds of games the admin may moderate', function () {

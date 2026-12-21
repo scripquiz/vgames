@@ -149,6 +149,10 @@ class QuizClashController extends Controller
             return ['revealed' => false, 'retry_ms' => max(500, QuizClashPhase::GRACE_MS - ($phase->offsetMs - $session->question_seconds * 1000) + 300)];
         }
 
+        if ($phase->state === 'finished' && $session->hidden_at !== null) {
+            return ['revealed' => true, 'hidden' => true, 'top' => [], 'me' => null];
+        }
+
         $position = $phase->position;
         $standings = $this->engine->standings($session, $position);
         $mine = $player ? collect($standings)->firstWhere('id', $player->id) : null;

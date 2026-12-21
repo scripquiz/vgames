@@ -177,7 +177,7 @@ class HomeController extends Controller
             ->orderByDesc('starts_at')
             ->first();
 
-        if ($session === null) {
+        if ($session === null || $session->hidden_at !== null) {
             return null;
         }
 

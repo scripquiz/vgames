@@ -6,7 +6,10 @@ use App\Enums\GamePermission;
 use App\Models\Score;
 use App\Models\User;
 
-/** Score moderation (edit, flag, delete) needs "entries" on the score's game. */
+/**
+ * Score moderation (edit, flag, delete) needs "entries" on the score's game.
+ * Moderating many at once is for Super Admins only (Gate::before).
+ */
 class ScorePolicy
 {
     public function viewAny(User $user): bool
@@ -43,6 +46,11 @@ class ScorePolicy
     public function flag(User $user, Score $score): bool
     {
         return $this->moderates($user, $score);
+    }
+
+    public function moderateMany(User $user): bool
+    {
+        return false;
     }
 
     private function moderates(User $user, Score $score): bool

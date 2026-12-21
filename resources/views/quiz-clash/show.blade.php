@@ -466,7 +466,8 @@
 
             if (s.state === 'finished') {
                 setStatus('Leaderboard', 'trophy');
-                if (s.revealed) body.append(board(s.top, s.me, 'Final standings'));
+                if (s.hidden) body.append(el('p', 'The leaderboard for this game is not available.', 'py-6 text-center text-slate-500'));
+                else if (s.revealed) body.append(board(s.top, s.me, 'Final standings'));
                 else body.append(el('p', 'Counting final scores…', 'py-6 text-center text-slate-500'));
             }
         }

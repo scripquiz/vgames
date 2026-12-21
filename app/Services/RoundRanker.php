@@ -67,6 +67,7 @@ class RoundRanker
     /**
      * Write round_results, refresh the overall points of everyone affected and
      * mark the round finalized. Safe to re-run: this is also "recalculate".
+     * A round hidden from leaderboards ranks nobody and awards no points.
      */
     public function finalize(Round $round): void
     {
@@ -76,7 +77,8 @@ class RoundRanker
             RoundResult::query()->where('round_id', $round->id)->delete();
 
             $now = now();
-            $rows = $this->standings($round)->values()->map(fn (Score $s, int $i) => [
+            $standings = $round->hidden_at === null ? $this->standings($round) : new Collection;
+            $rows = $standings->values()->map(fn (Score $s, int $i) => [
                 'round_id' => $round->id,
                 'user_id' => $s->user_id,
                 'score_id' => $s->id,

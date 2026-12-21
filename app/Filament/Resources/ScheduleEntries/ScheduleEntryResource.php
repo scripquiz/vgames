@@ -24,6 +24,8 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
@@ -165,6 +167,14 @@ class ScheduleEntryResource extends Resource
                 IconColumn::make('active')
                     ->boolean(),
             ])
+            ->filters([
+                Filter::make('active_games')
+                    ->label('Active games only')
+                    ->toggle()
+                    ->default()
+                    ->query(fn (Builder $query): Builder => $query->running()),
+            ], layout: FiltersLayout::AboveContent)
+            ->deferFilters(false)
             ->recordActions([
                 EditAction::make(),
                 DeleteAction::make()

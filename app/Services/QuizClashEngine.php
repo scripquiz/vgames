@@ -147,7 +147,20 @@ class QuizClashEngine
      */
     public function standings(QuizClashSession $session, int $position): array
     {
-        return Cache::remember("quiz-clash:{$session->id}:standings:{$position}", now()->addHour(), fn () => $this->computeStandings($session));
+        return Cache::remember($this->standingsKey($session, $position), now()->addHour(), fn () => $this->computeStandings($session));
+    }
+
+    /** Drop the cached standings of every question, after a game's results are deleted. */
+    public function forgetStandings(QuizClashSession $session): void
+    {
+        foreach (range(1, QuizClashSession::QUESTION_COUNT) as $position) {
+            Cache::forget($this->standingsKey($session, $position));
+        }
+    }
+
+    private function standingsKey(QuizClashSession $session, int $position): string
+    {
+        return "quiz-clash:{$session->id}:standings:{$position}";
     }
 
     /**
@@ -198,7 +211,7 @@ class QuizClashEngine
                     $session->update(['status' => QuizClashStatus::Finished, 'finished_at' => $now]);
                 });
 
-                Cache::put("quiz-clash:{$session->id}:standings:".QuizClashSession::QUESTION_COUNT, $standings, now()->addHour());
+                Cache::put($this->standingsKey($session, QuizClashSession::QUESTION_COUNT), $standings, now()->addHour());
                 $count++;
             });
 

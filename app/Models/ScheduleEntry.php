@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\CarbonImmutable;
 use Database\Factories\ScheduleEntryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -79,6 +80,17 @@ class ScheduleEntry extends Model
     public function game(): BelongsTo
     {
         return $this->belongsTo(Game::class);
+    }
+
+    /**
+     * Entries switched on whose game is enabled. "No game" dates count too.
+     */
+    public function scopeRunning(Builder $query): Builder
+    {
+        return $query->where('active', true)
+            ->where(fn (Builder $q): Builder => $q
+                ->whereNull('game_id')
+                ->orWhereHas('game', fn (Builder $game): Builder => $game->enabled()));
     }
 
     public function isSpecial(): bool

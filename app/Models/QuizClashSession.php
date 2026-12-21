@@ -33,6 +33,7 @@ class QuizClashSession extends Model
         return [
             'starts_at' => 'datetime',
             'finished_at' => 'datetime',
+            'hidden_at' => 'datetime',
             'status' => QuizClashStatus::class,
             'max_players' => 'integer',
             'question_seconds' => 'integer',

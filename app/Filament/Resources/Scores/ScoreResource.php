@@ -11,6 +11,8 @@ use App\Services\RoundRanker;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -25,7 +27,9 @@ use Filament\Tables\Filters\Indicator;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
 /** Score moderation: edit, flag, unflag or delete, then re-rank the round. */
@@ -52,11 +56,36 @@ class ScoreResource extends Resource
     /** Re-rank a finalized round; for one still open, just drop its cached leaderboard. */
     public static function afterModeration(Round $round, string $message): void
     {
+        static::rerank($round);
+
+        Notification::make()->success()->title($message)->send();
+    }
+
+    private static function rerank(Round $round): void
+    {
         if (! app(RoundRanker::class)->recalculate($round)) {
             Cache::forget($round->leaderboardCacheKey());
         }
+    }
 
-        Notification::make()->success()->title($message)->send();
+    /**
+     * Change many scores one by one, so each is in the activity log, then
+     * re-rank every affected round once.
+     *
+     * @param  Collection<int, Score>  $scores
+     * @param  callable(Score): mixed  $change
+     */
+    private static function moderateMany(Collection $scores, callable $change, string $verb): void
+    {
+        DB::transaction(fn () => $scores->each(fn (Score $score) => $change($score)));
+
+        Round::query()
+            ->whereKey($scores->pluck('round_id')->unique()->values()->all())
+            ->with('game')
+            ->get()
+            ->each(fn (Round $round) => static::rerank($round));
+
+        Notification::make()->success()->title("{$scores->count()} scores {$verb}")->send();
     }
 
     /**
@@ -216,6 +245,49 @@ class ScoreResource extends Resource
                             $record->delete();
                             static::afterModeration($round, 'Score deleted');
                         }),
+                ]),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('bulkFlag')
+                        ->label('Flag')
+                        ->icon(Heroicon::OutlinedFlag)
+                        ->color('danger')
+                        ->visible(fn (): bool => (bool) auth()->user()?->can('moderateMany', Score::class))
+                        ->schema([
+                            TextInput::make('flag_reason')->label('Reason')->required()->maxLength(255),
+                        ])
+                        ->action(fn (Collection $records, array $data) => static::moderateMany(
+                            $records->where('flagged', false),
+                            fn (Score $score) => $score->update(['flagged' => true, 'flag_reason' => $data['flag_reason']]),
+                            'flagged',
+                        ))
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('bulkUnflag')
+                        ->label('Unflag')
+                        ->icon(Heroicon::OutlinedCheckCircle)
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->visible(fn (): bool => (bool) auth()->user()?->can('moderateMany', Score::class))
+                        ->action(fn (Collection $records) => static::moderateMany(
+                            $records->where('flagged', true),
+                            fn (Score $score) => $score->update(['flagged' => false, 'flag_reason' => null]),
+                            'unflagged',
+                        ))
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('bulkDelete')
+                        ->label('Delete')
+                        ->icon(Heroicon::OutlinedTrash)
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalDescription('Players keep the attempts they used; the scores are removed from their rounds. To let players play again, reset the round instead.')
+                        ->visible(fn (): bool => (bool) auth()->user()?->can('moderateMany', Score::class))
+                        ->action(fn (Collection $records) => static::moderateMany(
+                            $records,
+                            fn (Score $score) => $score->delete(),
+                            'deleted',
+                        ))
+                        ->deselectRecordsAfterCompletion(),
                 ]),
             ])
             ->defaultSort('created_at', 'desc');

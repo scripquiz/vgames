@@ -8,21 +8,33 @@ use App\Filament\Resources\Rounds\Pages\ListRounds;
 use App\Filament\Support\GameScope;
 use App\Models\Quiz;
 use App\Models\Round;
+use App\Services\LeaderboardManager;
 use App\Services\RoundDeleter;
 use App\Services\RoundRanker;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\Indicator;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use UnitEnum;
 
-/** Read-only list of generated rounds, with finalize / recalculate for Entries admins. */
+/**
+ * Read-only list of generated rounds, with finalize / recalculate for Entries
+ * admins and leaderboard hide / restore / reset for Super Admins.
+ */
 class RoundResource extends Resource
 {
     protected static ?string $model = Round::class;
@@ -41,6 +53,33 @@ class RoundResource extends Resource
             GamePermission::Reports,
             GamePermission::Entries,
         );
+    }
+
+    /** What a reset removes, worded for its confirmation. */
+    public static function resetWarning(Builder $rounds): string
+    {
+        $counts = app(LeaderboardManager::class)->counts($rounds);
+
+        return sprintf(
+            'This permanently deletes %s entries by %s players in %s rounds, and their overall points from those rounds. The rounds stay. In a round that is still live, players can play again. This cannot be undone.',
+            number_format($counts['entries']),
+            number_format($counts['players']),
+            number_format($counts['rounds']),
+        );
+    }
+
+    /** @param  array{rounds: int, entries: int, players: int}  $removed */
+    public static function notifyReset(array $removed): void
+    {
+        Notification::make()->success()->title('Leaderboard reset')
+            ->body("{$removed['entries']} entries by {$removed['players']} players removed from {$removed['rounds']} rounds.")
+            ->send();
+    }
+
+    /** @param  Collection<int, Round>  $records */
+    private static function selected(Collection $records): Builder
+    {
+        return Round::query()->whereKey($records->modelKeys());
     }
 
     public static function table(Table $table): Table
@@ -78,6 +117,11 @@ class RoundResource extends Resource
                 TextColumn::make('scores_count')
                     ->label('Scores')
                     ->counts('scores'),
+                TextColumn::make('leaderboard')
+                    ->label('Leaderboard')
+                    ->state(fn (Round $record): string => $record->hidden_at === null ? 'Shown' : 'Hidden')
+                    ->color(fn (string $state): string => $state === 'Hidden' ? 'warning' : 'gray')
+                    ->badge(),
                 TextColumn::make('finalized_at')
                     ->label('Finalized')
                     ->dateTime('d M H:i', $tz)
@@ -88,6 +132,35 @@ class RoundResource extends Resource
                 SelectFilter::make('game_id')
                     ->label('Game')
                     ->options(fn (): array => GameScope::options(GamePermission::Reports, GamePermission::Entries)),
+                SelectFilter::make('state')
+                    ->label('Status')
+                    ->options(RoundStatus::options())
+                    ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
+                        ? $query->inState(RoundStatus::from($data['value']))
+                        : $query),
+                Filter::make('play_date')
+                    ->schema([
+                        DatePicker::make('from')->label('From date'),
+                        DatePicker::make('until')->label('To date'),
+                    ])
+                    ->columns(2)
+                    ->query(fn (Builder $query, array $data): Builder => $query
+                        ->when($data['from'] ?? null, fn (Builder $q, string $date) => $q->whereDate('play_date', '>=', $date))
+                        ->when($data['until'] ?? null, fn (Builder $q, string $date) => $q->whereDate('play_date', '<=', $date)))
+                    ->indicateUsing(fn (array $data): array => array_filter([
+                        filled($data['from'] ?? null)
+                            ? Indicator::make('From '.Carbon::parse($data['from'])->format('d M Y'))->removeField('from')
+                            : null,
+                        filled($data['until'] ?? null)
+                            ? Indicator::make('To '.Carbon::parse($data['until'])->format('d M Y'))->removeField('until')
+                            : null,
+                    ])),
+                TernaryFilter::make('hidden_at')
+                    ->label('Leaderboard')
+                    ->nullable()
+                    ->placeholder('All')
+                    ->trueLabel('Hidden')
+                    ->falseLabel('Shown'),
             ])
             ->recordActions([
                 Action::make('finalize')
@@ -134,6 +207,45 @@ class RoundResource extends Resource
                         $record->update(['puzzle_id' => (int) $data['puzzle_id']]);
                         Notification::make()->success()->title('Quiz set for this round')->send();
                     }),
+                Action::make('hideFromLeaderboards')
+                    ->label('Hide')
+                    ->icon(Heroicon::OutlinedEyeSlash)
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->modalHeading('Hide this round from leaderboards?')
+                    ->modalDescription('Its scores are kept, but the round no longer counts on its board, past winners or overall points. You can restore it at any time.')
+                    ->visible(fn (Round $record): bool => $record->hidden_at === null
+                        && ! $record->starts_at->isFuture()
+                        && (bool) auth()->user()?->can('hideFromLeaderboards', $record))
+                    ->action(function (Round $record): void {
+                        app(LeaderboardManager::class)->hide(Round::query()->whereKey($record->id));
+                        Notification::make()->success()->title('Round hidden from leaderboards')->send();
+                    }),
+                Action::make('restoreToLeaderboards')
+                    ->label('Restore')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Restore this round to leaderboards?')
+                    ->modalDescription('The round is ranked again from its kept scores and its overall points come back.')
+                    ->visible(fn (Round $record): bool => $record->hidden_at !== null
+                        && (bool) auth()->user()?->can('hideFromLeaderboards', $record))
+                    ->action(function (Round $record): void {
+                        app(LeaderboardManager::class)->restore(Round::query()->whereKey($record->id));
+                        Notification::make()->success()->title('Round restored to leaderboards')->send();
+                    }),
+                Action::make('resetLeaderboard')
+                    ->label('Reset')
+                    ->icon(Heroicon::OutlinedArrowUturnLeft)
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Reset this leaderboard?')
+                    ->modalDescription(fn (Round $record): string => static::resetWarning(Round::query()->whereKey($record->id)))
+                    ->visible(fn (Round $record): bool => ! $record->starts_at->isFuture()
+                        && (bool) auth()->user()?->can('resetLeaderboard', $record))
+                    ->action(function (Round $record): void {
+                        static::notifyReset(app(LeaderboardManager::class)->reset(Round::query()->whereKey($record->id)));
+                    }),
                 Action::make('deleteRound')
                     ->label('Delete round')
                     ->icon(Heroicon::OutlinedTrash)
@@ -147,6 +259,46 @@ class RoundResource extends Resource
                         Notification::make()->success()->title('Round deleted')
                             ->body("{$removed['scores']} scores removed.")->send();
                     }),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('bulkHide')
+                        ->label('Hide from leaderboards')
+                        ->icon(Heroicon::OutlinedEyeSlash)
+                        ->color('warning')
+                        ->requiresConfirmation()
+                        ->modalDescription('Scores are kept, but these rounds no longer count on their boards, past winners or overall points. Rounds that have not started are skipped.')
+                        ->visible(fn (): bool => (bool) auth()->user()?->can('hideFromLeaderboards', Round::class))
+                        ->action(function (Collection $records): void {
+                            $hidden = app(LeaderboardManager::class)->hide(static::selected($records));
+                            Notification::make()->success()->title("{$hidden} rounds hidden from leaderboards")->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('bulkRestore')
+                        ->label('Restore to leaderboards')
+                        ->icon(Heroicon::OutlinedEye)
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalDescription('Hidden rounds are ranked again from their kept scores and their overall points come back.')
+                        ->visible(fn (): bool => (bool) auth()->user()?->can('hideFromLeaderboards', Round::class))
+                        ->action(function (Collection $records): void {
+                            $restored = app(LeaderboardManager::class)->restore(static::selected($records));
+                            Notification::make()->success()->title("{$restored} rounds restored to leaderboards")->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('bulkReset')
+                        ->label('Reset leaderboards')
+                        ->icon(Heroicon::OutlinedArrowUturnLeft)
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('Reset the selected leaderboards?')
+                        ->modalDescription(fn (Collection $records): string => static::resetWarning(static::selected($records)))
+                        ->visible(fn (): bool => (bool) auth()->user()?->can('resetLeaderboard', Round::class))
+                        ->action(function (Collection $records): void {
+                            static::notifyReset(app(LeaderboardManager::class)->reset(static::selected($records)));
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                ]),
             ])
             ->defaultSort('starts_at', 'desc');
     }

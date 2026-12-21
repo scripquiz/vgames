@@ -265,3 +265,83 @@
     z-index: 9999;
     pointer-events: none;
 }
+
+/* Dark mode */
+[data-theme='dark'] .ns-root {
+    --ns-border: #55635c;
+    --ns-cell-border: #2c3833;
+    --ns-bg: #19211e;
+    --ns-fg: #eef3f0;
+}
+
+[data-theme='dark'] .ns-timer--low {
+    color: #f87171;
+}
+
+[data-theme='dark'] .ns-line {
+    mix-blend-mode: screen;
+}
+
+[data-theme='dark'] .ns-overlay > .ns-message {
+    background: #19211e;
+}
+
+[data-theme='dark'] .ns-mute,
+[data-theme='dark'] .ns-close {
+    color: #aab7b1;
+}
+
+[data-theme='dark'] .ns-mute:hover,
+[data-theme='dark'] .ns-close:hover {
+    color: #34b895;
+}
+
+[data-theme='dark'] .ns-mute[data-muted='true'] {
+    color: #6b7a73;
+}
+
+[data-theme='dark'] .ns-hint {
+    background: #24302b;
+    color: #aab7b1;
+}
+
+[data-theme='dark'] .ns-hint:hover:enabled {
+    background: #2c3833;
+    color: #34b895;
+}
+
+[data-theme='dark'] .ns-line--hint {
+    background: rgb(253 230 138 / 0.4);
+    animation-name: ns-pulse-dark;
+}
+
+[data-theme='dark'] .ns-rules {
+    color: #aab7b1;
+}
+
+[data-theme='dark'] .ns-note {
+    background: #403313;
+    color: #f3d08a;
+}
+
+[data-theme='dark'] .ns-word {
+    background: #24302b;
+}
+
+[data-theme='dark'] .ns-word--found {
+    background: #2e7d32;
+}
+
+[data-theme='dark'] .ns-word--special,
+[data-theme='dark'] .ns-word--special.ns-word--found {
+    background: #fde047;
+    color: #000;
+}
+
+[data-theme='dark'] .ns-word--missed {
+    background: #3a1d26;
+    color: #fda4af;
+}
+
+@keyframes ns-pulse-dark { to { background: rgb(253 230 138 / 0.65); } }
+@media (prefers-reduced-motion: reduce) { [data-theme='dark'] .ns-line--hint { animation: none; } }

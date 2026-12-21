@@ -191,3 +191,105 @@
         padding-inline: 0;
     }
 }
+
+/* Dark mode */
+[data-theme='dark'] .bs-root {
+    color: #eef3f0;
+}
+
+[data-theme='dark'] .bs-pill {
+    background: #24302b;
+    border-color: #2c3833;
+}
+
+[data-theme='dark'] .bs-pill--low {
+    background: #3a1d26;
+    border-color: #7f1d1d;
+    color: #fca5a5;
+}
+
+[data-theme='dark'] .bs-streak {
+    color: #fbbf24;
+}
+
+[data-theme='dark'] .bs-streak[data-heat='2'] {
+    color: #fb923c;
+}
+
+[data-theme='dark'] .bs-streak[data-heat='3'] {
+    color: #f87171;
+}
+
+[data-theme='dark'] .bs-field {
+    border-color: #2c3833;
+    background: radial-gradient(120% 80% at 50% 0%, #24302b 0%, #19211e 70%, #141b19 100%);
+}
+
+[data-theme='dark'] .bs-pop {
+    text-shadow: 0 1px 2px #000;
+}
+
+[data-theme='dark'] .bs-pop--good {
+    color: #4ade80;
+}
+
+[data-theme='dark'] .bs-pop--bad {
+    color: #f87171;
+}
+
+[data-theme='dark'] .bs-pop--miss {
+    color: #aab7b1;
+}
+
+[data-theme='dark'] .bs-result {
+    background: #19211e;
+}
+
+[data-theme='dark'] .bs-result-close {
+    border-color: #2c3833;
+    background: #24302b;
+    color: #eef3f0;
+}
+
+[data-theme='dark'] .bs-result-close:hover {
+    background: #2c3833;
+}
+
+[data-theme='dark'] .bs-result-best {
+    color: #fbbf24;
+}
+
+[data-theme='dark'] .bs-mute {
+    color: #aab7b1;
+}
+
+[data-theme='dark'] .bs-mute:hover {
+    color: #34b895;
+}
+
+[data-theme='dark'] .bs-mute[data-muted='true'] {
+    color: #6b7a73;
+}
+
+[data-theme='dark'] .bs-side--left {
+    border-right-color: #3b4742;
+    color: #fbbf24;
+}
+
+[data-theme='dark'] .bs-side--right {
+    color: #22d3ee;
+}
+
+[data-theme='dark'] .bs-side--left,
+[data-theme='dark'] .bs-side--right {
+    text-shadow: 0 1px 2px #000;
+}
+
+[data-theme='dark'] .bs-hint {
+    color: #aab7b1;
+}
+
+[data-theme='dark'] .bs-banner {
+    color: #aab7b1;
+    text-shadow: 0 1px 2px #000;
+}

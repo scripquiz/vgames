@@ -65,6 +65,9 @@
     <section aria-labelledby="games-heading">
         <div class="mb-5 flex items-end justify-between gap-4">
             <h2 id="games-heading" class="text-2xl font-bold text-slate-900">Games</h2>
+            @if ($games->isNotEmpty())
+                <p class="text-sm text-slate-600">All times are in IST</p>
+            @endif
         </div>
 
         @if ($games->isEmpty())
@@ -72,51 +75,14 @@
                 No games are available yet.
             </p>
         @else
-            <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                @foreach ($games as ['game' => $game, 'subject' => $subject, 'url' => $url, 'startsAt' => $startsAt, 'endsAt' => $endsAt, 'isLive' => $isLive, 'showsPractice' => $showsPractice, 'isMultiplayer' => $isMultiplayer, 'showsCountdown' => $showsCountdown])
-                    <a href="{{ $url }}"
-                        class="card group relative flex flex-col overflow-hidden p-6 transition duration-200 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-[0_20px_40px_-20px_rgb(79_70_229/0.35)]">
-                        <span class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-pink-400 opacity-80" aria-hidden="true"></span>
-                        @if ($isLive)
-                            <span class="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
-                                <span class="size-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
-                                Live
-                            </span>
-                        @elseif ($showsPractice)
-                            <span class="inline-flex w-fit items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-blue-200">Practice</span>
-                        @endif
-                        @if (! $isLive && $startsAt && $showsCountdown)
-                            <span class="inline-flex w-fit items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200">Upcoming Live</span>
-                        @endif
-                        @if ($isMultiplayer)
-                            <span class="inline-flex w-fit items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-medium uppercase tracking-wide text-violet-700 ring-1 ring-violet-200">Multiplayer</span>
-                        @endif
-                        <h3 class="mt-4 text-xl font-bold text-slate-900 transition group-hover:text-indigo-700">{{ $game->name }}@if ($subject) ({{ $subject }})@endif</h3>
-                        @if ($game->description)
-                            <p class="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600">{{ $game->description }}</p>
-                        @endif
-                        <div class="mt-auto flex items-end justify-between gap-3 pt-6">
-                            <p class="text-xs text-slate-500">
-                                @if ($isLive)
-                                    Ends in
-                                    <span class="mt-0.5 block text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $endsAt->toIso8601String() }}" data-countdown-reload>{{ Format::local($endsAt) }}</span>
-                                @elseif ($startsAt && $showsCountdown)
-                                    Live starts in
-                                    <span class="mt-0.5 block text-sm font-semibold text-slate-900 tabular-nums" data-countdown="{{ $startsAt->toIso8601String() }}" data-countdown-reload>{{ Format::local($startsAt) }}</span>
-                                @elseif ($startsAt)
-                                    Next live:
-                                    <span class="mt-0.5 block text-sm font-semibold text-slate-900">{{ Format::local($startsAt) }}</span>
-                                @else
-                                    Not scheduled yet
-                                @endif
-                            </p>
-                            <span class="btn btn-primary px-4 py-2 group-hover:bg-indigo-600">
-                                Play
-                                <svg class="size-3.5 transition group-hover:translate-x-0.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.2 4.2a1 1 0 0 1 1.4 0l5 5a1 1 0 0 1 0 1.4l-5 5a1 1 0 0 1-1.4-1.4L11.5 10 7.2 5.7a1 1 0 0 1 0-1.5Z" clip-rule="evenodd"/></svg>
-                            </span>
-                        </div>
-                    </a>
-                @endforeach
+            <div class="game-cards">
+                <div class="game-cards-grid">
+                    @foreach ($games as $card)
+                        <x-game-card :game="$card['game']" :subject="$card['subject']" :url="$card['url']" :starts-at="$card['startsAt']" :ends-at="$card['endsAt']"
+                            :is-live="$card['isLive']" :shows-practice="$card['showsPractice']" :is-multiplayer="$card['isMultiplayer']"
+                            :shows-countdown="$card['showsCountdown']" :is-featured="$loop->first && $card['isLive']" />
+                    @endforeach
+                </div>
             </div>
         @endif
     </section>

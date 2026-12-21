@@ -438,3 +438,63 @@
         animation: none;
     }
 }
+
+/* Dark mode */
+[data-theme='dark'] .sp-root {
+    color: #eef3f0;
+}
+
+[data-theme='dark'] .sp-timer--low {
+    color: #f87171;
+}
+
+[data-theme='dark'] .sp-note {
+    color: #fbbf24;
+}
+
+[data-theme='dark'] .sp-board {
+    background: #2c3833;
+}
+
+[data-theme='dark'] .sp-button,
+[data-theme='dark'] .sp-field select {
+    border-color: #3b4742;
+    background: #24302b;
+    color: #eef3f0;
+}
+
+[data-theme='dark'] .sp-button--primary {
+    border-color: #0f7a5e;
+    background: #0f7a5e;
+    color: #fff;
+}
+
+[data-theme='dark'] .sp-panel {
+    background: rgb(25 33 30 / 0.96);
+}
+
+[data-theme='dark'] .sp-result .sp-panel {
+    background: rgb(76 175 80 / 0.12);
+}
+
+[data-theme='dark'] .sp-verse__ref {
+    color: #aab7b1;
+}
+
+[data-theme='dark'] .sp-root .sp-overlay > .message {
+    background: #19211e;
+}
+
+[data-theme='dark'] .sp-mute,
+[data-theme='dark'] .sp-close {
+    color: #aab7b1;
+}
+
+[data-theme='dark'] .sp-mute:hover,
+[data-theme='dark'] .sp-close:hover {
+    color: #34b895;
+}
+
+[data-theme='dark'] .sp-mute[data-muted='1'] {
+    color: #6b7a73;
+}

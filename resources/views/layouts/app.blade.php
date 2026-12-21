@@ -101,6 +101,7 @@
                 <a href="{{ route('pages.rules') }}" class="transition hover:text-slate-900">Rules</a>
                 <a href="{{ route('pages.privacy') }}" class="transition hover:text-slate-900">Privacy</a>
                 <a href="{{ route('pages.terms') }}" class="transition hover:text-slate-900">Terms</a>
+                <a href="{{ route('contact.create') }}" class="transition hover:text-slate-900">Contact</a>
             </nav>
         </div>
     </footer>

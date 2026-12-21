@@ -27,4 +27,16 @@ class FeedbackFactory extends Factory
             'read_at' => null,
         ];
     }
+
+    /** A guest's message from the Contact page. */
+    public function contact(): static
+    {
+        return $this->state(fn (): array => [
+            'category' => Feedback::CONTACT,
+            'name' => fake()->name(),
+            'email' => fake()->safeEmail(),
+            'subject' => fake()->sentence(4),
+            'page_url' => null,
+        ]);
+    }
 }

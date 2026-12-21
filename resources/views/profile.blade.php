@@ -35,7 +35,7 @@
                     <dd class="mt-1 font-medium text-slate-900">{{ \App\Support\Countries::name($user->country_code) }}</dd>
                 </div>
             </dl>
-            <p class="mt-3 text-xs text-slate-500">To change your mobile number or leaderboard name, contact support.</p>
+            <p class="mt-3 text-xs text-slate-500">To change your mobile number or leaderboard name, <a href="{{ route('contact.create') }}" class="link">contact support</a>.</p>
         </section>
 
         <section class="card p-6 sm:p-8">

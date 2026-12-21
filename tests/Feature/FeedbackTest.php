@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Role;
 use App\Filament\Resources\Feedback\FeedbackResource;
 use App\Filament\Resources\Feedback\Pages\ListFeedback;
 use App\Models\Feedback;
@@ -65,7 +66,7 @@ it('throttles feedback after five a hour', function () {
     $this->postJson(route('feedback.store'), ['message' => 'One too many'])->assertTooManyRequests();
 });
 
-it('lets only admins read and mark feedback', function () {
+it('lets only super admins read and mark feedback', function () {
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $feedback = Feedback::factory()->create();
 
@@ -74,6 +75,10 @@ it('lets only admins read and mark feedback', function () {
         ->and(auth()->user()->can('viewAny', Feedback::class))->toBeFalse();
 
     $this->actingAs(adminUser());
+    expect(auth()->user()->can('viewAny', Feedback::class))->toBeFalse();
+    Livewire::test(ListFeedback::class)->assertForbidden();
+
+    $this->actingAs(adminUser(Role::SuperAdmin));
     Livewire::test(ListFeedback::class)
         ->assertCanSeeTableRecords([$feedback])
         ->callAction(TestAction::make('markRead')->table($feedback));

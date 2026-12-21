@@ -24,12 +24,11 @@ class DashboardStats extends StatsOverviewWidget
         $playsToday = Score::whereDate('created_at', today())->count();
         $playsYesterday = Score::whereDate('created_at', today()->subDay())->count();
         $signupsThisWeek = User::where('created_at', '>=', now()->subDays(7))->count();
-        $unreadFeedback = Feedback::whereNull('read_at')->count();
 
         $playsTrend = $this->dailyCounts(Score::query());
         $signupsTrend = $this->dailyCounts(User::query());
 
-        return [
+        $stats = [
             Stat::make('Players', number_format(User::count()))
                 ->chart($signupsTrend)
                 ->description('Registered accounts')
@@ -43,11 +42,18 @@ class DashboardStats extends StatsOverviewWidget
                 ->chart(array_slice($signupsTrend, -7))
                 ->description('Last 7 days')
                 ->descriptionIcon(Heroicon::OutlinedUserPlus),
-            Stat::make('Unread feedback', number_format($unreadFeedback))
-                ->description($unreadFeedback > 0 ? 'Needs a look' : 'All caught up')
-                ->descriptionIcon(Heroicon::OutlinedChatBubbleLeftRight)
-                ->color($unreadFeedback > 0 ? 'warning' : 'success'),
         ];
+
+        if (auth()->user()?->isSuperAdmin()) {
+            $unreadMessages = Feedback::whereNull('read_at')->count();
+
+            $stats[] = Stat::make('Unread messages', number_format($unreadMessages))
+                ->description($unreadMessages > 0 ? 'Needs a look' : 'All caught up')
+                ->descriptionIcon(Heroicon::OutlinedChatBubbleLeftRight)
+                ->color($unreadMessages > 0 ? 'warning' : 'success');
+        }
+
+        return $stats;
     }
 
     /**

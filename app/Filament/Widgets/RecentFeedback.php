@@ -7,7 +7,7 @@ use App\Models\Feedback;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
 
-/** The latest feedback messages, unread first. */
+/** The latest received messages, unread first. Super admins only. */
 class RecentFeedback extends Widget
 {
     protected static ?int $sort = 3;
@@ -15,6 +15,11 @@ class RecentFeedback extends Widget
     protected string $view = 'filament.widgets.recent-feedback';
 
     protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 2];
+
+    public static function canView(): bool
+    {
+        return (bool) auth()->user()?->isSuperAdmin();
+    }
 
     /** @return Collection<int, Feedback> */
     public function getFeedback(): Collection

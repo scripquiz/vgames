@@ -100,6 +100,15 @@
     color: var(--color-amber-600);
 }
 
+/* 2FA code boxes: Filament's 10% outline is too faint, so use a solid zinc border. */
+.fi-one-time-code-input-ctn > .fi-one-time-code-input-digit {
+    @apply border-zinc-400 shadow-sm dark:border-zinc-500;
+
+    &:focus {
+        @apply border-primary-600 ring-primary-600 ring-1 dark:border-primary-500 dark:ring-primary-500;
+    }
+}
+
 /* Slimmer top bar (default 4rem); the sidebar offset follows the variable. */
 .fi-body {
     --topbar-height: 3rem;

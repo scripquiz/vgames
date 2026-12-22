@@ -10,6 +10,7 @@
         'tamil-quiz' => '104 10 112 112',
         'slide-puzzle' => '95 1 130 130',
         'book-tap' => '106 12 108 108',
+        'book-order' => '92 -6 144 144',
         'book-swipe' => '76 -18 168 168',
         'flip-and-pair' => '92 -4 136 136',
         'quiz-clash' => '108 14 104 104',

@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\PracticeAvailability;
 use App\Enums\ScoreRule;
 use App\Enums\SortDirection;
+use App\Games\Verifiers\BookOrderVerifier;
 use App\Games\Verifiers\BookSwipeVerifier;
 use App\Games\Verifiers\BookTapVerifier;
 use App\Games\Verifiers\FlipAndPairVerifier;
@@ -96,6 +97,17 @@ class GamesSeeder extends Seeder
                 'practice_availability' => PracticeAvailability::Off,
                 'config' => ['time_limit' => 180],
                 'verifier' => BookTapVerifier::class,
+            ],
+            'book-order' => [
+                'name' => 'Book Order',
+                'description' => 'Four books of the Bible appear in a jumbled list. Drag them into Bible order before the 30 seconds run out. Ten rounds, and faster correct answers earn more.',
+                'active' => true,
+                'sort_direction' => SortDirection::Desc,
+                'score_rule' => ScoreRule::Best,
+                'attempts_per_round' => 1,
+                'practice_availability' => PracticeAvailability::Off,
+                'config' => ['time_limit' => 30],
+                'verifier' => BookOrderVerifier::class,
             ],
             'tamil-quiz' => [
                 'name' => 'Tamil Quiz (Bible)',

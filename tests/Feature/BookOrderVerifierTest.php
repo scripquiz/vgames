@@ -3,6 +3,7 @@
 use App\Games\Verifiers\BookOrderVerifier;
 use App\Models\Game;
 use App\Models\Round;
+use Database\Seeders\GamesSeeder;
 
 const BO_SEED = '0123456789abcdef';
 
@@ -91,4 +92,17 @@ it('flags a submission that arrives after the time allowed', function () {
 
     expect($result->verified)->toBeFalse()
         ->and($result->reason)->toContain('past the time allowed');
+});
+
+it('seeds a Tamil and an English game that share the verifier', function () {
+    $definitions = GamesSeeder::definitions();
+
+    expect($definitions['book-order'])
+        ->name->toBe('Book Order (Tamil)')
+        ->config->toMatchArray(['language' => 'ta'])
+        ->verifier->toBe(BookOrderVerifier::class)
+        ->and($definitions['book-order-english'])
+        ->name->toBe('Book Order (English)')
+        ->config->toMatchArray(['language' => 'en'])
+        ->verifier->toBe(BookOrderVerifier::class);
 });

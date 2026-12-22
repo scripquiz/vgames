@@ -3,7 +3,7 @@
     they appear in the Bible, with the first book at the top.
 </p>
 <p>
-    <strong>Drag</strong> a book by its handle, or use the <strong>up and down arrows</strong>, then press
+    Hold and <strong>drag</strong> a book into place (on a keyboard, focus a book and use the arrow keys), then press
     <strong>Submit</strong>. If you are not sure, press <strong>Skip</strong>. After a wrong answer you see
     the correct order before the next question.
 </p>

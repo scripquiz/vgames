@@ -305,4 +305,4 @@ it('leaves Practice alone for a game that has a practice mode', function (string
     $game = Game::factory()->create(['slug' => $slug, 'practice_availability' => 'always']);
 
     expect($game->fresh()->practice_availability)->toBe(PracticeAvailability::Always);
-})->with(['flip-and-pair', 'book-swipe', 'book-tap', 'book-order']);
+})->with(['flip-and-pair', 'book-swipe', 'book-tap', 'book-order', 'book-order-english']);

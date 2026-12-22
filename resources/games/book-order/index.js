@@ -3,6 +3,7 @@
 // Moves: one per question, {q, order: [book index...] | null, t: ms spent}; order is null for a
 // skip or a timeout. BookOrderVerifier redraws the same sets from the seed and rescores.
 import books from '../book-tap/books.json';
+import booksEn from './books.en.json';
 import { createRng } from '../word-search/generator.js';
 import './book-order.css';
 
@@ -16,8 +17,18 @@ const LOW_MS = 5000;
 const MIN_MS = 500;
 const BEST_KEY = 'vgames.book-order.best';
 
-const NAMES = [...books.ot, ...books.nt];
+/** Book names by language; ctx.config.language picks one ('ta' unless 'en'). */
+const NAMES_BY_LANGUAGE = {
+    ta: [...books.ot, ...books.nt],
+    en: [...booksEn.ot, ...booksEn.nt],
+};
+const BOOK_COUNT = NAMES_BY_LANGUAGE.ta.length;
 const OT_COUNT = books.ot.length;
+
+const TEXT = {
+    ta: { right: 'சரி!', results: ['மிகச் சிறப்பு!', 'அருமை!', 'நன்று!', 'கற்றுக்கொள்ளுங்கள்!'] },
+    en: { right: 'Correct!', results: ['Excellent!', 'Great job!', 'Well done!', 'Keep learning!'] },
+};
 
 let state = null;
 
@@ -28,7 +39,7 @@ export function questionSets(seed) {
     const rng = createRng(`${seed}:sets`);
     const sets = [];
     for (let q = 0; q < QUESTION_COUNT; q++) {
-        const pool = Array.from({ length: NAMES.length }, (_, i) => i);
+        const pool = Array.from({ length: BOOK_COUNT }, (_, i) => i);
         for (let i = 0; i < BOOKS_PER_QUESTION; i++) {
             const j = i + rng.int(pool.length - i);
             [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -135,12 +146,12 @@ function confetti() {
     return stop;
 }
 
-function resultMessage(score, max) {
+function resultMessage(score, max, messages) {
     const pct = max > 0 ? score / max : 0;
-    if (pct >= 0.8) return 'மிகச் சிறப்பு!';
-    if (pct >= 0.6) return 'அருமை!';
-    if (pct >= 0.4) return 'நன்று!';
-    return 'கற்றுக்கொள்ளுங்கள்!';
+    if (pct >= 0.8) return messages[0];
+    if (pct >= 0.6) return messages[1];
+    if (pct >= 0.4) return messages[2];
+    return messages[3];
 }
 
 export function init(el, ctx = {}) {
@@ -148,11 +159,16 @@ export function init(el, ctx = {}) {
     el.replaceChildren();
 
     const limitMs = (Number(ctx.config?.time_limit) || 30) * 1000;
+    const language = ctx.config?.language === 'en' ? 'en' : 'ta';
+    const NAMES = NAMES_BY_LANGUAGE[language];
+    const text = TEXT[language];
+    const bestKey = language === 'en' ? `${BEST_KEY}.en` : BEST_KEY;
     const seed = ctx.seed ?? randomSeed();
     const sets = questionSets(seed);
     const reduced = prefersReducedMotion();
 
-    const root = h('div', 'bo-root');
+    const root = h('div', language === 'en' ? 'bo-root bo-root--en' : 'bo-root');
+    root.lang = language;
     el.append(root);
 
     const s = { el, root, timers: [], cleanups: [], raf: 0 };
@@ -176,7 +192,8 @@ export function init(el, ctx = {}) {
     const dots = h('div', 'bo-dots');
     dots.setAttribute('aria-hidden', 'true');
     const dotEls = sets.map(() => dots.appendChild(h('span', 'bo-dot')));
-    const scoreEl = h('span', 'bo-score', '0 pts');
+    const scoreEl = h('span', 'bo-score', '0');
+    scoreEl.setAttribute('aria-label', 'Score');
     head.append(progress, dots, scoreEl);
     const timer = h('div', 'bo-timer');
     const track = h('div', 'bo-track');
@@ -208,10 +225,9 @@ export function init(el, ctx = {}) {
         dotEls.forEach((d, i) => d.classList.toggle('is-current', i === index));
 
         const title = h('h2', 'bo-title', 'Put them in Bible order');
-        const sub = h('p', 'bo-sub', 'மேலே முதல் புத்தகம்');
         const list = h('ol', 'bo-list');
         list.setAttribute('aria-label', 'Books, first in the Bible on top');
-        const hint = h('p', 'bo-hint', 'Hold and drag a book, or tap the arrows');
+        const hint = h('p', 'bo-hint', 'Hold and drag a book');
         const actions = h('div', 'bo-actions');
         const submit = h('button', 'bo-btn bo-btn--primary', 'Submit');
         submit.type = 'button';
@@ -225,40 +241,31 @@ export function init(el, ctx = {}) {
             row.dataset.idx = String(idx);
             const grip = h('span', 'bo-grip');
             grip.append(icon('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01'));
-            const name = h('span', 'bo-name', NAMES[idx]);
-            const up = h('button', 'bo-move');
-            up.type = 'button';
-            up.setAttribute('aria-label', `Move ${NAMES[idx]} up`);
-            up.append(icon('M6 15l6-6 6 6'));
-            const down = h('button', 'bo-move');
-            down.type = 'button';
-            down.setAttribute('aria-label', `Move ${NAMES[idx]} down`);
-            down.append(icon('M6 9l6 6 6-6'));
-            up.addEventListener('click', () => shift(idx, -1, up));
-            down.addEventListener('click', () => shift(idx, 1, down));
-            row.append(grip, name, up, down);
-            rows.set(idx, { row, up, down });
+            row.tabIndex = 0;
+            row.setAttribute('aria-label', `${NAMES[idx]}. Arrow up or down to move.`);
+            row.append(grip, h('span', 'bo-name', NAMES[idx]));
+            // Keyboard: arrow up / down moves the focused book one place.
+            row.addEventListener('keydown', (e) => {
+                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                e.preventDefault();
+                shift(idx, e.key === 'ArrowUp' ? -1 : 1);
+            });
+            rows.set(idx, row);
             list.append(row);
         }
 
         const sync = () => {
-            order.forEach((idx, i) => {
-                const { row, up, down } = rows.get(idx);
-                list.append(row);
-                up.disabled = i === 0;
-                down.disabled = i === order.length - 1;
-            });
+            order.forEach((idx) => list.append(rows.get(idx)));
         };
 
-        const shift = (idx, by, focusBtn) => {
+        const shift = (idx, by) => {
             if (locked) return;
             const from = order.indexOf(idx);
             const to = from + by;
             if (to < 0 || to >= order.length) return;
             [order[from], order[to]] = [order[to], order[from]];
             sync();
-            const target = focusBtn.disabled ? (by < 0 ? rows.get(idx).down : rows.get(idx).up) : focusBtn;
-            target.focus();
+            rows.get(idx).focus();
         };
 
         // Drag: the row follows the pointer; it swaps into a neighbour's place once past its middle.
@@ -279,7 +286,7 @@ export function init(el, ctx = {}) {
             let to = from;
             order.forEach((other, i) => {
                 if (other === idx) return;
-                const r = rows.get(other).row.getBoundingClientRect();
+                const r = rows.get(other).getBoundingClientRect();
                 const mid = r.top + r.height / 2;
                 if (i < from && e.clientY < mid) to = Math.min(to, i);
                 if (i > from && e.clientY > mid) to = Math.max(to, i);
@@ -302,7 +309,7 @@ export function init(el, ctx = {}) {
         list.addEventListener('pointercancel', endDrag);
 
         sync();
-        stage.replaceChildren(title, sub, list, hint, actions);
+        stage.replaceChildren(title, list, hint, actions);
 
         const top = stage.getBoundingClientRect().top - (siteHeader ? siteHeader.offsetHeight : 0) - sticky.offsetHeight;
         if (top < 0) window.scrollBy({ top: top - 8, behavior: 'auto' });
@@ -327,7 +334,7 @@ export function init(el, ctx = {}) {
             moves.push(move);
             const points = pointsFor(set, answer, t, limitMs);
             total += points;
-            scoreEl.textContent = `${total} pts`;
+            scoreEl.textContent = String(total);
             dotEls[index].classList.remove('is-current');
             dotEls[index].classList.add(points > 0 ? 'is-right' : 'is-wrong');
 
@@ -335,7 +342,7 @@ export function init(el, ctx = {}) {
 
             if (points > 0) {
                 list.classList.add('is-right');
-                actions.replaceChildren(h('p', 'bo-flash bo-flash--right', `சரி! +${points}`));
+                actions.replaceChildren(h('p', 'bo-flash bo-flash--right', `${text.right} +${points}`));
                 later(next, ADVANCE_MS);
                 return;
             }
@@ -382,7 +389,7 @@ export function init(el, ctx = {}) {
         let left = Math.ceil(REVEAL_MS / 1000);
         let done = false;
         const label = () => {
-            go.textContent = `Next question (${left})`;
+            go.textContent = `Next (${left})`;
         };
         label();
         const advance = () => {
@@ -415,9 +422,9 @@ export function init(el, ctx = {}) {
         const skipped = moves.filter((m) => m.order === null).length;
         const wrong = moves.length - right - skipped;
 
-        const previousBest = Number(readStore(BEST_KEY)) || 0;
+        const previousBest = Number(readStore(bestKey)) || 0;
         const isBest = score > 0 && score > previousBest;
-        if (isBest) writeStore(BEST_KEY, String(score));
+        if (isBest) writeStore(bestKey, String(score));
 
         timer.hidden = true;
         progress.textContent = 'Done';
@@ -427,7 +434,7 @@ export function init(el, ctx = {}) {
         card.setAttribute('role', 'dialog');
         card.setAttribute('aria-label', 'Results');
         const pointsEl = h('div', 'bo-result-points', reduced ? String(score) : '0');
-        card.append(h('h2', 'bo-result-title', resultMessage(score, max)), pointsEl, h('p', 'bo-result-max', `out of ${max}`));
+        card.append(h('h2', 'bo-result-title', resultMessage(score, max, text.results)), pointsEl, h('p', 'bo-result-max', `out of ${max}`));
         if (isBest) card.append(h('p', 'bo-result-best', '★ New personal best!'));
         const stats = h('dl', 'bo-result-list');
         for (const [k, v] of [['Correct', right], ['Wrong', wrong], ['Skipped / timed out', skipped]]) {

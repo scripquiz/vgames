@@ -170,6 +170,21 @@ class WordleVerifier implements Verifier
         return range(1, count(self::data()['words']));
     }
 
+    /**
+     * Every answer word with its verse, keyed by puzzle id, for the admin word picker.
+     *
+     * @return array<int, string>
+     */
+    public function wordOptions(): array
+    {
+        $options = [];
+        foreach (self::data()['words'] as $index => $word) {
+            $options[$index + 1] = $word.' · '.$this->reference($word);
+        }
+
+        return $options;
+    }
+
     public function puzzleKey(string $seed, ?int $puzzleId = null): string
     {
         return $this->answerFor($seed, $puzzleId);

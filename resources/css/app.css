@@ -195,6 +195,9 @@
 .game-card[data-game='book-swipe'] { --t: #d3edf2; --i: #0c5f70; }
 .game-card[data-game='flip-and-pair'] { --t: #fadce6; --i: #9c2751; }
 .game-card[data-game='quiz-clash'] { --t: #e6ecc8; --i: #505e16; }
+.game-card[data-game='book-order'] { --t: #e1e4fb; --i: #3a46a5; }
+.game-card[data-game='book-order-english'] { --t: #f1e3d3; --i: #7a4a1e; }
+.game-card[data-game='wordle'] { --t: #dcefd6; --i: #2e6b1f; }
 
 .game-card.is-live,
 .game-card:hover {
@@ -618,6 +621,21 @@
 [data-theme='dark'] .game-card[data-game='quiz-clash'] {
     --t: #2e3416;
     --i: #c6d678;
+}
+
+[data-theme='dark'] .game-card[data-game='book-order'] {
+    --t: #20264a;
+    --i: #a9b3f7;
+}
+
+[data-theme='dark'] .game-card[data-game='book-order-english'] {
+    --t: #36281a;
+    --i: #e3b98a;
+}
+
+[data-theme='dark'] .game-card[data-game='wordle'] {
+    --t: #1c3318;
+    --i: #9fdc8a;
 }
 
 [data-theme='dark'] :is(.game-card-pill-live, .game-card.is-live .game-card-button) {

@@ -3,9 +3,11 @@
 namespace App\Filament\Resources\Rounds;
 
 use App\Enums\GamePermission;
+use App\Enums\Role;
 use App\Enums\RoundStatus;
 use App\Filament\Resources\Rounds\Pages\ListRounds;
 use App\Filament\Support\GameScope;
+use App\Games\Verifiers\WordleVerifier;
 use App\Models\Quiz;
 use App\Models\Round;
 use App\Services\LeaderboardManager;
@@ -76,6 +78,15 @@ class RoundResource extends Resource
             ->send();
     }
 
+    /** A Wordle round's answer with its verse, e.g. "AARON · Exodus 4:14". */
+    private static function wordleWord(Round $round): string
+    {
+        $verifier = app(WordleVerifier::class);
+        $word = $verifier->answerFor((string) $round->seed, $round->puzzle_id);
+
+        return $word.' · '.$verifier->reference($word);
+    }
+
     /** @param  Collection<int, Round>  $records */
     private static function selected(Collection $records): Builder
     {
@@ -114,6 +125,14 @@ class RoundResource extends Resource
                         ? Quiz::query()->whereKey($record->puzzle_id)->value('title')
                         : null)
                     ->placeholder('—'),
+                TextColumn::make('word')
+                    ->label('Word')
+                    ->state(fn (Round $record): ?string => $record->game?->slug === 'wordle' && auth()->user()?->can('viewWord', $record)
+                        ? self::wordleWord($record)
+                        : null)
+                    ->placeholder('—')
+                    ->visible(fn (): bool => (bool) auth()->user()?->hasRole(Role::SuperAdmin->value))
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('scores_count')
                     ->label('Scores')
                     ->counts('scores'),
@@ -206,6 +225,27 @@ class RoundResource extends Resource
                     ->action(function (Round $record, array $data): void {
                         $record->update(['puzzle_id' => (int) $data['puzzle_id']]);
                         Notification::make()->success()->title('Quiz set for this round')->send();
+                    }),
+                Action::make('setWord')
+                    ->label('Change word')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->color('gray')
+                    ->modalDescription(fn (Round $record): string => 'Current word: '.self::wordleWord($record).'. Choose another word for this round.')
+                    ->fillForm(fn (Round $record): array => ['puzzle_id' => $record->puzzle_id])
+                    ->schema([
+                        Select::make('puzzle_id')
+                            ->label('Word')
+                            ->options(fn (): array => app(WordleVerifier::class)->wordOptions())
+                            ->searchable()
+                            ->required(),
+                    ])
+                    ->visible(fn (Round $record): bool => $record->game?->slug === 'wordle'
+                        && $record->starts_at->isFuture()
+                        && ! $record->playSessions()->exists()
+                        && (bool) auth()->user()?->can('setWord', $record))
+                    ->action(function (Round $record, array $data): void {
+                        $record->update(['puzzle_id' => (int) $data['puzzle_id']]);
+                        Notification::make()->success()->title('Word changed for this round')->send();
                     }),
                 Action::make('hideFromLeaderboards')
                     ->label('Hide')

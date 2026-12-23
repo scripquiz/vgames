@@ -4,6 +4,7 @@ use App\Enums\GamePermission;
 use App\Enums\Role;
 use App\Filament\Resources\Rounds\Pages\ListRounds;
 use App\Games\Verifiers\TamilQuizVerifier;
+use App\Games\Verifiers\WordleVerifier;
 use App\Models\Game;
 use App\Models\GameAdmin;
 use App\Models\PlaySession;
@@ -94,6 +95,58 @@ it('does not offer set quiz once a round is played or started', function () {
     Livewire::test(ListRounds::class)
         ->assertTableActionHidden('setQuiz', $played)
         ->assertTableActionHidden('setQuiz', $started);
+});
+
+it('shows a super admin the word of a wordle round', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    $game = Game::factory()->create(['slug' => 'wordle', 'verifier' => WordleVerifier::class]);
+    $round = Round::factory()->for($game)->upcoming()->create(['puzzle_id' => 1]);
+    $verifier = app(WordleVerifier::class);
+    $word = $verifier->answerFor((string) $round->seed, 1);
+
+    Livewire::test(ListRounds::class)
+        ->assertTableColumnStateSet('word', $word.' · '.$verifier->reference($word), $round);
+});
+
+it('hides the word and change word from an admin', function () {
+    $user = adminUser(Role::Admin);
+    $game = Game::factory()->create(['slug' => 'wordle', 'verifier' => WordleVerifier::class]);
+    GameAdmin::query()->create(['user_id' => $user->id, 'game_id' => $game->id, 'permissions' => [GamePermission::Entries->value, GamePermission::Reports->value]]);
+    $this->actingAs($user);
+    $round = Round::factory()->for($game)->upcoming()->create(['puzzle_id' => 1]);
+
+    Livewire::test(ListRounds::class)
+        ->assertTableColumnHidden('word')
+        ->assertTableActionHidden('setWord', $round);
+});
+
+it('changes the word on an unplayed upcoming round and keeps it through regeneration', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    $game = Game::factory()->create(['slug' => 'wordle', 'verifier' => WordleVerifier::class]);
+    ScheduleEntry::factory()->create(['game_id' => $game->id, 'start_time' => '18:00']);
+    app(RoundScheduler::class)->generate(CarbonImmutable::now('Asia/Kolkata'), 2);
+    $round = Round::query()->where('game_id', $game->id)->orderBy('starts_at')->get()->last();
+    $newId = $round->puzzle_id === 7 ? 8 : 7;
+
+    Livewire::test(ListRounds::class)
+        ->callTableAction('setWord', $round, data: ['puzzle_id' => $newId])
+        ->assertHasNoTableActionErrors();
+
+    expect($round->fresh()->puzzle_id)->toBe($newId);
+    app(RoundScheduler::class)->generate(CarbonImmutable::now('Asia/Kolkata'), 2);
+    expect($round->fresh()->puzzle_id)->toBe($newId);
+});
+
+it('does not offer change word once a round is played or started', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    $game = Game::factory()->create(['slug' => 'wordle', 'verifier' => WordleVerifier::class]);
+    $played = Round::factory()->for($game)->upcoming()->create();
+    playSessionFor($played);
+    $started = Round::factory()->for($game)->ended()->create();
+
+    Livewire::test(ListRounds::class)
+        ->assertTableActionHidden('setWord', $played)
+        ->assertTableActionHidden('setWord', $started);
 });
 
 it('switches off a once entry after its date but not today or later', function () {

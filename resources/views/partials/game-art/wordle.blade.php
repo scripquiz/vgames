@@ -14,12 +14,12 @@
         @if ($mark === 'c')
             <rect x="{{ $x }}" y="{{ $y }}" width="24" height="24" rx="4" fill="var(--i)"></rect>
         @elseif ($mark === 'p')
-            <rect x="{{ $x }}" y="{{ $y }}" width="24" height="24" rx="4" fill="var(--i)" fill-opacity=".35"></rect>
+            <rect x="{{ $x + 1 }}" y="{{ $y + 1 }}" width="22" height="22" rx="4" fill="var(--t)" stroke="var(--i)" stroke-width="2"></rect>
         @else
-            <rect x="{{ $x + 1 }}" y="{{ $y + 1 }}" width="22" height="22" rx="4" fill="var(--sf)" stroke="var(--i)" stroke-width="2" stroke-opacity="{{ $mark === 'e' ? '.25' : '.45' }}"></rect>
+            <rect x="{{ $x + 1 }}" y="{{ $y + 1 }}" width="22" height="22" rx="4" fill="var(--sf)" stroke="var(--i)" stroke-width="2" stroke-opacity="{{ $mark === 'e' ? '.25' : '.4' }}"></rect>
         @endif
         @if (trim($letters[$col]) !== '')
-            <text x="{{ $x + 12 }}" y="{{ $y + 17 }}" text-anchor="middle" font-size="13" font-weight="700" fill="{{ $mark === 'c' ? 'var(--t)' : 'var(--i)' }}">{{ $letters[$col] }}</text>
+            <text x="{{ $x + 12 }}" y="{{ $y + 17 }}" text-anchor="middle" font-size="13" font-weight="700" fill="{{ $mark === 'c' ? 'var(--t)' : 'var(--i)' }}" @if ($mark === 'a') fill-opacity=".55" @endif>{{ $letters[$col] }}</text>
         @endif
     @endforeach
 @endforeach

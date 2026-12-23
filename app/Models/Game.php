@@ -59,6 +59,16 @@ class Game extends Model
         return in_array($this->slug, self::LIVE_ONLY_SLUGS, true);
     }
 
+    /**
+     * Whether rounds rank whoever solved first (config ranking = first_solve,
+     * e.g. Bible Wordle): unsolved plays are not listed and the score is only
+     * the number of guesses, used to break ties.
+     */
+    public function ranksFirstSolve(): bool
+    {
+        return ($this->config['ranking'] ?? null) === 'first_solve';
+    }
+
     public function rounds(): HasMany
     {
         return $this->hasMany(Round::class);

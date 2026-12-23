@@ -1,5 +1,6 @@
 <?php
 
+use App\Games\Verifiers\WordleVerifier;
 use App\Games\Verifiers\WordSearchVerifier;
 use App\Models\Game;
 use App\Models\PlaySession;
@@ -238,6 +239,16 @@ it('leaves a played round alone', function () {
     app(RoundScheduler::class)->generate(scheduleNow(), 1);
 
     expect($round->fresh()->puzzle_id)->toBeNull();
+});
+
+it('gives Bible Wordle rounds different words until the list runs out', function () {
+    slotEveryDay(Game::factory()->create(['verifier' => WordleVerifier::class]));
+
+    app(RoundScheduler::class)->generate(scheduleNow(), 29);
+    $words = Round::query()->orderBy('play_date')->get()
+        ->map(fn (Round $round): string => (new WordleVerifier)->answerFor((string) $round->seed, $round->puzzle_id));
+
+    expect($words)->toHaveCount(30)->and($words->unique())->toHaveCount(30);
 });
 
 it('sets no puzzle for a game without a puzzle list', function () {

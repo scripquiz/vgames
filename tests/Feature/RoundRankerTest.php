@@ -132,6 +132,20 @@ it('caches the leaderboard until the round is re-ranked', function () {
     expect($board)->toHaveCount(2)->and($board[0]['score'])->toBe(20);
 });
 
+it('ranks first-solve games by who solved earliest and hides unsolved plays', function () {
+    $round = Round::factory()->for(Game::factory()->ascending()->state(['config' => ['ranking' => 'first_solve']]))->ended()->create();
+    $tiedFewer = Score::factory()->for($round)->create(['score' => 2, 'created_at' => now()->subMinutes(5)]);
+    $earliest = Score::factory()->for($round)->create(['score' => 6, 'created_at' => now()->subMinutes(30)]);
+    $tiedMore = Score::factory()->for($round)->create(['score' => 3, 'created_at' => now()->subMinutes(5)]);
+    Score::factory()->for($round)->create(['score' => 0, 'created_at' => now()->subHour()]);
+
+    ranker()->finalize($round);
+
+    expect(finishingOrder($round))->toBe([$earliest->user_id, $tiedFewer->user_id, $tiedMore->user_id])
+        ->and(ranker()->leaderboard($round)[0]['solved_at'])->toBe($earliest->created_at->toIso8601String())
+        ->and(ranker()->pastWinners()[0]['first_solve'])->toBeTrue();
+});
+
 it('does not recalculate a round that is not finalized', function () {
     expect(ranker()->recalculate(Round::factory()->ended()->create()))->toBeFalse();
 });

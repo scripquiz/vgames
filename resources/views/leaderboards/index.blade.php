@@ -91,7 +91,7 @@
                                 </div>
                             </div>
                             <div class="shrink-0 text-right">
-                                <p class="font-semibold tabular-nums text-slate-900">{{ $w['score'] }}</p>
+                                <p class="font-semibold tabular-nums text-slate-900">{{ ($w['first_solve'] ?? false) ? $w['score'].' '.str('guess')->plural($w['score']) : $w['score'] }}</p>
                                 <p class="hidden text-xs text-slate-500 sm:block">{{ Format::duration($w['duration_ms']) }}</p>
                             </div>
                         </li>

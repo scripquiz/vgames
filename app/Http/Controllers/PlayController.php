@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Games\Verifiers\WordleVerifier;
 use App\Models\Game;
 use App\Models\PlaySession;
 use App\Models\Quiz;
@@ -112,6 +113,50 @@ class PlayController extends Controller
             'subject' => $quiz->subject,
             'questions' => $quiz->questions->map(fn (QuizQuestion $question): array => $question->publicPayload())->values(),
         ]);
+    }
+
+    /**
+     * Check one Bible Wordle guess for an open attempt. Only the colours come back; the
+     * answer and its reference come back once the word is found or the guesses run out.
+     */
+    public function guess(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'token' => ['required', 'string', 'size:40'],
+            'guess' => ['required', 'string', 'size:5', 'alpha:ascii'],
+        ]);
+
+        $session = PlaySession::query()
+            ->where('token_hash', hash('sha256', $data['token']))
+            ->with('round.game')
+            ->first();
+
+        if ($session === null || $session->user_id !== $request->user()->id || $session->submitted_at !== null) {
+            return response()->json(['message' => 'Unknown play session.'], 404);
+        }
+
+        $round = $session->round;
+        if (! $round->game->isEnabled()) {
+            return $this->unavailable();
+        }
+        if (now()->greaterThan($round->ends_at)) {
+            return response()->json(['message' => 'This round has closed.'], 410);
+        }
+
+        $verifier = $round->game->verifierInstance();
+        if (! $verifier instanceof WordleVerifier) {
+            return response()->json(['message' => 'This game does not take guesses.'], 404);
+        }
+
+        $state = $verifier->guess((string) $round->seed, (string) $session->seed, $data['guess'], $round->puzzle_id);
+        if ($state === null) {
+            return response()->json(['message' => 'Not in word list.'], 422);
+        }
+        if ($state['result'] === []) {
+            return response()->json(['message' => 'This game is already over.'] + $state, 409);
+        }
+
+        return response()->json($state);
     }
 
     public function submit(Request $request): JsonResponse

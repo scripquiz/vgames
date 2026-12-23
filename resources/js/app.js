@@ -369,6 +369,8 @@ if (mount) {
                 // Quiz games trade the token for their questions (play.questions); the server never sends answers.
                 token: session.token,
                 questionsUrl: mount.dataset.questionsUrl ?? '',
+                // Word games send each guess to the server to be checked (play.guess).
+                guessUrl: mount.dataset.guessUrl ?? '',
                 mode: session.mode,
                 config: { ...config, ...(session.config ?? {}) },
                 onFinish: async ({ score, durationMs, moves }) => {

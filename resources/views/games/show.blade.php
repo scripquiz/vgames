@@ -182,6 +182,7 @@
                 data-start-url="{{ route('play.start') }}"
                 data-submit-url="{{ route('play.submit') }}"
                 data-questions-url="{{ route('play.questions') }}"
+                data-guess-url="{{ route('play.guess') }}"
                 class="card flex min-h-80 items-center justify-center p-4 text-sm text-slate-500 sm:p-6"
             >
                 <noscript>This game needs JavaScript.</noscript>

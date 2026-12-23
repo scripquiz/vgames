@@ -15,6 +15,7 @@
         'book-swipe' => '76 -18 168 168',
         'flip-and-pair' => '92 -4 136 136',
         'quiz-clash' => '108 14 104 104',
+        'wordle' => '84 -10 152 152',
     ];
     $hasArt = isset($squareCrops[$game->slug]);
     $art = 'partials.game-art.'.($hasArt ? $game->slug : 'default');

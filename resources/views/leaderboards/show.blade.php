@@ -39,7 +39,46 @@
                 @endif
             </p>
         @elseif ($rows === [])
-            <p class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center text-sm text-slate-500">Nobody was ranked in this round.</p>
+            <p class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-10 text-center text-sm text-slate-500">{{ $game->ranksFirstSolve() ? 'Nobody solved this round.' : 'Nobody was ranked in this round.' }}</p>
+        @elseif ($game->ranksFirstSolve())
+            <div class="card overflow-hidden">
+                <table class="w-full text-sm">
+                    <thead class="table-head border-b border-slate-100 bg-slate-50/70">
+                        <tr>
+                            <th class="w-10 px-1.5 py-2.5 text-center sm:w-16 sm:px-5 sm:py-3 sm:text-left">#</th>
+                            <th class="px-1.5 py-2.5 sm:px-5 sm:py-3">Player</th>
+                            <th class="py-2.5 pl-1.5 pr-3 text-right sm:px-5 sm:py-3">Solved at</th>
+                            <th class="hidden px-5 py-3 text-right sm:table-cell">Time taken</th>
+                            <th class="hidden px-5 py-3 text-right sm:table-cell">Guesses</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($rows as $row)
+                            <tr @class(['transition hover:bg-slate-50/70', 'bg-amber-50' => $row['rank'] === 1])>
+                                <td class="px-1.5 py-2.5 text-center sm:px-5 sm:py-3 sm:text-left">
+                                    <span @class([
+                                        'rank-badge',
+                                        'bg-amber-100 text-amber-800 ring-1 ring-amber-200' => $row['rank'] === 1,
+                                        'bg-slate-100 text-slate-700 ring-1 ring-slate-200' => $row['rank'] === 2,
+                                        'bg-orange-100 text-orange-800 ring-1 ring-orange-200' => $row['rank'] === 3,
+                                        'text-slate-400' => $row['rank'] > 3,
+                                    ])>{{ $row['rank'] }}</span>
+                                </td>
+                                <td class="break-words px-1.5 py-2.5 font-medium leading-tight text-slate-800 sm:max-w-0 sm:truncate sm:px-5 sm:py-3 sm:leading-normal">{{ $row['name'] }}</td>
+                                <td class="py-2.5 pl-1.5 pr-3 text-right tabular-nums leading-tight sm:px-5 sm:py-3">
+                                    <span class="block font-semibold text-slate-900">{{ ($row['solved_at'] ?? null) ? Format::local(\Illuminate\Support\Carbon::parse($row['solved_at']), 'g:i:s A') : '—' }}</span>
+                                    <span class="mt-0.5 block text-xs text-slate-500 sm:hidden">{{ $row['score'] }} {{ $row['score'] === 1 ? 'guess' : 'guesses' }} · {{ Format::duration($row['duration_ms']) }}</span>
+                                </td>
+                                <td class="hidden px-5 py-3 text-right tabular-nums text-slate-500 sm:table-cell">{{ Format::duration($row['duration_ms']) }}</td>
+                                <td class="hidden px-5 py-3 text-right tabular-nums text-slate-500 sm:table-cell">{{ $row['score'] }} / 6</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @if ($round->leaderboard_until)
+                <p class="text-xs text-slate-500">Visible until {{ Format::local($round->leaderboard_until) }}.</p>
+            @endif
         @else
             <div class="card overflow-hidden">
                 <table class="w-full text-sm">

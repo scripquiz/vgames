@@ -12,6 +12,7 @@ use App\Games\Verifiers\FlipAndPairVerifier;
 use App\Games\Verifiers\NameSearchVerifier;
 use App\Games\Verifiers\SlidePuzzleVerifier;
 use App\Games\Verifiers\TamilQuizVerifier;
+use App\Games\Verifiers\WordleVerifier;
 use App\Games\Verifiers\WordSearchVerifier;
 use App\Models\Game;
 use Illuminate\Database\Seeder;
@@ -161,6 +162,16 @@ class GamesSeeder extends Seeder
                 'attempts_per_round' => 1,
                 'config' => ['time_limit' => 300],
                 'verifier' => SlidePuzzleVerifier::class,
+            ],
+            'wordle' => [
+                'name' => 'Bible Wordle',
+                'description' => 'Guess the five-letter Bible word in six tries. Coloured tiles show which letters are right. There is no score: the earliest solve tops the board, and the verse is revealed at the end.',
+                'active' => true,
+                'sort_direction' => SortDirection::Asc,
+                'score_rule' => ScoreRule::First,
+                'attempts_per_round' => 1,
+                'config' => ['ranking' => 'first_solve'],
+                'verifier' => WordleVerifier::class,
             ],
         ];
     }

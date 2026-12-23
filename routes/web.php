@@ -52,5 +52,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::middleware('auth')->prefix('api/play')->name('play.')->group(function () {
     Route::post('start', [PlayController::class, 'start'])->middleware('throttle:play-start')->name('start');
     Route::post('questions', [PlayController::class, 'questions'])->middleware('throttle:play-submit')->name('questions');
+    Route::post('guess', [PlayController::class, 'guess'])->middleware('throttle:play-submit')->name('guess');
     Route::post('submit', [PlayController::class, 'submit'])->middleware('throttle:play-submit')->name('submit');
 });

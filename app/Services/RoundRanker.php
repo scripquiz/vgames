@@ -39,6 +39,15 @@ class RoundRanker
             ->whereIn('user_id', User::query()->approved()->select('id'))
             ->get();
 
+        if ($game->ranksFirstSolve()) {
+            return $scores
+                ->filter(fn (Score $s) => $s->score > 0)
+                ->groupBy('user_id')
+                ->map(fn (Collection $mine) => $mine->sort(fn (Score $a, Score $b) => $this->compareFirstSolve($a, $b))->first())
+                ->sort(fn (Score $a, Score $b) => $this->compareFirstSolve($a, $b))
+                ->values();
+        }
+
         return $scores
             ->groupBy('user_id')
             ->map(fn (Collection $mine) => $game->score_rule === ScoreRule::First
@@ -56,6 +65,12 @@ class RoundRanker
         }
 
         return [$a->duration_ms, $a->created_at, $a->id] <=> [$b->duration_ms, $b->created_at, $b->id];
+    }
+
+    /** First-solve games: earliest solve first, then fewer guesses, then shorter duration. */
+    private function compareFirstSolve(Score $a, Score $b): int
+    {
+        return [$a->created_at, $a->score, $a->duration_ms, $a->id] <=> [$b->created_at, $b->score, $b->duration_ms, $b->id];
     }
 
     /** Points for a final rank, from the admin-editable rank points table. */
@@ -199,21 +214,23 @@ class RoundRanker
     /**
      * The public leaderboard of a finalized round, cached until it changes.
      *
-     * @return list<array{rank: int, name: string, score: int, duration_ms: int, points: int}>
+     * @return list<array{rank: int, name: string, score: int, duration_ms: int, points: int, solved_at: ?string}>
      */
     public function leaderboard(Round $round): array
     {
         return Cache::rememberForever($round->leaderboardCacheKey(), fn () => RoundResult::query()
-            ->where('round_id', $round->id)
+            ->where('round_results.round_id', $round->id)
             ->join('users', 'users.id', '=', 'round_results.user_id')
+            ->leftJoin('scores', 'scores.id', '=', 'round_results.score_id')
             ->orderBy('rank')
-            ->get(['rank', 'users.leaderboard_name', 'round_results.score', 'round_results.duration_ms', 'overall_points'])
+            ->get(['rank', 'users.leaderboard_name', 'round_results.score', 'round_results.duration_ms', 'overall_points', 'scores.created_at as solved_at'])
             ->map(fn ($r) => [
                 'rank' => (int) $r->rank,
                 'name' => (string) $r->leaderboard_name,
                 'score' => (int) $r->score,
                 'duration_ms' => (int) $r->duration_ms,
                 'points' => (int) $r->overall_points,
+                'solved_at' => $r->solved_at === null ? null : Carbon::parse($r->solved_at, 'UTC')->toIso8601String(),
             ])
             ->all());
     }
@@ -265,7 +282,7 @@ class RoundRanker
     /**
      * Winners of the most recent finalized rounds, newest first.
      *
-     * @return list<array{game: string, slug: string, starts_at: Carbon, name: string, score: int, duration_ms: int}>
+     * @return list<array{game: string, slug: string, starts_at: Carbon, name: string, score: int, duration_ms: int, first_solve: bool}>
      */
     public function pastWinners(int $limit = 20): array
     {
@@ -279,7 +296,7 @@ class RoundRanker
             ->orderByDesc('rounds.ends_at')
             ->orderBy('games.name')
             ->limit($limit)
-            ->get(['games.name as game_name', 'games.slug', 'rounds.starts_at', 'users.leaderboard_name', 'round_results.score', 'round_results.duration_ms'])
+            ->get(['games.name as game_name', 'games.slug', 'games.config as game_config', 'rounds.starts_at', 'users.leaderboard_name', 'round_results.score', 'round_results.duration_ms'])
             ->map(fn ($r) => [
                 'game' => (string) $r->game_name,
                 'slug' => (string) $r->slug,
@@ -287,6 +304,7 @@ class RoundRanker
                 'name' => (string) $r->leaderboard_name,
                 'score' => (int) $r->score,
                 'duration_ms' => (int) $r->duration_ms,
+                'first_solve' => (json_decode((string) $r->game_config, true)['ranking'] ?? null) === 'first_solve',
             ])
             ->all();
     }

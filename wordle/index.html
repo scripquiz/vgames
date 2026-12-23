@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bible Wordle</title>
+    <style>
+       /* ---------- Reset & base ---------- */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root{
+  /* Key sizing variables (adjust if needed) */
+  --key-size-desktop: 44px;   /* default square key size */
+  --key-size-sm: 40px;        /* <480px */
+  --key-size-xs: 36px;        /* <380px */
+  --key-gap: 5px;
+  --tile-size-lg: 60px;
+  --tile-size-md: 50px;
+  --tile-size-sm: 45px;
+}
+
+body {
+  font-family: 'Arial', sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px;
+}
+
+/* ---------- Container ---------- */
+.container {
+  max-width: 500px;
+  width: 100%;
+  background: white;
+  border-radius: 15px;
+  padding: 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- Header ---------- */
+header {
+  text-align: center;
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 2px solid #667eea;
+}
+
+h1 {
+  color: #667eea;
+  font-size: 2em;
+  margin-bottom: 5px;
+}
+
+.subtitle {
+  color: #666;
+  font-size: 0.9em;
+}
+
+/* ---------- Score & Timer ---------- */
+.score-timer-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding: 15px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 10px;
+  color: white;
+}
+
+.score-box,
+.timer-box {
+  text-align: center;
+  flex: 1;
+}
+
+.score-box {
+  border-right: 2px solid rgba(255, 255, 255, 0.3);
+}
+
+.score-label,
+.timer-label {
+  font-size: 0.8em;
+  opacity: 0.9;
+  margin-bottom: 5px;
+}
+
+.score-value,
+.timer-value {
+  font-size: 1.8em;
+  font-weight: bold;
+  font-family: 'Courier New', monospace;
+}
+
+.timer-value {
+  color: #fff;
+}
+
+.timer-value.warning {
+  color: #ffeb3b;
+  animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%     { opacity: 0.7; }
+}
+
+/* ---------- Game board & tiles ---------- */
+.game-board {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 20px;
+}
+
+.row {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+}
+
+.tile {
+  width: var(--tile-size-lg);
+  height: var(--tile-size-lg);
+  border: 2px solid #d3d6da;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2em;
+  font-weight: bold;
+  text-transform: uppercase;
+  background: white;
+  transition: all 0.3s ease;
+}
+
+.tile.filled {
+  border-color: #878a8c;
+  animation: pop 0.1s ease;
+}
+
+.tile.correct {
+  background: #6aaa64;
+  border-color: #6aaa64;
+  color: white;
+  animation: flip 0.5s ease;
+}
+
+.tile.present {
+  background: #c9b458;
+  border-color: #c9b458;
+  color: white;
+  animation: flip 0.5s ease;
+}
+
+.tile.absent {
+  background: #787c7e;
+  border-color: #787c7e;
+  color: white;
+  animation: flip 0.5s ease;
+}
+
+@keyframes pop {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+@keyframes flip {
+  0%   { transform: rotateX(0); }
+  50%  { transform: rotateX(90deg); }
+  100% { transform: rotateX(0); }
+}
+
+/* ---------- Keyboard ---------- */
+.keyboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--key-gap);
+  margin-bottom: 20px;
+}
+
+/* Allow wrapping so rows don't overflow on narrow screens */
+.keyboard-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--key-gap);
+  justify-content: center;
+}
+
+/* Base key styles (shared) */
+.key {
+  background: #d3d6da;
+  border: none;
+  border-radius: 6px;
+  font-size: 1em;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.1s ease;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+/* Square letter keys (not .wide) - default desktop size */
+.key:not(.wide) {
+  width: var(--key-size-desktop);
+  height: var(--key-size-desktop);
+  padding: 0;
+}
+
+/* Wide keys (ENTER, BACKSPACE) share height but have flexible width */
+.key.wide {
+  height: var(--key-size-desktop);
+  padding: 0 16px;
+  min-width: calc(var(--key-size-desktop) * 1.5);
+}
+
+/* Interaction & states */
+.key:hover { background: #b3b6ba; }
+.key:active { transform: scale(0.95); }
+
+.key.correct { background: #6aaa64; color: white; }
+.key.present { background: #c9b458; color: white; }
+.key.absent  { background: #787c7e; color: white; }
+
+/* ---------- Messages ---------- */
+.message {
+  text-align: center;
+  padding: 15px;
+  margin-bottom: 15px;
+  border-radius: 8px;
+  font-weight: bold;
+  display: none;
+}
+
+.message.show {
+  display: block;
+  animation: slideDown 0.3s ease;
+}
+
+.message.success { background: #6aaa64; color: white; }
+.message.error   { background: #dc3545; color: white; }
+.message.info    { background: #17a2b8; color: white; }
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Stats & controls ---------- */
+.stats {
+  text-align: center;
+  margin-top: 20px;
+}
+
+.stats-info {
+  background: #f8f9fa;
+  padding: 15px;
+  border-radius: 10px;
+  margin-bottom: 15px;
+}
+
+.stats-row {
+  display: flex;
+  justify-content: space-around;
+  margin-bottom: 10px;
+}
+
+.stat-item { text-align: center; }
+
+.stat-value {
+  font-size: 1.5em;
+  font-weight: bold;
+  color: #667eea;
+}
+
+.stat-label { font-size: 0.8em; color: #666; }
+
+.new-game-btn {
+  background: #667eea;
+  color: white;
+  border: none;
+  padding: 12px 30px;
+  border-radius: 8px;
+  font-size: 1em;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.new-game-btn:hover {
+  background: #5568d3;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+}
+
+.scoring-info {
+  background: #fff3cd;
+  border: 1px solid #ffc107;
+  padding: 10px;
+  border-radius: 8px;
+  margin-bottom: 15px;
+  font-size: 0.85em;
+  color: #856404;
+}
+
+.scoring-info strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #667eea;
+}
+
+/* ---------- Shake animation helper (JS uses this) ---------- */
+@keyframes shake {
+  0%,100% { transform: translateX(0); }
+  10%,30%,50%,70%,90% { transform: translateX(-5px); }
+  20%,40%,60%,80% { transform: translateX(5px); }
+}
+
+/* ---------- Responsive adjustments ---------- */
+/* Medium mobile: <480px */
+@media (max-width: 480px) {
+  h1 { font-size: 1.5em; }
+
+  .tile {
+    width: var(--tile-size-md);
+    height: var(--tile-size-md);
+    font-size: 1.5em;
+  }
+
+  .score-value, .timer-value { font-size: 1.4em; }
+  .score-label, .timer-label { font-size: 0.7em; }
+
+  /* Adjust keyboard key size but keep them square */
+  .key:not(.wide) {
+    width: var(--key-size-sm);
+    height: var(--key-size-sm);
+  }
+  .key.wide {
+    height: var(--key-size-sm);
+    min-width: calc(var(--key-size-sm) * 1.5);
+    padding: 0 12px;
+  }
+
+  /* Slightly smaller key font */
+  .key { font-size: 0.9em; }
+}
+
+/* Small mobile: <380px */
+@media (max-width: 380px) {
+  .tile {
+    width: var(--tile-size-sm);
+    height: var(--tile-size-sm);
+    font-size: 1.3em;
+  }
+
+  .key:not(.wide) {
+    width: var(--key-size-xs);
+    height: var(--key-size-xs);
+  }
+  .key.wide {
+    height: var(--key-size-xs);
+    min-width: calc(var(--key-size-xs) * 1.4);
+    padding: 0 10px;
+  }
+
+  .key { font-size: 0.85em; }
+  .score-value, .timer-value { font-size: 1.2em; }
+}
+
+/* ---------- Important notes ----------
+- This CSS intentionally uses explicit width & height on .key:not(.wide)
+  together with padding:0 to guarantee perfect square keys.
+- Wide keys (.wide) keep the same height but flexible width (min-width)
+  so ENTER / BACKSPACE remain comfortable to tap on mobile.
+- Rows allow wrapping (flex-wrap) so keys won't overflow on very narrow devices.
+*/
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📖 Bible Wordle</h1>
+            <p class="subtitle">Guess the 5 letter Bible word</p>
+        </header>
+
+        <div class="score-timer-container">
+            <div class="score-box">
+                <div class="score-label">SCORE</div>
+                <div class="score-value" id="scoreDisplay">0</div>
+            </div>
+            <div class="timer-box">
+                <div class="timer-label">TIME</div>
+                <div class="timer-value" id="timerDisplay">0:00</div>
+            </div>
+        </div>
+
+        <div class="message" id="message"></div>
+
+        <div class="game-board" id="gameBoard"></div>
+
+<div class="keyboard" id="keyboard">
+  <div class="keyboard-row">
+    <button class="key" data-key="A">A</button>
+    <button class="key" data-key="B">B</button>
+    <button class="key" data-key="C">C</button>
+    <button class="key" data-key="D">D</button>
+    <button class="key" data-key="E">E</button>
+    <button class="key" data-key="F">F</button>
+    <button class="key" data-key="G">G</button>
+    </div>
+
+  <div class="keyboard-row">
+<button class="key" data-key="H">H</button>
+    <button class="key" data-key="I">I</button>
+    <button class="key" data-key="J">J</button>
+    <button class="key" data-key="K">K</button>
+    <button class="key" data-key="L">L</button>
+    <button class="key" data-key="M">M</button>
+    <button class="key" data-key="N">N</button>
+
+  </div>
+
+  <div class="keyboard-row">
+    <button class="key" data-key="O">O</button>
+    <button class="key" data-key="P">P</button>
+    <button class="key" data-key="Q">Q</button>
+    <button class="key" data-key="R">R</button>
+    <button class="key" data-key="S">S</button>
+    <button class="key" data-key="T">T</button>
+    <button class="key" data-key="U">U</button>
+
+  </div>
+
+  <div class="keyboard-row">
+    <button class="key" data-key="V">V</button>
+    <button class="key" data-key="W">W</button>
+    <button class="key" data-key="X">X</button>
+    <button class="key" data-key="Y">Y</button>
+    <button class="key" data-key="Z">Z</button>
+    <button class="key" data-key="BACKSPACE">⌫</button>
+  </div>
+  <div class="keyboard-row">
+
+    <button class="key wide" data-key="ENTER">ENTER</button>
+    <button class="new-game-btn" onclick="newGame()">New Game</button>
+
+  </div>
+</div>
+
+
+        <div class="stats">
+            <div class="stats-info" id="statsInfo" style="display: none;">
+                <div class="stats-row">
+                    <div class="stat-item">
+                        <div class="stat-value" id="finalScore">0</div>
+                        <div class="stat-label">Final Score</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="finalTime">0:00</div>
+                        <div class="stat-label">Time Taken</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="attemptsUsed">0</div>
+                        <div class="stat-label">Attempts</div>
+                    </div>
+                </div>
+            </div>
+           </div>
+    </div>
+
+    <script>
+        // Bible-themed 5-letter words
+        const BIBLE_WORDS = [
+'AARON', 'ABIDE', 'ABRAM', 'ALPHA', 'ALTAR', 'AMMON', 'AMRAM', 'ANGEL', 'ANGER', 'ASHER', 'ASHES', 'BABEL', 'BEAST', 'BIRDS', 'BLESS', 'BLIND', 'BLOOD', 'BOSOM', 'BOUGH', 'BRASS', 'BREAD', 'BRIDE', 'BROOK', 'CALEB', 'CAMEL', 'CEDAR', 'CHAFF', 'CHILD', 'CLOTH', 'CLOUD', 'COURT', 'CROSS', 'CROWN', 'CURSE', 'CYRUS', 'DANCE', 'DAVID', 'DEATH', 'DEVIL', 'DREAM', 'DRINK', 'DWELL', 'EAGLE', 'EARTH', 'EGYPT', 'ELATH', 'ELDER', 'EMPTY', 'ENDOR', 'ENOCH', 'EXALT', 'FAITH', 'FAULT', 'FEAST', 'FELIX', 'FEVER', 'FIELD', 'FIRST', 'FLAME', 'FLESH', 'FLOCK', 'FLOOD', 'FLOUR', 'FRUIT', 'GHOST', 'GIANT', 'GLORY', 'GRACE', 'GRAIN', 'GRASS', 'GRAVE', 'GRIEF', 'GUILT', 'HAGAR', 'HAMAN', 'HEART', 'HEROD', 'HONEY', 'HOREB', 'HORSE', 'HOSEA', 'HOUSE', 'IMAGE', 'ISAAC', 'IVORY', 'JACOB', 'JAMES', 'JARED', 'JESSE', 'JESUS', 'JONAH', 'JOPPA', 'JUDAH', 'JUDGE', 'KEDAR', 'LABAN', 'LAVER', 'LEPER', 'LIGHT', 'LINEN', 'LYDIA', 'MANNA', 'MERCY', 'MEROM', 'MICAH', 'MIGHT', 'MIRTH', 'MOSES', 'MOUNT', 'MOURN', 'MYRRH', 'NABAL', 'NAHUM', 'NAOMI', 'NIGHT', 'OATHS', 'OFFER', 'OLIVE', 'OMEGA', 'OPHIR', 'ORPAH', 'PARAN', 'PEACE', 'PEARL', 'PETER', 'PLANT', 'PLEAD', 'POWER', 'PRIDE', 'PROUD', 'PSALM', 'PURGE', 'QUAIL', 'QUICK', 'RAHAB', 'REBEL', 'REIGN', 'RIVER', 'RUFUS', 'SAINT', 'SALEM', 'SARAH', 'SARAI', 'SATAN', 'SCALE', 'SELAH', 'SERVE', 'SHADE', 'SHAME', 'SHEEP', 'SHINE', 'SIGHT', 'SILAS', 'SIMON', 'SINAI', 'SLEEP', 'SMOKE', 'SNARE', 'SODOM', 'SOWER', 'SPEAK', 'SPEAR', 'STAFF', 'STAND', 'STONE', 'STORM', 'SWINE', 'SWORD', 'SYRIA', 'TABLE', 'TAMAR', 'TEACH', 'TERAH', 'THIEF', 'THORN', 'TIMON', 'TITHE', 'TITUS', 'TOWER', 'TREES', 'TRIBE', 'TRUMP', 'TRUST', 'TRUTH', 'URIAH', 'VIPER', 'VOICE', 'WATCH', 'WATER', 'WHALE', 'WHEAT', 'WIDOW', 'WINGS', 'WOMAN', 'WORLD', 'WOUND', 'WRATH', 'YIELD', 'YOUTH', 'ZADOK'
+        ];
+
+        let targetWord = '';
+        let currentRow = 0;
+        let currentTile = 0;
+        let gameOver = false;
+        let startTime = null;
+        let timerInterval = null;
+        let elapsedSeconds = 0;
+        let currentScore = 0;
+
+        const MAX_GUESSES = 6;
+        const WORD_LENGTH = 5;
+        const BASE_SCORES = [2400, 2200, 2000, 1800, 1600, 1400]; // Points per row
+
+        // Initialize game
+        function initGame() {
+            targetWord = BIBLE_WORDS[Math.floor(Math.random() * BIBLE_WORDS.length)];
+            console.log('Target word:', targetWord); // For testing - remove in production
+            createBoard();
+            addKeyboardListeners();
+            startTimer();
+        }
+
+        // Create game board
+        function createBoard() {
+            const gameBoard = document.getElementById('gameBoard');
+            gameBoard.innerHTML = '';
+            
+            for (let i = 0; i < MAX_GUESSES; i++) {
+                const row = document.createElement('div');
+                row.className = 'row';
+                row.setAttribute('data-row', i);
+                
+                for (let j = 0; j < WORD_LENGTH; j++) {
+                    const tile = document.createElement('div');
+                    tile.className = 'tile';
+                    tile.setAttribute('data-row', i);
+                    tile.setAttribute('data-tile', j);
+                    row.appendChild(tile);
+                }
+                
+                gameBoard.appendChild(row);
+            }
+        }
+
+        // Timer functions
+        function startTimer() {
+            startTime = Date.now();
+            elapsedSeconds = 0;
+            updateTimerDisplay();
+            
+            timerInterval = setInterval(() => {
+                elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+                updateTimerDisplay();
+                
+                // Warning color after 2 minutes
+                const timerDisplay = document.getElementById('timerDisplay');
+                if (elapsedSeconds >= 300) {
+                    timerDisplay.classList.add('warning');
+                } else {
+                    timerDisplay.classList.remove('warning');
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(elapsedSeconds / 60);
+            const seconds = elapsedSeconds % 60;
+            document.getElementById('timerDisplay').textContent = 
+                `${minutes}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function calculateScore(rowNumber) {
+            // Base score for the row (0-indexed, so row 0 = 2400 points)
+            const baseScore = BASE_SCORES[rowNumber];
+            
+            // Subtract time penalty (1 point per second)
+            const finalScore = Math.max(0, baseScore - elapsedSeconds);
+            
+            return finalScore;
+        }
+
+        function updateScoreDisplay(score) {
+            const scoreDisplay = document.getElementById('scoreDisplay');
+            scoreDisplay.textContent = score;
+            
+            // Animate score
+            scoreDisplay.style.transform = 'scale(1.2)';
+            setTimeout(() => {
+                scoreDisplay.style.transform = 'scale(1)';
+            }, 200);
+        }
+
+        // Add keyboard event listeners
+        function addKeyboardListeners() {
+            // On-screen keyboard
+            document.querySelectorAll('.key').forEach(key => {
+                key.addEventListener('click', () => handleKeyPress(key.dataset.key));
+            });
+
+            // Physical keyboard
+            document.addEventListener('keydown', (e) => {
+                if (gameOver) return;
+                
+                if (e.key === 'Enter') {
+                    handleKeyPress('ENTER');
+                } else if (e.key === 'Backspace') {
+                    handleKeyPress('BACKSPACE');
+                } else if (/^[a-zA-Z]$/.test(e.key)) {
+                    handleKeyPress(e.key.toUpperCase());
+                }
+            });
+        }
+
+        // Handle key press
+        function handleKeyPress(key) {
+            if (gameOver) return;
+
+            if (key === 'ENTER') {
+                submitGuess();
+            } else if (key === 'BACKSPACE') {
+                deleteLetter();
+            } else if (currentTile < WORD_LENGTH) {
+                addLetter(key);
+            }
+        }
+
+        // Add letter to current tile
+        function addLetter(letter) {
+            if (currentTile < WORD_LENGTH) {
+                const tile = document.querySelector(`[data-row="${currentRow}"][data-tile="${currentTile}"]`);
+                tile.textContent = letter;
+                tile.classList.add('filled');
+                currentTile++;
+            }
+        }
+
+        // Delete letter from current tile
+        function deleteLetter() {
+            if (currentTile > 0) {
+                currentTile--;
+                const tile = document.querySelector(`[data-row="${currentRow}"][data-tile="${currentTile}"]`);
+                tile.textContent = '';
+                tile.classList.remove('filled');
+            }
+        }
+
+        // Submit guess
+        function submitGuess() {
+            if (currentTile !== WORD_LENGTH) {
+                showMessage('Not enough letters', 'error');
+                return;
+            }
+
+            const guess = getCurrentGuess();
+            
+            if (!BIBLE_WORDS.includes(guess)) {
+                showMessage('Not in word list', 'error');
+                shakeTiles();
+                return;
+            }
+
+            revealTiles(guess);
+            updateKeyboard(guess);
+
+            if (guess === targetWord) {
+                gameOver = true;
+                stopTimer();
+                currentScore = calculateScore(currentRow);
+                updateScoreDisplay(currentScore);
+                
+                setTimeout(() => {
+                    showGameStats(true);
+                    showMessage(`🎉 Excellent! Score: ${currentScore}`, 'success');
+                }, 1500);
+            } else if (currentRow === MAX_GUESSES - 1) {
+                gameOver = true;
+                stopTimer();
+                currentScore = 0;
+                updateScoreDisplay(currentScore);
+                
+                setTimeout(() => {
+                    showGameStats(false);
+                    showMessage(`Game Over! The word was ${targetWord}`, 'info');
+                }, 1500);
+            } else {
+                currentRow++;
+                currentTile = 0;
+            }
+        }
+
+        // Show game statistics
+        function showGameStats(won) {
+            const statsInfo = document.getElementById('statsInfo');
+            document.getElementById('finalScore').textContent = currentScore;
+            document.getElementById('finalTime').textContent = document.getElementById('timerDisplay').textContent;
+            document.getElementById('attemptsUsed').textContent = won ? currentRow + 1 : MAX_GUESSES;
+            statsInfo.style.display = 'block';
+        }
+
+        // Get current guess
+        function getCurrentGuess() {
+            let guess = '';
+            for (let i = 0; i < WORD_LENGTH; i++) {
+                const tile = document.querySelector(`[data-row="${currentRow}"][data-tile="${i}"]`);
+                guess += tile.textContent;
+            }
+            return guess;
+        }
+
+        // Reveal tiles with colors
+        function revealTiles(guess) {
+            const targetLetters = targetWord.split('');
+            const guessLetters = guess.split('');
+            const letterCount = {};
+
+            // Count letters in target word
+            targetLetters.forEach(letter => {
+                letterCount[letter] = (letterCount[letter] || 0) + 1;
+            });
+
+            // First pass: mark correct letters
+            guessLetters.forEach((letter, index) => {
+                const tile = document.querySelector(`[data-row="${currentRow}"][data-tile="${index}"]`);
+                
+                setTimeout(() => {
+                    if (letter === targetLetters[index]) {
+                        tile.classList.add('correct');
+                        letterCount[letter]--;
+                    }
+                }, index * 300);
+            });
+
+            // Second pass: mark present and absent letters
+            guessLetters.forEach((letter, index) => {
+                const tile = document.querySelector(`[data-row="${currentRow}"][data-tile="${index}"]`);
+                
+                setTimeout(() => {
+                    if (letter !== targetLetters[index]) {
+                        if (targetLetters.includes(letter) && letterCount[letter] > 0) {
+                            tile.classList.add('present');
+                            letterCount[letter]--;
+                        } else {
+                            tile.classList.add('absent');
+                        }
+                    }
+                }, index * 300);
+            });
+        }
+
+        // Update keyboard colors
+        function updateKeyboard(guess) {
+            const targetLetters = targetWord.split('');
+            const guessLetters = guess.split('');
+
+            guessLetters.forEach((letter, index) => {
+                const key = document.querySelector(`[data-key="${letter}"]`);
+                
+                setTimeout(() => {
+                    if (letter === targetLetters[index]) {
+                        key.classList.remove('present', 'absent');
+                        key.classList.add('correct');
+                    } else if (targetLetters.includes(letter) && !key.classList.contains('correct')) {
+                        key.classList.remove('absent');
+                        key.classList.add('present');
+                    } else if (!key.classList.contains('correct') && !key.classList.contains('present')) {
+                        key.classList.add('absent');
+                    }
+                }, index * 300);
+            });
+        }
+
+        // Show message
+        function showMessage(text, type) {
+            const message = document.getElementById('message');
+            message.textContent = text;
+            message.className = `message ${type} show`;
+            
+            setTimeout(() => {
+                message.classList.remove('show');
+            }, 3000);
+        }
+
+        // Shake tiles animation
+        function shakeTiles() {
+            const row = document.querySelector(`[data-row="${currentRow}"]`);
+            row.style.animation = 'shake 0.5s';
+            setTimeout(() => {
+                row.style.animation = '';
+            }, 500);
+        }
+
+        // New game
+        function newGame() {
+            // Stop existing timer
+            stopTimer();
+            
+            // Reset game state
+            currentRow = 0;
+            currentTile = 0;
+            gameOver = false;
+            currentScore = 0;
+            elapsedSeconds = 0;
+            targetWord = BIBLE_WORDS[Math.floor(Math.random() * BIBLE_WORDS.length)];
+            console.log('New target word:', targetWord);
+            
+            // Reset displays
+            updateScoreDisplay(0);
+            document.getElementById('timerDisplay').textContent = '0:00';
+            document.getElementById('timerDisplay').classList.remove('warning');
+            
+            // Hide stats
+            document.getElementById('statsInfo').style.display = 'none';
+            
+            // Reset board
+            document.querySelectorAll('.tile').forEach(tile => {
+                tile.textContent = '';
+                tile.className = 'tile';
+            });
+            
+            // Reset keyboard
+            document.querySelectorAll('.key').forEach(key => {
+                key.classList.remove('correct', 'present', 'absent');
+            });
+            
+            // Hide message
+            document.getElementById('message').classList.remove('show');
+            
+            // Start new timer
+            startTimer();
+        }
+
+        // Add shake animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes shake {
+                0%, 100% { transform: translateX(0); }
+                10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+                20%, 40%, 60%, 80% { transform: translateX(5px); }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Start game when page loads
+        initGame();
+    </script>
+</body>
+</html>

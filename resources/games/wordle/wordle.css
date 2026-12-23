@@ -35,14 +35,15 @@
 
 .wd-toast {
     position: absolute;
-    top: 2.25rem;
+    top: 50%;
     left: 50%;
     z-index: 5;
-    transform: translate(-50%, -4px);
+    transform: translate(-50%, -50%) scale(.96);
     padding: .45rem .9rem;
     border-radius: 999px;
-    background: #0f172a;
+    background: #c62828;
     color: #fff;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
     font-size: .85rem;
     font-weight: 600;
     white-space: nowrap;
@@ -53,14 +54,20 @@
 
 .wd-toast.is-shown {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translate(-50%, -50%);
+}
+
+/* Holds the board and the toast, so the toast sits at the centre of the tiles. */
+.wd-board-wrap {
+    position: relative;
+    width: min(330px, 100%, 45dvh);
 }
 
 .wd-board {
     display: grid;
     grid-template-rows: repeat(6, 1fr);
     gap: 6px;
-    width: min(330px, 100%);
+    width: 100%;
 }
 
 .wd-row {
@@ -143,6 +150,10 @@
     font-size: 1.2rem;
     cursor: pointer;
     touch-action: manipulation;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
 }
 
 .wd-key:active {
@@ -163,7 +174,17 @@
 .wd-key--enter {
     background: #0c7a61;
     color: #fff;
-    font-size: 1.3rem;
+}
+
+.wd-key-icon {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
 }
 
 .wd-overlay {
@@ -319,7 +340,7 @@
     }
 
     .wd-key {
-        height: 54px;
+        height: clamp(46px, 7dvh, 54px);
     }
 }
 
@@ -328,7 +349,7 @@
 [data-theme='dark'] .wd-count,
 [data-theme='dark'] .wd-result-ref,
 [data-theme='dark'] .wd-result-list dt { color: #aab7b1; }
-[data-theme='dark'] .wd-toast { background: #eef3f0; color: #0b1310; }
+[data-theme='dark'] .wd-toast { background: #f87171; color: #1f0707; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
 [data-theme='dark'] .wd-tile { background: #19211e; border-color: #2c3833; }
 [data-theme='dark'] .wd-tile.is-filled { border-color: #5f6e67; }
 [data-theme='dark'] .wd-tile.is-revealed { border-color: transparent; }

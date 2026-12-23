@@ -10,6 +10,12 @@ export const WORD_LENGTH = 5;
 export const MAX_GUESSES = 6;
 const FLIP_MS = 280;
 const KEY_ROWS = ['ABCDEFG', 'HIJKLMN', 'OPQRSTU', 'VWXYZ'];
+
+/** Drawn icons for the Enter and Delete keys, so their size doesn't depend on a phone's fallback font. */
+const KEY_ICONS = {
+    ENTER: '<svg class="wd-key-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v7a3 3 0 0 1-3 3H6M10 11l-4 4 4 4"/></svg>',
+    BACK: '<svg class="wd-key-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM17 9l-6 6M11 9l6 6"/></svg>',
+};
 const RANK = { absent: 1, present: 2, correct: 3 };
 const RESULTS = ['Genius!', 'Magnificent!', 'Impressive!', 'Splendid!', 'Great!', 'Phew!'];
 
@@ -164,6 +170,7 @@ export function init(el, ctx = {}) {
         b.dataset.key = key;
         if (key === 'BACK') b.setAttribute('aria-label', 'Delete letter');
         if (key === 'ENTER') b.setAttribute('aria-label', 'Enter');
+        if (KEY_ICONS[key]) b.innerHTML = KEY_ICONS[key];
         row.append(b);
         keyEls[key] = b;
         return b;
@@ -177,7 +184,10 @@ export function init(el, ctx = {}) {
         keyboard.append(row);
     });
 
-    root.append(head, toast, board, keyboard);
+    const boardWrap = h('div', 'wd-board-wrap');
+    boardWrap.append(board, toast);
+
+    root.append(head, boardWrap, keyboard);
 
     const guesses = [];
     let current = '';

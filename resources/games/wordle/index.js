@@ -163,19 +163,19 @@ export function init(el, ctx = {}) {
         b.type = 'button';
         b.dataset.key = key;
         if (key === 'BACK') b.setAttribute('aria-label', 'Delete letter');
+        if (key === 'ENTER') b.setAttribute('aria-label', 'Enter');
         row.append(b);
         keyEls[key] = b;
         return b;
     };
     KEY_ROWS.forEach((letters, i) => {
         const row = h('div', 'wd-keyrow');
+        const isLastRow = i === KEY_ROWS.length - 1;
+        if (isLastRow) addKey(row, 'ENTER', '↵', ' wd-key--wide wd-key--enter');
         for (const ch of letters) addKey(row, ch, ch);
-        if (i === KEY_ROWS.length - 1) addKey(row, 'BACK', '⌫', ' wd-key--wide');
+        if (isLastRow) addKey(row, 'BACK', '⌫', ' wd-key--wide');
         keyboard.append(row);
     });
-    const enterRow = h('div', 'wd-keyrow');
-    addKey(enterRow, 'ENTER', 'Enter', ' wd-key--enter');
-    keyboard.append(enterRow);
 
     root.append(head, toast, board, keyboard);
 

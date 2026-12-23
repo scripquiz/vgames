@@ -138,8 +138,9 @@
     background: #eceee9;
     color: #0f172a;
     font: inherit;
+    font-family: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
     font-weight: 700;
-    font-size: 1rem;
+    font-size: 1.2rem;
     cursor: pointer;
     touch-action: manipulation;
 }
@@ -156,16 +157,13 @@
 .wd-key--wide {
     max-width: 64px;
     flex-grow: 1.4;
-    font-size: 1.2rem;
+    font-size: 1.25rem;
 }
 
 .wd-key--enter {
-    max-width: 220px;
-    flex: 0 1 220px;
-    border-radius: 999px;
     background: #0c7a61;
     color: #fff;
-    font-size: .95rem;
+    font-size: 1.3rem;
 }
 
 .wd-overlay {

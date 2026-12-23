@@ -101,11 +101,10 @@ it('shows a super admin the word of a wordle round', function () {
     $this->actingAs(adminUser(Role::SuperAdmin));
     $game = Game::factory()->create(['slug' => 'wordle', 'verifier' => WordleVerifier::class]);
     $round = Round::factory()->for($game)->upcoming()->create(['puzzle_id' => 1]);
-    $verifier = app(WordleVerifier::class);
-    $word = $verifier->answerFor((string) $round->seed, 1);
+    $word = app(WordleVerifier::class)->answerFor((string) $round->seed, 1);
 
     Livewire::test(ListRounds::class)
-        ->assertTableColumnStateSet('word', $word.' · '.$verifier->reference($word), $round);
+        ->assertTableColumnStateSet('word', $word, $round);
 });
 
 it('hides the word and change word from an admin', function () {

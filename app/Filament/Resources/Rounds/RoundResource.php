@@ -78,13 +78,10 @@ class RoundResource extends Resource
             ->send();
     }
 
-    /** A Wordle round's answer with its verse, e.g. "AARON · Exodus 4:14". */
+    /** A Wordle round's answer, e.g. "AARON". */
     private static function wordleWord(Round $round): string
     {
-        $verifier = app(WordleVerifier::class);
-        $word = $verifier->answerFor((string) $round->seed, $round->puzzle_id);
-
-        return $word.' · '.$verifier->reference($word);
+        return app(WordleVerifier::class)->answerFor((string) $round->seed, $round->puzzle_id);
     }
 
     /** @param  Collection<int, Round>  $records */
@@ -132,7 +129,7 @@ class RoundResource extends Resource
                         : null)
                     ->placeholder('—')
                     ->visible(fn (): bool => (bool) auth()->user()?->hasRole(Role::SuperAdmin->value))
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->toggleable(),
                 TextColumn::make('scores_count')
                     ->label('Scores')
                     ->counts('scores'),

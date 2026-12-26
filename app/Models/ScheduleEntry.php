@@ -138,13 +138,37 @@ class ScheduleEntry extends Model
      */
     public function nextDates(CarbonImmutable $from, int $limit = 4): array
     {
+        $from = CarbonImmutable::parse($from->toDateString());
+        $start = $this->startDay();
+        $last = $from->addDays(self::MAX_SCAN_DAYS);
+
+        if ($this->end_date !== null && $this->endDay()->lt($last)) {
+            $last = $this->endDay();
+        }
+
+        if ($this->isSpecial() || ! $this->recurring) {
+            return $start->gte($from) && $start->lte($last) ? [$start] : [];
+        }
+
+        // A capped entry is counted from its start date, in one pass, so earlier runs use up the cap.
+        if ($this->occurrences !== null) {
+            $capEnd = $start->addDays(self::MAX_SCAN_DAYS - 1);
+            $last = $capEnd->lt($last) ? $capEnd : $last;
+        }
+
         $dates = [];
-        $day = $from->startOfDay();
-        $last = $day->addDays(self::MAX_SCAN_DAYS);
+        $count = 0;
+        $day = $this->occurrences === null && $start->lt($from) ? $from : $start;
 
         while (count($dates) < $limit && $day->lte($last)) {
-            if ($this->occursOn($day)) {
-                $dates[] = $day;
+            if ($this->matchesPattern($day)) {
+                $count++;
+                if ($this->occurrences !== null && $count > $this->occurrences) {
+                    break;
+                }
+                if ($day->gte($from)) {
+                    $dates[] = $day;
+                }
             }
             $day = $day->addDay();
         }

@@ -1,5 +1,5 @@
 import { createRng } from '../word-search/generator.js';
-import { soundIcon } from '../icons.js';
+import { numbersIcon, shuffleIcon, soundIcon } from '../icons.js';
 import foundSound from '../name-search/sounds/found.mp3';
 import finishSound from '../name-search/sounds/finish.mp3';
 import { createBoard } from './board.js';
@@ -32,6 +32,8 @@ const MUTE_KEY = 'vgames.slide-puzzle.muted';
 const PREFS_KEY = 'vgames.slide-puzzle.practice';
 const CLEAN_MS = 1200;
 const REVEAL_MS = 10000;
+/** Show the picture's verse on the end-of-game panels. Set to true to bring it back. */
+const SHOW_END_VERSE = false;
 const MIN_GAP_MS = 60;
 
 export const rules = [
@@ -39,8 +41,7 @@ export const rules = [
     'One Bible picture on a 4×4 board, against the clock. Finish it to see its verse.',
     'A finished board scores its points plus a move bonus, and 2 points per second left on the clock. Fewer moves earn a bigger bonus.',
     'Out of time? Each tile you moved home still scores 10 points.',
-    'Get the golden tile home within 30 seconds of the start for 100 extra points.',
-    'Hold Peek to see the full picture. The first peek is free, then each costs 25 points.',
+    'Hold Peek to see the full picture. The first 3 peeks are free, then each costs 25 points. Numbers cost 200 points and turn off Peek.',
 ];
 
 let state = null;
@@ -205,6 +206,15 @@ function stageArea(s, onSlide, isActive) {
     return { wrap, board, full, overlay };
 }
 
+const iconButton = (svg, label) => {
+    const button = h('button', 'sp-mute');
+    button.type = 'button';
+    button.innerHTML = svg;
+    button.title = button.ariaLabel = label;
+
+    return button;
+};
+
 /** Press and hold to see the full picture. */
 function peekButton(s, full, canPeek, onPeek) {
     const button = h('button', 'sp-button sp-peek', 'Peek');
@@ -257,21 +267,24 @@ function live(s) {
     let pausedAt = null;
     let lastSlideAt = -MIN_GAP_MS;
     let over = false;
+    let asking = false;
+    let showNumbers = false;
 
     const now = () => Math.round((pausedAt ?? performance.now()) - startedAt - pausedTotal);
-    const playing = () => !over && pausedAt === null && !isSolved(run.tiles);
+    const playing = () => !over && !asking && pausedAt === null && !isSolved(run.tiles);
 
     const bar = h('div', 'sp-bar');
     const count = h('div', 'sp-count');
     const timer = h('div', 'sp-timer', clock(limitMs));
     const tools = h('div', 'sp-tools');
     tools.appendChild(muteButton(s));
-    bar.append(count, timer, tools);
+    const numbers = iconButton(numbersIcon(), '');
+    const lead = h('div', 'sp-lead');
+    lead.append(count, numbers);
+    bar.append(lead, timer, tools);
 
-    const note = h('p', 'sp-note');
-    note.setAttribute('aria-live', 'polite');
     const { wrap, board, full, overlay } = stageArea(s, onSlide, playing);
-    const peek = peekButton(s, full, playing, () => {
+    const peek = peekButton(s, full, () => playing() && !run.numbersUsed, () => {
         const t = now();
         if (t >= limitMs) {
             return;
@@ -283,40 +296,85 @@ function live(s) {
     const movesLabel = h('span', 'sp-moves');
     const controls = h('div', 'sp-controls');
     controls.append(movesLabel, peek.button);
-    s.root.append(bar, note, wrap, controls);
+    s.root.append(bar, wrap, controls);
 
     function paintPeek() {
-        peek.button.textContent = run.peeks === 0 ? 'Peek (free)' : `Peek −${SCORING.peekCost}`;
+        const free = SCORING.freePeeks - run.peeks;
+        peek.button.textContent = free > 0 ? `Peek (${free} free)` : `Peek −${SCORING.peekCost}`;
+        peek.button.disabled = over || run.numbersUsed;
     }
 
-    function paintNote() {
-        if (run.golden === null || run.goldenPaid) {
-            note.textContent = run.goldenPaid ? `★ Golden tile home! +${SCORING.goldenBonus}` : '';
+    function paintNumbers() {
+        numbers.ariaPressed = showNumbers ? 'true' : 'false';
+        numbers.title = numbers.ariaLabel = showNumbers
+            ? 'Hide numbers'
+            : run.numbersUsed ? 'Show numbers' : `Show numbers (−${SCORING.numbersCost})`;
+        board.numbers(showNumbers);
+    }
+
+    /** The first turn-on costs points and ends Peek for this game; after that it toggles freely. */
+    function toggleNumbers() {
+        if (run.numbersUsed) {
+            showNumbers = !showNumbers;
+            paintNumbers();
 
             return;
         }
-        const left = SCORING.goldenMs - (now() - run.stageStart);
-        if (left < 0) {
-            board.dropGolden();
-            note.textContent = '';
-
+        if (!playing() || now() >= limitMs) {
             return;
         }
-        note.textContent = `★ Golden tile home in ${Math.ceil(left / 1000)}s for +${SCORING.goldenBonus}`;
+
+        asking = true;
+        peek.hide();
+        const panel = h('div', 'sp-panel sp-panel--ask');
+        const yes = h('button', 'sp-button sp-button--primary', 'Show');
+        const no = h('button', 'sp-button', 'Cancel');
+        yes.type = no.type = 'button';
+        const actions = h('div', 'sp-actions');
+        actions.append(yes, no);
+        panel.append(
+            h('p', 'sp-panel__title', 'Show numbers?'),
+            h('p', 'sp-ask', `This costs ${SCORING.numbersCost} points, and Peek will be turned off for the rest of this game.`),
+            actions,
+        );
+        overlay.textContent = '';
+        overlay.appendChild(panel);
+        overlay.hidden = false;
+        yes.focus();
+
+        const close = () => {
+            asking = false;
+            overlay.hidden = true;
+            overlay.textContent = '';
+        };
+        yes.addEventListener('click', () => {
+            close();
+            const t = now();
+            if (over || t >= limitMs) {
+                return;
+            }
+            run.useNumbers();
+            moves.push({ t, i: -2 });
+            showNumbers = true;
+            paintNumbers();
+            paintPeek();
+        });
+        no.addEventListener('click', close);
     }
+    s.on(numbers, 'click', toggleNumbers);
 
     function paintStatus() {
         count.textContent = stages.length > 1 ? `${run.stage + 1}/${stages.length}` : '';
-        movesLabel.textContent = `Moves ${run.stageMoves}`;
+        movesLabel.textContent = `Moves: ${run.stageMoves}`;
     }
 
     function deal() {
         const stage = stages[run.stage];
         const scene = sceneOf(run.stage);
         full.src = scene.image;
-        board.set({ ...stage, tiles: run.tiles, golden: run.golden, image: scene.image });
+        board.set({ ...stage, tiles: run.tiles, image: scene.image });
+        paintNumbers();
         paintStatus();
-        paintNote();
         paintPeek();
     }
 
@@ -341,12 +399,6 @@ function live(s) {
         buzz(s, 12);
         paintStatus();
 
-        if (result.golden) {
-            board.dropGolden();
-            play(s, 'found');
-            buzz(s, [30, 40, 30]);
-            paintNote();
-        }
         if (result.solved) {
             solved(t);
         }
@@ -400,14 +452,15 @@ function live(s) {
             return;
         }
         over = true;
+        asking = false;
         clearInterval(s.interval);
         peek.hide();
         peek.button.disabled = true;
+        numbers.disabled = true;
 
         const durationMs = timedOut ? limitMs : solvedAt;
         const score = run.score(durationMs);
         timer.textContent = clock(limitMs - durationMs);
-        note.textContent = '';
         play(s, 'finish');
 
         const message = h('div', 'message');
@@ -420,16 +473,16 @@ function live(s) {
         [
             [stages.length > 1 ? `Pictures finished (${run.boardScores.length}/${stages.length})` : 'Picture finished', score.boards],
             ['Tiles brought home', score.unfinished],
-            ['Golden tile', score.golden],
             ['Time bonus', score.timeBonus],
             ['Extra peeks', -score.peekPenalty],
+            ['Numbers shown', -score.numbersPenalty],
         ].forEach(([label, value]) => {
             if (value) {
                 breakdown.append(h('dt', null, label), h('dd', null, value.toLocaleString()));
             }
         });
         message.append(close, title, points, breakdown);
-        if (!timedOut) {
+        if (!timedOut && SHOW_END_VERSE) {
             message.appendChild(verseBlock(sceneOf(run.stage)));
         }
         const result = h('div');
@@ -465,10 +518,7 @@ function live(s) {
         timer.classList.toggle('sp-timer--low', left <= 30000);
         if (left <= 0) {
             finish(true);
-
-            return;
         }
-        paintNote();
     }, 250);
 
     deal();
@@ -494,42 +544,46 @@ function practice(s) {
     const playing = () => !done;
 
     const picker = (label, options, value) => {
-        const wrap = h('label', 'sp-field', label);
         const select = document.createElement('select');
+        select.className = 'sp-select';
+        select.title = select.ariaLabel = label;
         options.forEach(([key, text]) => select.add(new Option(text, key, false, key === value)));
-        wrap.appendChild(select);
 
-        return { wrap, select };
+        return select;
     };
 
     const settings = h('div', 'sp-settings');
     const sizes = picker('Size', PRACTICE_SIZES.map((key) => [key, key.replace('x', '×')]), size);
     const scenePicker = picker('Picture', Object.entries(scenes).map(([key, scene]) => [key, scene.title]), sceneId);
-    const numbersWrap = h('label', 'sp-check');
-    const numbers = document.createElement('input');
-    numbers.type = 'checkbox';
-    numbers.checked = Boolean(prefs.numbers);
-    numbersWrap.append(numbers, ' Show numbers');
-    const fresh = h('button', 'sp-button', 'Shuffle');
-    fresh.type = 'button';
-    settings.append(sizes.wrap, scenePicker.wrap, numbersWrap, fresh);
+    settings.append(sizes, scenePicker);
+
+    let showNumbers = Boolean(prefs.numbers);
+    const numbers = iconButton(numbersIcon(), '');
+    const paintNumbers = () => {
+        numbers.ariaPressed = showNumbers ? 'true' : 'false';
+        numbers.title = numbers.ariaLabel = showNumbers ? 'Hide numbers' : 'Show numbers';
+    };
+    paintNumbers();
+    const fresh = iconButton(shuffleIcon(), 'Shuffle');
 
     const bar = h('div', 'sp-bar');
-    const count = h('div', 'sp-count');
+    const count = h('span', 'sp-moves');
     const timer = h('div', 'sp-timer', '00:00');
     const tools = h('div', 'sp-tools');
-    tools.appendChild(muteButton(s));
-    bar.append(count, timer, tools);
+    tools.append(fresh, muteButton(s));
+    const lead = h('div', 'sp-lead');
+    lead.appendChild(numbers);
+    bar.append(lead, timer, tools);
 
     const { wrap, board, full, overlay } = stageArea(s, onSlide, playing);
     const peek = peekButton(s, full, playing, () => {});
     const controls = h('div', 'sp-controls');
-    controls.appendChild(peek.button);
+    controls.append(count, peek.button);
     const result = h('div', 'sp-result');
     s.root.append(settings, bar, wrap, controls, result);
 
-    const save = () => localStorage.setItem(PREFS_KEY, JSON.stringify({ size, scene: sceneId, numbers: numbers.checked }));
-    const paintMoves = () => (count.textContent = `Moves ${moves}`);
+    const save = () => localStorage.setItem(PREFS_KEY, JSON.stringify({ size, scene: sceneId, numbers: showNumbers }));
+    const paintMoves = () => (count.textContent = `Moves: ${moves}`);
 
     function deal() {
         const { cols, rows } = SIZES[size];
@@ -545,7 +599,7 @@ function practice(s) {
         s.confetti?.();
         full.src = scene.image;
         board.set({ cols, rows, tiles, image: scene.image });
-        board.numbers(numbers.checked);
+        board.numbers(showNumbers);
         timer.textContent = '00:00';
         paintMoves();
     }
@@ -576,10 +630,19 @@ function practice(s) {
         const durationMs = Math.round(performance.now() - startedAt);
         const scene = scenes[sceneId];
         const panel = h('div', 'sp-panel');
+        // Same rounding as the running timer, so the result matches what it showed.
+        const time = clock(Math.floor(durationMs / 1000) * 1000);
+        timer.textContent = time;
+        const stats = h('dl', 'sp-breakdown');
+        stats.append(h('dt', null, 'Moves'), h('dd', null, moves.toLocaleString()));
         panel.append(
-            h('p', 'sp-panel__title', `${scene.title} solved in ${moves} moves`),
-            verseBlock(scene),
+            h('p', 'sp-panel__title', `🎉 ${scene.title} solved 🎉`),
+            h('p', 'message__points', time),
+            stats,
         );
+        if (SHOW_END_VERSE) {
+            panel.appendChild(verseBlock(scene));
+        }
         const slot = h('div');
         slot.dataset.resultSlot = '';
         panel.appendChild(slot);
@@ -593,15 +656,17 @@ function practice(s) {
     }
 
     const change = () => {
-        size = sizes.select.value;
-        sceneId = scenePicker.select.value;
+        size = sizes.value;
+        sceneId = scenePicker.value;
         save();
         deal();
     };
-    s.on(sizes.select, 'change', change);
-    s.on(scenePicker.select, 'change', change);
-    s.on(numbers, 'change', () => {
-        board.numbers(numbers.checked);
+    s.on(sizes, 'change', change);
+    s.on(scenePicker, 'change', change);
+    s.on(numbers, 'click', () => {
+        showNumbers = !showNumbers;
+        paintNumbers();
+        board.numbers(showNumbers);
         save();
     });
     s.on(fresh, 'click', () => {

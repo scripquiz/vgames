@@ -65,12 +65,30 @@ it('pays for a finished first picture and nothing for time', function () {
     expect(slideMaximum($round, $moves))->toBeGreaterThanOrEqual(450)->toBeLessThanOrEqual(550);
 });
 
-it('charges for every peek after the first', function () {
+it('charges for every peek after the first three', function () {
     $round = slideRound();
     $moves = slideSolution('slide-seed', 1);
-    $peeks = [['t' => 0, 'i' => -1], ['t' => 0, 'i' => -1], ['t' => 0, 'i' => -1]];
+    $peeks = array_fill(0, 5, ['t' => 0, 'i' => -1]);
 
     expect(slideMaximum($round, [...$peeks, ...$moves]))->toBe(slideMaximum($round, $moves) - 50);
+});
+
+it('charges once for showing numbers', function () {
+    $round = slideRound();
+    $moves = slideSolution('slide-seed', 1);
+    $numbers = [['t' => 0, 'i' => -2], ['t' => 0, 'i' => -2]];
+
+    expect(slideMaximum($round, [...$numbers, ...$moves]))->toBe(slideMaximum($round, $moves) - 200);
+});
+
+it('flags a peek after numbers were shown', function () {
+    $round = slideRound();
+    $moves = [['t' => 0, 'i' => -2], ['t' => 0, 'i' => -1], ...slideSolution('slide-seed', 1)];
+
+    $result = (new SlidePuzzleVerifier)->verify($round, 0, $moves[array_key_last($moves)]['t'], $moves);
+
+    expect($result->verified)->toBeFalse()
+        ->and($result->reason)->toContain('peek after numbers');
 });
 
 it('flags a run that does not add up', function (Closure $tamper, string $reason) {

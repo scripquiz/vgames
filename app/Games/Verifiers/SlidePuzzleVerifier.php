@@ -50,9 +50,10 @@ class SlidePuzzleVerifier implements Verifier
 
     public const PEEK_COST = 25;
 
-    public const GOLDEN_BONUS = 100;
+    public const FREE_PEEKS = 3;
 
-    public const GOLDEN_MS = 30000;
+    /** Charged once, the first time numbers are shown on the live board. */
+    public const NUMBERS_COST = 200;
 
     public const MAX_MOVES = 2500;
 
@@ -83,7 +84,7 @@ class SlidePuzzleVerifier implements Verifier
     private int $state = 0;
 
     /**
-     * @param  array<int, mixed>|null  $moves  Slides as {t, i}; a peek is {t, i: -1}.
+     * @param  array<int, mixed>|null  $moves  Slides as {t, i}; a peek is {t, i: -1}, showing numbers is {t, i: -2}.
      */
     public function verify(Round $round, int $score, int $durationMs, ?array $moves, ?string $layoutSeed = null, ?int $elapsedMs = null): VerificationResult
     {
@@ -106,8 +107,8 @@ class SlidePuzzleVerifier implements Verifier
         $stage = 0;
         $board = $this->deal($seed, $stage, $stages);
         $boards = 0;
-        $goldenCount = 0;
         $peeks = 0;
+        $numbersUsed = false;
         $solvedAll = false;
         $prevT = 0;
         $lastSlideAt = null;
@@ -128,7 +129,16 @@ class SlidePuzzleVerifier implements Verifier
             }
             $prevT = $t;
 
+            if ($i === -2) {
+                $numbersUsed = true;
+
+                continue;
+            }
+
             if ($i === -1) {
+                if ($numbersUsed) {
+                    return VerificationResult::flag("{$label} is a peek after numbers were shown.");
+                }
                 $peeks++;
 
                 continue;
@@ -146,12 +156,6 @@ class SlidePuzzleVerifier implements Verifier
             }
             $board['moves'] += $steps;
             $board['slides']++;
-
-            $golden = $board['golden'];
-            if (! $board['goldenPaid'] && $golden !== null && $board['tiles'][$golden] === $golden && $t - $board['startedAt'] <= self::GOLDEN_MS) {
-                $board['goldenPaid'] = true;
-                $goldenCount++;
-            }
 
             if (! $this->isSolved($board['tiles'])) {
                 continue;
@@ -174,7 +178,8 @@ class SlidePuzzleVerifier implements Verifier
             $lastSlideAt = null;
         }
 
-        $base = $boards + self::GOLDEN_BONUS * $goldenCount - self::PEEK_COST * max(0, $peeks - 1);
+        $base = $boards - self::PEEK_COST * max(0, $peeks - self::FREE_PEEKS)
+            - ($numbersUsed ? self::NUMBERS_COST : 0);
 
         if (! $solvedAll) {
             $base += self::PER_HOME_TILE * $this->broughtHome($board['tiles'], $board['start']);
@@ -254,28 +259,6 @@ class SlidePuzzleVerifier implements Verifier
         return ['tiles' => $tiles, 'walk' => $walk];
     }
 
-    /**
-     * The tile that pays extra when it gets home early. Mirrors goldenTile() in engine.js.
-     *
-     * @param  list<int>  $tiles
-     */
-    public function goldenTile(array $tiles, string $seed): ?int
-    {
-        $candidates = [];
-        foreach ($tiles as $pos => $id) {
-            if ($id !== count($tiles) - 1 && $id !== $pos) {
-                $candidates[] = $id;
-            }
-        }
-        if ($candidates === []) {
-            return null;
-        }
-        sort($candidates);
-        $this->seedRng($seed);
-
-        return $candidates[$this->int(count($candidates))];
-    }
-
     public static function par(int $distance): int
     {
         return $distance * self::PAR_FACTOR;
@@ -291,7 +274,7 @@ class SlidePuzzleVerifier implements Verifier
 
     /**
      * @param  list<array{cols: int, rows: int, base: int, bonus: int}>  $stages
-     * @return array{tiles: list<int>, start: list<int>, par: int, golden: ?int, goldenPaid: bool, moves: int, slides: int, startedAt: int}
+     * @return array{tiles: list<int>, start: list<int>, par: int, moves: int, slides: int, startedAt: int}
      */
     private function deal(string $seed, int $stage, array $stages, int $startedAt = 0): array
     {
@@ -301,8 +284,6 @@ class SlidePuzzleVerifier implements Verifier
             'tiles' => $tiles,
             'start' => $tiles,
             'par' => self::par($this->distance($tiles, $stages[$stage]['cols'])),
-            'golden' => $this->goldenTile($tiles, $seed.':gold'.($stage + 1)),
-            'goldenPaid' => false,
             'moves' => 0,
             'slides' => 0,
             'startedAt' => $startedAt,

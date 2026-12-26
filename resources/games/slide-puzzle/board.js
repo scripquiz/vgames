@@ -27,7 +27,6 @@ export function createBoard({ on, onSlide, isActive }) {
     let rows = 3;
     let tiles = [];
     let pieces = [];
-    let goldenId = null;
     let pointer = null;
 
     function render({ flash = false } = {}) {
@@ -46,13 +45,11 @@ export function createBoard({ on, onSlide, isActive }) {
                 face.classList.add('sp-face--home');
             }
         });
-        el.classList.toggle('sp-board--golden-off', goldenId === null);
     }
 
     function set(board) {
         ({ cols, rows } = board);
         tiles = board.tiles;
-        goldenId = board.golden ?? null;
         el.classList.remove('sp-board--solved');
         el.style.setProperty('--sp-cols', cols);
         el.style.setProperty('--sp-rows', rows);
@@ -77,7 +74,6 @@ export function createBoard({ on, onSlide, isActive }) {
             face.append(img, number);
             piece.appendChild(face);
             piece.classList.toggle('sp-tile--gap', id === tiles.length - 1);
-            piece.classList.toggle('sp-tile--golden', id === goldenId);
             grid.appendChild(piece);
 
             return piece;
@@ -154,10 +150,6 @@ export function createBoard({ on, onSlide, isActive }) {
         set,
         render,
         solve: () => el.classList.add('sp-board--solved'),
-        dropGolden: () => {
-            pieces[goldenId]?.classList.remove('sp-tile--golden');
-            goldenId = null;
-        },
         numbers: (show) => el.classList.toggle('sp-board--numbers', show),
     };
 }

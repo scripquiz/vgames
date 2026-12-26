@@ -28,8 +28,8 @@ export const SCORING = {
     timeBonusPerSecond: 2,
     perHomeTile: 10,
     peekCost: 25,
-    goldenBonus: 100,
-    goldenMs: 30000,
+    freePeeks: 3,
+    numbersCost: 200,
 };
 
 export const MAX_MOVES = 2500;
@@ -133,17 +133,6 @@ export function boardPoints(stage, moves, par) {
     return stage.base + (moves <= par ? stage.bonus : Math.floor((stage.bonus * par) / moves));
 }
 
-/** The tile that pays extra when it gets home early in the stage. */
-export function goldenTile(tiles, seed) {
-    const candidates = tiles
-        .map((id, pos) => ({ id, pos }))
-        .filter(({ id, pos }) => id !== tiles.length - 1 && id !== pos)
-        .map(({ id }) => id)
-        .sort((a, b) => a - b);
-
-    return candidates.length ? candidates[createRng(seed).int(candidates.length)] : null;
-}
-
 /**
  * One live run: its boards under one clock. All times are play-clock
  * milliseconds (the clock pauses while a verse is shown).
@@ -155,13 +144,11 @@ export function createRun(seed, limitMs, stages = LEGACY_STAGES) {
         tiles: [],
         start: [],
         par: 0,
-        golden: null,
-        goldenPaid: false,
-        goldenCount: 0,
         stageStart: 0,
         stageMoves: 0,
         totalMoves: 0,
         peeks: 0,
+        numbersUsed: false,
         boardScores: [],
         done: false,
     };
@@ -172,8 +159,6 @@ export function createRun(seed, limitMs, stages = LEGACY_STAGES) {
         run.tiles = scramble(cols, rows, `${seed}:stage${stage + 1}`).tiles;
         run.start = run.tiles.slice();
         run.par = parFor(run.tiles, cols);
-        run.golden = goldenTile(run.tiles, `${seed}:gold${stage + 1}`);
-        run.goldenPaid = false;
         run.stageStart = at;
         run.stageMoves = 0;
     }
@@ -192,23 +177,21 @@ export function createRun(seed, limitMs, stages = LEGACY_STAGES) {
         run.stageMoves += steps;
         run.totalMoves += steps;
 
-        let golden = false;
-        if (!run.goldenPaid && run.golden !== null && run.tiles[run.golden] === run.golden && t - run.stageStart <= SCORING.goldenMs) {
-            run.goldenPaid = golden = true;
-            run.goldenCount++;
-        }
-
         const solved = isSolved(run.tiles);
         if (solved) {
             run.boardScores.push(boardPoints(stage, run.stageMoves, run.par));
             run.done = run.boardScores.length === stages.length;
         }
 
-        return { steps, golden, solved };
+        return { steps, solved };
     };
 
     run.peek = () => {
         run.peeks++;
+    };
+
+    run.useNumbers = () => {
+        run.numbersUsed = true;
     };
 
     run.nextStage = (at) => deal(run.stage + 1, at);
@@ -220,16 +203,16 @@ export function createRun(seed, limitMs, stages = LEGACY_STAGES) {
         const unfinished = run.boardScores.length > run.stage ? 0 : SCORING.perHomeTile * run.tiles.filter(
             (id, pos) => id === pos && run.start[pos] !== pos && id !== run.tiles.length - 1,
         ).length;
-        const golden = SCORING.goldenBonus * run.goldenCount;
-        const peekPenalty = SCORING.peekCost * Math.max(0, run.peeks - 1);
+        const peekPenalty = SCORING.peekCost * Math.max(0, run.peeks - SCORING.freePeeks);
+        const numbersPenalty = run.numbersUsed ? SCORING.numbersCost : 0;
 
         return {
             boards,
             timeBonus,
             unfinished,
-            golden,
             peekPenalty,
-            total: Math.max(0, boards + timeBonus + unfinished + golden - peekPenalty),
+            numbersPenalty,
+            total: Math.max(0, boards + timeBonus + unfinished - peekPenalty - numbersPenalty),
         };
     };
 

@@ -1,4 +1,4 @@
-# Viviliam Games on Hostinger: games.viviliam.in
+# Viviliam Games on Hostinger: games.viviliam.com
 
 **Changed something and want it live? Go to [Part A](#part-a-publish-a-change).**
 
@@ -14,11 +14,11 @@
 | What | Where |
 |---|---|
 | Project on your PC | `F:\Projects\vgames` |
-| Project on the server | `~/domains/viviliam.in/vgames` |
-| Web folder of the subdomain | `~/domains/viviliam.in/public_html/games` (a **link** to `vgames/public`) |
-| Server settings and passwords | `~/domains/viviliam.in/vgames/.env` (only on the server) |
+| Project on the server | `~/domains/viviliam.com/vgames` |
+| Web folder of the subdomain | `~/domains/viviliam.com/public_html/games` (a **link** to `vgames/public`) |
+| Server settings and passwords | `~/domains/viviliam.com/vgames/.env` (only on the server) |
 | Code repository | `https://github.com/scripquiz/vgames.git` |
-| Error log | `~/domains/viviliam.in/vgames/storage/logs/` |
+| Error log | `~/domains/viviliam.com/vgames/storage/logs/` |
 
 In the commands below, replace `USER` and `SERVER_IP` with the values in **hPanel → Advanced → SSH Access**. The port there is normally `65002`.
 
@@ -67,7 +67,7 @@ If you added or changed a file in `database/migrations`, first export the databa
 
 ```bash
 export PATH=/opt/alt/php83/usr/bin:$PATH
-cd ~/domains/viviliam.in/vgames
+cd ~/domains/viviliam.com/vgames
 php artisan down
 git pull
 composer2 install --no-dev --optimize-autoloader
@@ -82,12 +82,12 @@ If any command shows an error, stop and fix it before continuing.
 
 ```powershell
 cd F:\Projects\vgames
-scp -P 65002 -r public/build USER@SERVER_IP:domains/viviliam.in/vgames/public/
+scp -P 65002 -r public/build USER@SERVER_IP:domains/viviliam.com/vgames/public/
 ```
 
 ### A5. SERVER: finish and bring the site back
 
-Use the same SERVER window as step A3. If you opened a new one, first run `export PATH=/opt/alt/php83/usr/bin:$PATH` and `cd ~/domains/viviliam.in/vgames`.
+Use the same SERVER window as step A3. If you opened a new one, first run `export PATH=/opt/alt/php83/usr/bin:$PATH` and `cd ~/domains/viviliam.com/vgames`.
 
 ```bash
 php artisan migrate --force
@@ -98,7 +98,7 @@ php artisan up
 
 ### A6. Check
 
-Open `https://games.viviliam.in`, press `Ctrl+F5`, and test what you changed.
+Open `https://games.viviliam.com`, press `Ctrl+F5`, and test what you changed.
 
 ### Extra steps for some changes
 
@@ -114,7 +114,7 @@ Open `https://games.viviliam.in`, press `Ctrl+F5`, and test what you changed.
 No upload is needed.
 
 ```bash
-cd ~/domains/viviliam.in/vgames
+cd ~/domains/viviliam.com/vgames
 nano .env
 /opt/alt/php83/usr/bin/php artisan optimize
 ```
@@ -129,11 +129,11 @@ Skip this if the site already works. If `vgames` or `.env` already exists on the
 
 ### B1. hPanel
 
-- Create the subdomain `games.viviliam.in` with the folder `public_html/games`.
+- Create the subdomain `games.viviliam.com` with the folder `public_html/games`.
 - Set PHP to **8.3 or newer**, with `intl`, `mbstring`, `pdo_mysql`, `zip`, `gd` and `fileinfo` enabled.
 - Enable **SSH**.
 - Create a **MySQL database and user**. Note the name, username and password.
-- Install the free **SSL certificate** for `games.viviliam.in`.
+- Install the free **SSL certificate** for `games.viviliam.com`.
 
 ### B2. SERVER: download the app
 
@@ -141,7 +141,7 @@ The project goes **beside** `public_html`, never inside it.
 
 ```bash
 export PATH=/opt/alt/php83/usr/bin:$PATH
-cd ~/domains/viviliam.in
+cd ~/domains/viviliam.com
 git clone https://github.com/scripquiz/vgames.git vgames
 cd vgames
 composer2 install --no-dev --optimize-autoloader
@@ -170,7 +170,7 @@ Set these. Remove any `#` at the start of these lines:
 ```ini
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://games.viviliam.in
+APP_URL=https://games.viviliam.com
 LOG_LEVEL=error
 
 DB_CONNECTION=mysql
@@ -211,17 +211,24 @@ cd F:\Projects\vgames
 npm ci
 if (Test-Path public\hot) { Remove-Item public\hot }
 npm run build
-scp -P 65002 -r public/build USER@SERVER_IP:domains/viviliam.in/vgames/public/
+scp -P 65002 -r public/build USER@SERVER_IP:domains/viviliam.com/vgames/public/
 ```
 
 ### B5. SERVER: set up the database
 
 ```bash
-cd ~/domains/viviliam.in/vgames
+cd ~/domains/viviliam.com/vgames
 php artisan migrate --seed --force
+php artisan storage:link
 php artisan vgames:make-super-admin YOUR_EMAIL
 php artisan optimize
 php artisan filament:optimize
+```
+
+`storage:link` only needs to run once. Without it, uploaded pictures (for example, Slide Puzzle pictures) do not show. If it fails because PHP `symlink()` is disabled, make the link by hand:
+
+```bash
+ln -s ~/domains/viviliam.com/vgames/storage/app/public ~/domains/viviliam.com/vgames/public/storage
 ```
 
 ### B6. SERVER: link the web folder
@@ -229,7 +236,7 @@ php artisan filament:optimize
 Check what is there now:
 
 ```bash
-cd ~/domains/viviliam.in
+cd ~/domains/viviliam.com
 ls -ld public_html/games
 ```
 
@@ -240,7 +247,7 @@ ls -ld public_html/games
 Create the link:
 
 ```bash
-ln -s ~/domains/viviliam.in/vgames/public public_html/games
+ln -s ~/domains/viviliam.com/vgames/public public_html/games
 ls -ld public_html/games
 ```
 
@@ -251,7 +258,7 @@ The result must start with `l`.
 **Advanced → Cron Jobs → Custom**, every minute (`* * * * *`):
 
 ```
-/opt/alt/php83/usr/bin/php /home/USER/domains/viviliam.in/vgames/artisan schedule:run >> /dev/null 2>&1
+/opt/alt/php83/usr/bin/php /home/USER/domains/viviliam.com/vgames/artisan schedule:run >> /dev/null 2>&1
 ```
 
 Without it, rounds are not created or finalized. No queue worker is needed.
@@ -261,12 +268,12 @@ Without it, rounds are not created or finalized. No queue worker is needed.
 - **A record** named `games` pointing to `SERVER_IP` (hPanel may have done this).
 - If you use Cloudflare: proxy on, SSL mode **Full (strict)**.
 - Add Brevo's SPF, DKIM and DMARC records.
-- Add `games.viviliam.in` to the Turnstile widget's allowed hostnames.
+- Add `games.viviliam.com` to the Turnstile widget's allowed hostnames.
 
 ### B9. Test
 
-- [ ] `https://games.viviliam.in/up` shows healthy
-- [ ] `https://games.viviliam.in/.env` is **not** viewable
+- [ ] `https://games.viviliam.com/up` shows healthy
+- [ ] `https://games.viviliam.com/.env` is **not** viewable
 - [ ] Log in at `/admin`, set up two-factor login, enter the weekday schedule
 - [ ] SERVER: `php artisan rounds:generate`
 - [ ] A test player can register and receives the verification email
@@ -280,7 +287,7 @@ Without it, rounds are not created or finalized. No queue worker is needed.
 ### See the last errors (SERVER)
 
 ```bash
-cd ~/domains/viviliam.in/vgames
+cd ~/domains/viviliam.com/vgames
 grep -a "\.ERROR" storage/logs/*.log | tail -n 3 | cut -c1-400
 ```
 
@@ -289,7 +296,7 @@ grep -a "\.ERROR" storage/logs/*.log | tail -n 3 | cut -c1-400
 The web folder is not linked to `vgames/public`.
 
 ```bash
-ls -ld ~/domains/viviliam.in/public_html/games
+ls -ld ~/domains/viviliam.com/public_html/games
 ```
 
 It must start with `l`. If not, do step B6.
@@ -306,7 +313,7 @@ It must start with `l`. If not, do step B6.
 | `Permission denied` under `storage` | `chmod -R 775 storage bootstrap/cache` |
 | Nothing in the log | Check that PHP is 8.3 or newer in hPanel |
 
-For `php` or `composer2` commands, first run `export PATH=/opt/alt/php83/usr/bin:$PATH` and `cd ~/domains/viviliam.in/vgames`.
+For `php` or `composer2` commands, first run `export PATH=/opt/alt/php83/usr/bin:$PATH` and `cd ~/domains/viviliam.com/vgames`.
 
 After editing `.env`:
 
@@ -324,6 +331,7 @@ php artisan optimize
 | `git pull` says local changes would be overwritten | Run `git status` to see which files were edited on the server. Do not delete anything until you know why |
 | The site stays in maintenance mode | `php artisan up` |
 | Rounds are not appearing | Check the cron job (step B7), then `php artisan rounds:generate` |
+| Uploaded pictures (Slide Puzzle) do not show | Run `ls -ld public/storage`. If the link is missing, run `php artisan storage:link` (see step B5). Also check that `APP_URL=https://games.viviliam.com` in `.env`, then run `php artisan optimize` |
 
 ---
 

@@ -27,7 +27,6 @@ const fromPicture = (picture) => ({
 });
 
 const FALLBACK_SCENE = 'storm';
-
 const MUTE_KEY = 'vgames.slide-puzzle.muted';
 const PREFS_KEY = 'vgames.slide-puzzle.practice';
 const CLEAN_MS = 1200;
@@ -528,10 +527,9 @@ function live(s) {
 
 function practice(s) {
     const prefs = readPrefs();
-    const scenes = {
-        ...Object.fromEntries((s.ctx.config?.pictures ?? []).map((picture) => [`pic-${picture.id}`, fromPicture(picture)])),
-        ...SCENES,
-    };
+    const uploaded = Object.fromEntries((s.ctx.config?.pictures ?? []).map((picture) => [`pic-${picture.id}`, fromPicture(picture)]));
+    // Built-in drawings only show when no pictures are uploaded, so practice is never empty.
+    const scenes = Object.keys(uploaded).length > 0 ? uploaded : SCENES;
     let size = PRACTICE_SIZES.includes(prefs.size) ? prefs.size : '3x3';
     let sceneId = scenes[prefs.scene] ? prefs.scene : Object.keys(scenes)[0];
     let tiles = [];

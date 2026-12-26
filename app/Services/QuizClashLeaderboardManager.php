@@ -62,6 +62,49 @@ class QuizClashLeaderboardManager
     }
 
     /**
+     * Permanently remove one player's entry from a finished game and re-rank
+     * the players left. Returns false when the game is not finished.
+     */
+    public function removeEntry(QuizClashPlayer $player): bool
+    {
+        $player->loadMissing('user:id,leaderboard_name');
+
+        $session = DB::transaction(function () use ($player): ?QuizClashSession {
+            $session = $this->finished(QuizClashSession::query()->whereKey($player->quiz_clash_session_id))
+                ->lockForUpdate()
+                ->first();
+
+            if ($session === null) {
+                return null;
+            }
+
+            QuizClashAnswer::query()->where('quiz_clash_player_id', $player->id)->delete();
+            $player->delete();
+
+            foreach ($this->engine->computeStandings($session) as $row) {
+                QuizClashPlayer::query()->whereKey($row['id'])->update(['rank' => $row['rank']]);
+            }
+
+            return $session;
+        });
+
+        if ($session === null) {
+            return false;
+        }
+
+        $this->engine->forgetStandings($session);
+        $this->log('Quiz Clash entry removed', collect([$session]), [
+            'entries' => 1,
+            'player_name' => $player->user?->leaderboard_name ?? 'Player',
+            'user_id' => $player->user_id,
+            'score' => $player->score,
+            'rank' => $player->rank,
+        ]);
+
+        return true;
+    }
+
+    /**
      * Stop showing the leaderboards to players, keeping the scores.
      *
      * @param  Builder<QuizClashSession>  $sessions
@@ -112,7 +155,7 @@ class QuizClashLeaderboardManager
      * One activity entry for the whole action.
      *
      * @param  Collection<int, QuizClashSession>  $sessions
-     * @param  array<string, int>  $totals
+     * @param  array<string, int|string|null>  $totals
      */
     private function log(string $description, Collection $sessions, array $totals): void
     {

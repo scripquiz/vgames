@@ -5,6 +5,7 @@ namespace App\Filament\Resources\QuizClashSessions;
 use App\Filament\Resources\QuizClashSessions\Pages\CreateQuizClashSession;
 use App\Filament\Resources\QuizClashSessions\Pages\EditQuizClashSession;
 use App\Filament\Resources\QuizClashSessions\Pages\ListQuizClashSessions;
+use App\Filament\Resources\QuizClashSessions\RelationManagers\PlayersRelationManager;
 use App\Filament\Resources\QuizClashSessions\Schemas\QuizClashSessionForm;
 use App\Filament\Resources\QuizClashSessions\Tables\QuizClashSessionsTable;
 use App\Models\QuizClashSession;
@@ -39,6 +40,13 @@ class QuizClashSessionResource extends Resource
     public static function table(Table $table): Table
     {
         return QuizClashSessionsTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            PlayersRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

@@ -4,6 +4,7 @@ use App\Enums\QuizClashStatus;
 use App\Enums\Role;
 use App\Filament\Resources\QuizClashSessions\Pages\EditQuizClashSession;
 use App\Filament\Resources\QuizClashSessions\Pages\ListQuizClashSessions;
+use App\Filament\Resources\QuizClashSessions\RelationManagers\PlayersRelationManager;
 use App\Models\QuizClashAnswer;
 use App\Models\QuizClashPlayer;
 use App\Models\QuizClashSession;
@@ -107,6 +108,55 @@ it('deletes the results but keeps the game and its questions', function () {
     expect($activity->causer_id)->toBe($admin->id)
         ->and($activity->subject_id)->toBe($this->session->id)
         ->and($activity->properties['entries'])->toBe(2);
+});
+
+it('removes one entry, re-ranks the rest and clears the saved leaderboard', function () {
+    $winner = $this->session->players()->where('rank', 1)->sole();
+    $runnerUp = $this->session->players()->where('rank', 2)->sole();
+    $this->actingAs($runnerUp->user)->getJson(route('quiz-clash.state'))->assertJsonCount(2, 'top');
+
+    $admin = adminUser(Role::SuperAdmin);
+    $this->actingAs($admin);
+    Livewire::test(PlayersRelationManager::class, [
+        'ownerRecord' => $this->session,
+        'pageClass' => EditQuizClashSession::class,
+    ])
+        ->assertCanSeeTableRecords([$winner, $runnerUp])
+        ->callTableAction('removeEntry', $winner)
+        ->assertHasNoTableActionErrors();
+
+    expect(QuizClashPlayer::query()->find($winner->id))->toBeNull()
+        ->and(QuizClashAnswer::query()->where('quiz_clash_player_id', $winner->id)->count())->toBe(0)
+        ->and($runnerUp->fresh()->rank)->toBe(1)
+        ->and($this->older->players()->count())->toBe(1);
+
+    $this->actingAs($runnerUp->user)->getJson(route('quiz-clash.state'))->assertOk()
+        ->assertJsonCount(1, 'top')->assertJsonPath('me.score', 643);
+
+    $activity = Activity::query()->where('description', 'Quiz Clash entry removed')->sole();
+    expect($activity->causer_id)->toBe($admin->id)
+        ->and($activity->subject_id)->toBe($this->session->id)
+        ->and($activity->properties['user_id'])->toBe($winner->user_id)
+        ->and($activity->properties['score'])->toBe(677);
+});
+
+it('offers entry removal only to Super Admins on finished games', function () {
+    $player = $this->session->players()->firstOrFail();
+    $relation = fn (QuizClashSession $session) => Livewire::test(PlayersRelationManager::class, [
+        'ownerRecord' => $session,
+        'pageClass' => EditQuizClashSession::class,
+    ]);
+
+    $this->actingAs(adminUser());
+    $relation($this->session)->assertTableActionHidden('removeEntry', $player);
+
+    $scheduled = QuizClashSession::factory()->create();
+    $playing = QuizClashPlayer::factory()->create(['quiz_clash_session_id' => $scheduled->id]);
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    $relation($scheduled)->assertTableActionHidden('removeEntry', $playing);
+
+    expect(app(QuizClashLeaderboardManager::class)->removeEntry($playing))->toBeFalse()
+        ->and($playing->fresh())->not->toBeNull();
 });
 
 it('applies bulk actions to finished games only', function () {

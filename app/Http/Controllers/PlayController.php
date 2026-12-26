@@ -80,7 +80,7 @@ class PlayController extends Controller
     }
 
     /**
-     * The game's config for a Live attempt. Bible Slide adds the round's picture
+     * The game's config for a Live attempt. Slide Puzzle adds the round's picture
      * (null for older rounds or a deleted picture: the game uses a built-in one).
      *
      * @return array<string, mixed>|object

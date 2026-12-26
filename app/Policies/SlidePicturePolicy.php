@@ -6,7 +6,7 @@ use App\Models\SlidePicture;
 use App\Models\User;
 
 /**
- * Only super admins manage Bible Slide pictures; they pass via Gate::before.
+ * Only super admins manage Slide Puzzle pictures; they pass via Gate::before.
  * Open this up to other admins when more of them join.
  */
 class SlidePicturePolicy

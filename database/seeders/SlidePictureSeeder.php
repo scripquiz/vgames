@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Loads the starter Bible Slide pictures from bible-slide-images/ onto the
+ * Loads the starter Slide Puzzle pictures from slide-puzzle-images/ onto the
  * public disk and creates a row for each. Safe to run again.
  */
 class SlidePictureSeeder extends Seeder
@@ -75,12 +75,12 @@ class SlidePictureSeeder extends Seeder
         $disk = Storage::disk('public');
 
         foreach (self::PICTURES as $picture) {
-            $source = base_path('bible-slide-images/'.$picture['file']);
+            $source = base_path('slide-puzzle-images/'.$picture['file']);
             $path = 'slide-pictures/'.$picture['file'];
 
             if (! $disk->exists($path)) {
                 if (! File::exists($source)) {
-                    $this->command?->warn("Skipped {$picture['file']}: not found in bible-slide-images/.");
+                    $this->command?->warn("Skipped {$picture['file']}: not found in slide-puzzle-images/.");
 
                     continue;
                 }

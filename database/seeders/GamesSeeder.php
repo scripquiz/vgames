@@ -154,13 +154,13 @@ class GamesSeeder extends Seeder
                 'verifier' => FlipAndPairVerifier::class,
             ],
             'slide-puzzle' => [
-                'name' => 'Bible Slide',
-                'description' => 'Slide the tiles to rebuild a Bible picture against the clock. Fewer moves score more, and the finished picture reveals its verse.',
+                'name' => 'Slide Puzzle',
+                'description' => 'Slide the tiles to rebuild the picture before the clock runs out. Fewer moves score more.',
                 'active' => true,
                 'sort_direction' => SortDirection::Desc,
                 'score_rule' => ScoreRule::Best,
                 'attempts_per_round' => 1,
-                'config' => ['time_limit' => 300],
+                'config' => ['time_limit' => 600],
                 'verifier' => SlidePuzzleVerifier::class,
             ],
             'wordle' => [

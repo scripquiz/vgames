@@ -261,7 +261,7 @@ it('sets no puzzle for a game without a puzzle list', function () {
     expect(pickedPuzzles())->toBe([null, null]);
 });
 
-it('gives Bible Slide rounds active pictures without repeats', function () {
+it('gives Slide Puzzle rounds active pictures without repeats', function () {
     $pictures = SlidePicture::factory()->count(3)->create()->pluck('id')->all();
     SlidePicture::factory()->inactive()->create();
     slotEveryDay(Game::factory()->create(['slug' => 'slide-puzzle', 'verifier' => SlidePuzzleVerifier::class]));

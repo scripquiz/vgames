@@ -99,7 +99,7 @@ it('does not offer set quiz once a round is played or started', function () {
         ->assertTableActionHidden('setQuiz', $started);
 });
 
-it('sets the picture on an unplayed upcoming Bible Slide round', function () {
+it('sets the picture on an unplayed upcoming Slide Puzzle round', function () {
     $this->actingAs(adminUser(Role::SuperAdmin));
     $game = Game::factory()->create(['slug' => 'slide-puzzle', 'verifier' => SlidePuzzleVerifier::class]);
     $pictures = SlidePicture::factory()->count(2)->create();

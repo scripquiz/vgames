@@ -25,7 +25,7 @@ export const LEGACY_STAGES = [
 
 export const SCORING = {
     parFactor: 3,
-    timeBonusPerSecond: 2,
+    timeBonusPerSecond: 1,
     perHomeTile: 10,
     peekCost: 25,
     freePeeks: 3,

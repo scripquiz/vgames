@@ -8,7 +8,7 @@ use App\Models\Round;
 use App\Models\SlidePicture;
 
 /**
- * Replays a Bible Slide run: rebuilds the boards from the round's seed, applies the recorded
+ * Replays a Slide Puzzle run: rebuilds the boards from the round's seed, applies the recorded
  * moves and recomputes the score. Mirrors engine.js, so change both together.
  *
  * A round with a picture (puzzle_id) is one 4x4 board. Older rounds without one
@@ -44,7 +44,7 @@ class SlidePuzzleVerifier implements Verifier
 
     public const PAR_FACTOR = 3;
 
-    public const TIME_BONUS_PER_SECOND = 2;
+    public const TIME_BONUS_PER_SECOND = 1;
 
     public const PER_HOME_TILE = 10;
 
@@ -68,7 +68,7 @@ class SlidePuzzleVerifier implements Verifier
     public const SPEED_CHECK_MIN_SLIDES = 10;
 
     /** Seconds, used when the game has no config.time_limit. Keep in step with index.js. */
-    public const DEFAULT_TIME_LIMIT = 300;
+    public const DEFAULT_TIME_LIMIT = 600;
 
     /** Longest the clock can be paused: two verse reveals. Keep in step with index.js. */
     public const MAX_PAUSE_MS = 22400;

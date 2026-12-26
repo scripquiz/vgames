@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * A square picture for Bible Slide. Live rounds rotate through the active
+ * A square picture for Slide Puzzle. Live rounds rotate through the active
  * pictures (a round's `puzzle_id` holds the picture id); practice lists them
  * all. `image` is a path on the public disk.
  */

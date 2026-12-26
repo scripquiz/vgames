@@ -204,7 +204,7 @@ it('rejects an oversized payload', function () {
     ])->assertStatus(413);
 });
 
-it('sends the round picture with a Bible Slide attempt', function () {
+it('sends the round picture with a Slide Puzzle attempt', function () {
     $picture = SlidePicture::factory()->create(['title' => 'Noah']);
     $game = Game::factory()->create(['slug' => 'slide-puzzle']);
     Round::factory()->for($game)->create(['puzzle_id' => $picture->id]);

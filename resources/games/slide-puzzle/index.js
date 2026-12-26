@@ -37,9 +37,9 @@ const SHOW_END_VERSE = false;
 const MIN_GAP_MS = 60;
 
 export const rules = [
-    'Slide the tiles to rebuild each Bible picture. Tap any tile in line with the gap, swipe, or use the arrow keys.',
-    'One Bible picture on a 4×4 board, against the clock. Finish it to see its verse.',
-    'A finished board scores its points plus a move bonus, and 2 points per second left on the clock. Fewer moves earn a bigger bonus.',
+    'Slide the tiles to rebuild the picture. Tap any tile in line with the gap, swipe, or use the arrow keys.',
+    'One picture on a 4×4 board, against the clock.',
+    'A finished board scores its points plus a move bonus, and 1 point per second left on the clock. Fewer moves earn a bigger bonus.',
     'Out of time? Each tile you moved home still scores 10 points.',
     'Hold Peek to see the full picture. The first 3 peeks are free, then each costs 25 points. Numbers cost 200 points and turn off Peek.',
 ];
@@ -254,7 +254,7 @@ function peekButton(s, full, canPeek, onPeek) {
 /* Live: one picture board (older rounds: three boards) under one clock */
 
 function live(s) {
-    const limitMs = (Number(s.ctx.config?.time_limit) || 300) * 1000;
+    const limitMs = (Number(s.ctx.config?.time_limit) || 600) * 1000;
     // Rounds from before pictures have no puzzle id and keep their three boards.
     const legacy = !s.ctx.puzzleId;
     const stages = legacy ? LEGACY_STAGES : LIVE_STAGES;
@@ -515,7 +515,7 @@ function live(s) {
         }
         const left = limitMs - now();
         timer.textContent = clock(left);
-        timer.classList.toggle('sp-timer--low', left <= 30000);
+        timer.classList.toggle('sp-timer--low', left <= 60000);
         if (left <= 0) {
             finish(true);
         }

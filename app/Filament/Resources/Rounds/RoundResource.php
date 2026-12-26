@@ -235,7 +235,7 @@ class RoundResource extends Resource
                     ->label('Set picture')
                     ->icon(Heroicon::OutlinedPhoto)
                     ->color('gray')
-                    ->modalDescription('Choose the Bible Slide picture for this round. Only active pictures are listed.')
+                    ->modalDescription('Choose the Slide Puzzle picture for this round. Only active pictures are listed.')
                     ->fillForm(fn (Round $record): array => ['puzzle_id' => $record->puzzle_id])
                     ->schema([
                         Select::make('puzzle_id')

@@ -84,7 +84,7 @@ class ScheduleEntry extends Model
     }
 
     /**
-     * The Bible Slide picture an admin pinned to this entry's rounds, if any.
+     * The Slide Puzzle picture an admin pinned to this entry's rounds, if any.
      */
     public function slidePicture(): BelongsTo
     {

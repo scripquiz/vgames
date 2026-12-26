@@ -136,7 +136,7 @@ it('plays a round with a picture on one 4x4 board', function () {
 
     expect(SlidePuzzleVerifier::stagesFor($round))->toBe(SlidePuzzleVerifier::SINGLE_STAGE)
         ->and($result->verified)->toBeTrue()
-        ->and($score)->toBeGreaterThan(800)->toBeLessThanOrEqual(1200 + 100 + 2 * 300);
+        ->and($score)->toBeGreaterThan(800)->toBeLessThanOrEqual(1200 + 100 + SlidePuzzleVerifier::TIME_BONUS_PER_SECOND * 300);
 });
 
 it('flags a move after the single picture is solved', function () {

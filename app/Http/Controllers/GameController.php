@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Game;
 use App\Models\Round;
+use App\Models\SlidePicture;
 use App\Support\PlayAttempts;
 use App\Support\PracticeSeed;
 use Carbon\CarbonImmutable;
@@ -65,6 +66,9 @@ class GameController extends Controller
             'leaderboardRound' => $this->visibleRound($game, $now),
             // Unranked play only: a Live attempt gets the round's seed from /start.
             'practiceSeed' => PracticeSeed::for($game, $now),
+            'gameConfig' => $game->slug === 'slide-puzzle'
+                ? [...($game->config ?? []), 'pictures' => SlidePicture::practiceList()]
+                : ($game->config ?? []),
         ]);
     }
 

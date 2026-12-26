@@ -3,6 +3,7 @@
 use App\Enums\GamePermission;
 use App\Enums\Role;
 use App\Filament\Resources\Rounds\Pages\ListRounds;
+use App\Games\Verifiers\SlidePuzzleVerifier;
 use App\Games\Verifiers\TamilQuizVerifier;
 use App\Games\Verifiers\WordleVerifier;
 use App\Models\Game;
@@ -13,6 +14,7 @@ use App\Models\Round;
 use App\Models\RoundResult;
 use App\Models\ScheduleEntry;
 use App\Models\Score;
+use App\Models\SlidePicture;
 use App\Services\RoundScheduler;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
@@ -95,6 +97,31 @@ it('does not offer set quiz once a round is played or started', function () {
     Livewire::test(ListRounds::class)
         ->assertTableActionHidden('setQuiz', $played)
         ->assertTableActionHidden('setQuiz', $started);
+});
+
+it('sets the picture on an unplayed upcoming Bible Slide round', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    $game = Game::factory()->create(['slug' => 'slide-puzzle', 'verifier' => SlidePuzzleVerifier::class]);
+    $pictures = SlidePicture::factory()->count(2)->create();
+    $round = Round::factory()->for($game)->upcoming()->create(['puzzle_id' => $pictures[0]->id]);
+
+    Livewire::test(ListRounds::class)
+        ->callTableAction('setPicture', $round, data: ['puzzle_id' => $pictures[1]->id])
+        ->assertHasNoTableActionErrors();
+
+    expect($round->fresh()->puzzle_id)->toBe($pictures[1]->id);
+});
+
+it('does not offer set picture once a round is played or started', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    $game = Game::factory()->create(['slug' => 'slide-puzzle', 'verifier' => SlidePuzzleVerifier::class]);
+    $played = Round::factory()->for($game)->upcoming()->create();
+    playSessionFor($played);
+    $started = Round::factory()->for($game)->create();
+
+    Livewire::test(ListRounds::class)
+        ->assertTableActionHidden('setPicture', $played)
+        ->assertTableActionHidden('setPicture', $started);
 });
 
 it('shows a super admin the word of a wordle round', function () {

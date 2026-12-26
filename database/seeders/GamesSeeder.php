@@ -155,7 +155,7 @@ class GamesSeeder extends Seeder
             ],
             'slide-puzzle' => [
                 'name' => 'Bible Slide',
-                'description' => 'Slide the tiles to rebuild three Bible pictures, from Noah\'s Ark to the calmed storm, against one clock. Fewer moves score more, and each finished picture reveals its verse.',
+                'description' => 'Slide the tiles to rebuild a Bible picture against the clock. Fewer moves score more, and the finished picture reveals its verse.',
                 'active' => true,
                 'sort_direction' => SortDirection::Desc,
                 'score_rule' => ScoreRule::Best,

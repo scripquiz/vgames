@@ -9,6 +9,7 @@ use App\Models\Quiz;
 use App\Models\QuizQuestion;
 use App\Models\Round;
 use App\Models\Score;
+use App\Models\SlidePicture;
 use App\Support\PlayAttempts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -72,10 +73,27 @@ class PlayController extends Controller
             'puzzle_id' => $round->puzzle_id,
             'layout_seed' => $session->seed,
             'mode' => 'ranked',
-            'config' => $game->config ?? (object) [],
+            'config' => $this->liveConfig($game, $round),
             'ends_at' => $round->ends_at->toIso8601String(),
             'attempts_left' => PlayAttempts::left($round, $game, $user),
         ], 201);
+    }
+
+    /**
+     * The game's config for a Live attempt. Bible Slide adds the round's picture
+     * (null for older rounds or a deleted picture: the game uses a built-in one).
+     *
+     * @return array<string, mixed>|object
+     */
+    private function liveConfig(Game $game, Round $round): array|object
+    {
+        if ($game->slug !== 'slide-puzzle') {
+            return $game->config ?? (object) [];
+        }
+
+        $picture = $round->puzzle_id === null ? null : SlidePicture::query()->find($round->puzzle_id);
+
+        return [...($game->config ?? []), 'picture' => $picture?->toGameArray()];
     }
 
     /**

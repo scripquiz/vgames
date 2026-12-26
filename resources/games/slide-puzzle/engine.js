@@ -10,7 +10,14 @@ export const SIZES = {
     '5x5': { cols: 5, rows: 5, band: [36, 46] },
 };
 
-export const STAGES = [
+/** Sizes a player can pick in practice. */
+export const PRACTICE_SIZES = ['3x3', '4x4', '5x5'];
+
+/** The live board of a round with a picture: one 4x4 board. */
+export const LIVE_STAGES = [{ scene: null, cols: 4, rows: 4, base: 800, bonus: 400 }];
+
+/** The three live boards of a round from before pictures, in order. */
+export const LEGACY_STAGES = [
     { scene: 'noah', cols: 3, rows: 3, base: 300, bonus: 150 },
     { scene: 'david', cols: 3, rows: 4, base: 500, bonus: 250 },
     { scene: 'storm', cols: 4, rows: 4, base: 800, bonus: 400 },
@@ -138,11 +145,12 @@ export function goldenTile(tiles, seed) {
 }
 
 /**
- * One live run: three boards under one clock. All times are play-clock
+ * One live run: its boards under one clock. All times are play-clock
  * milliseconds (the clock pauses while a verse is shown).
  */
-export function createRun(seed, limitMs) {
+export function createRun(seed, limitMs, stages = LEGACY_STAGES) {
     const run = {
+        stages,
         stage: 0,
         tiles: [],
         start: [],
@@ -159,7 +167,7 @@ export function createRun(seed, limitMs) {
     };
 
     function deal(stage, at) {
-        const { cols, rows } = STAGES[stage];
+        const { cols, rows } = stages[stage];
         run.stage = stage;
         run.tiles = scramble(cols, rows, `${seed}:stage${stage + 1}`).tiles;
         run.start = run.tiles.slice();
@@ -175,7 +183,7 @@ export function createRun(seed, limitMs) {
         if (run.done) {
             return null;
         }
-        const stage = STAGES[run.stage];
+        const stage = stages[run.stage];
         const steps = slide(run.tiles, stage.cols, i);
         if (!steps) {
             return null;
@@ -193,7 +201,7 @@ export function createRun(seed, limitMs) {
         const solved = isSolved(run.tiles);
         if (solved) {
             run.boardScores.push(boardPoints(stage, run.stageMoves, run.par));
-            run.done = run.boardScores.length === STAGES.length;
+            run.done = run.boardScores.length === stages.length;
         }
 
         return { steps, golden, solved };

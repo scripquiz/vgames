@@ -18,7 +18,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * its date; a once entry with no game means "no game that day".
  */
 #[Fillable([
-    'game_id', 'cadence', 'start_date', 'start_time', 'duration_minutes', 'weekdays',
+    'game_id', 'slide_picture_id', 'cadence', 'start_date', 'start_time', 'duration_minutes', 'weekdays',
     'month_day', 'month_nth', 'month_weekday', 'recurring', 'occurrences', 'end_date',
     'active', 'note', 'priority',
 ])]
@@ -63,6 +63,7 @@ class ScheduleEntry extends Model
     protected function casts(): array
     {
         return [
+            'slide_picture_id' => 'integer',
             'start_date' => 'date:Y-m-d',
             'end_date' => 'date:Y-m-d',
             'weekdays' => 'array',
@@ -80,6 +81,14 @@ class ScheduleEntry extends Model
     public function game(): BelongsTo
     {
         return $this->belongsTo(Game::class);
+    }
+
+    /**
+     * The Bible Slide picture an admin pinned to this entry's rounds, if any.
+     */
+    public function slidePicture(): BelongsTo
+    {
+        return $this->belongsTo(SlidePicture::class);
     }
 
     /**

@@ -4,6 +4,7 @@ use App\Models\Game;
 use App\Models\PlaySession;
 use App\Models\Round;
 use App\Models\Score;
+use App\Models\SlidePicture;
 use App\Models\User;
 use Illuminate\Testing\TestResponse;
 
@@ -201,4 +202,15 @@ it('rejects an oversized payload', function () {
         'duration_ms' => 1000,
         'moves' => array_fill(0, 50, 'up'),
     ])->assertStatus(413);
+});
+
+it('sends the round picture with a Bible Slide attempt', function () {
+    $picture = SlidePicture::factory()->create(['title' => 'Noah']);
+    $game = Game::factory()->create(['slug' => 'slide-puzzle']);
+    Round::factory()->for($game)->create(['puzzle_id' => $picture->id]);
+    $this->actingAs(User::factory()->approved()->create());
+
+    startPlay($game)->assertCreated()
+        ->assertJsonPath('config.picture.id', $picture->id)
+        ->assertJsonPath('config.picture.title', 'Noah');
 });

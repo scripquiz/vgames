@@ -45,9 +45,12 @@ class RoundScheduler
                     $round = $existing->first(fn (Round $r) => ! isset($kept[$r->id]) && $r->game_id === $plan['game_id'] && $r->starts_at->equalTo($plan['starts_at']))
                         ?? $existing->first(fn (Round $r) => ! isset($kept[$r->id]) && $r->game_id === $plan['game_id'] && $this->isMutable($r) && ! $this->planMatchesAny($plans, $r));
 
+                    $preferred = $plan['preferred_puzzle_id'];
+                    unset($plan['preferred_puzzle_id']);
+
                     if ($round === null) {
                         Round::query()->create($plan + [
-                            'puzzle_id' => $this->puzzleIdFor($plan['game_id']),
+                            'puzzle_id' => $this->puzzleIdFor($plan['game_id'], null, $preferred),
                             'play_date' => $date->toDateString(),
                             'seed' => bin2hex(random_bytes(8)),
                         ]);
@@ -61,7 +64,7 @@ class RoundScheduler
                         continue;
                     }
 
-                    $round->fill($plan + ['puzzle_id' => $this->puzzleIdFor($plan['game_id'], $round)]);
+                    $round->fill($plan + ['puzzle_id' => $this->puzzleIdFor($plan['game_id'], $round, $preferred)]);
                     if ($round->isDirty()) {
                         $round->save();
                         $stats['updated']++;
@@ -87,7 +90,7 @@ class RoundScheduler
      * overlap freely; only a once entry with no game means no game that day.
      *
      * @param  Collection<int, ScheduleEntry>  $entries  active entries only
-     * @return list<array{game_id: int, starts_at: CarbonImmutable, ends_at: CarbonImmutable}>
+     * @return list<array{game_id: int, starts_at: CarbonImmutable, ends_at: CarbonImmutable, preferred_puzzle_id: ?int}>
      */
     public function plansFor(CarbonImmutable $date, Collection $entries): array
     {
@@ -109,6 +112,7 @@ class RoundScheduler
                 'game_id' => $game->id,
                 'starts_at' => $starts,
                 'ends_at' => $starts->addMinutes($entry->duration_minutes ?: 1440),
+                'preferred_puzzle_id' => $game->slug === 'slide-puzzle' ? $entry->slide_picture_id : null,
             ];
         }
 
@@ -136,14 +140,19 @@ class RoundScheduler
 
     /**
      * The puzzle for a round of this game: the one it already has if that still
-     * fits, otherwise a new pick. Null for games without a puzzle list.
+     * fits, otherwise a new pick. A puzzle pinned on the schedule entry wins
+     * while it is still live. Null for games without a puzzle list.
      */
-    private function puzzleIdFor(int $gameId, ?Round $round = null): ?int
+    private function puzzleIdFor(int $gameId, ?Round $round = null, ?int $preferred = null): ?int
     {
         $ids = Game::query()->find($gameId)?->verifierInstance()?->livePuzzleIds() ?? [];
 
         if ($ids === []) {
             return null;
+        }
+
+        if ($preferred !== null && in_array($preferred, $ids, true)) {
+            return $preferred;
         }
 
         if ($round && $round->game_id === $gameId && in_array($round->puzzle_id, $ids, true)) {

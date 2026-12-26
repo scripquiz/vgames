@@ -1,11 +1,13 @@
 <?php
 
+use App\Games\Verifiers\SlidePuzzleVerifier;
 use App\Games\Verifiers\WordleVerifier;
 use App\Games\Verifiers\WordSearchVerifier;
 use App\Models\Game;
 use App\Models\PlaySession;
 use App\Models\Round;
 use App\Models\ScheduleEntry;
+use App\Models\SlidePicture;
 use App\Services\RoundScheduler;
 use Carbon\CarbonImmutable;
 
@@ -257,4 +259,24 @@ it('sets no puzzle for a game without a puzzle list', function () {
     app(RoundScheduler::class)->generate(scheduleNow(), 1);
 
     expect(pickedPuzzles())->toBe([null, null]);
+});
+
+it('gives Bible Slide rounds active pictures without repeats', function () {
+    $pictures = SlidePicture::factory()->count(3)->create()->pluck('id')->all();
+    SlidePicture::factory()->inactive()->create();
+    slotEveryDay(Game::factory()->create(['slug' => 'slide-puzzle', 'verifier' => SlidePuzzleVerifier::class]));
+
+    app(RoundScheduler::class)->generate(scheduleNow(), 2);
+
+    expect(pickedPuzzles())->toEqualCanonicalizing($pictures);
+});
+
+it('uses the picture chosen on the schedule entry', function () {
+    $pictures = SlidePicture::factory()->count(3)->create();
+    $game = Game::factory()->create(['slug' => 'slide-puzzle', 'verifier' => SlidePuzzleVerifier::class]);
+    slotEveryDay($game)->update(['slide_picture_id' => $pictures[1]->id]);
+
+    app(RoundScheduler::class)->generate(scheduleNow(), 2);
+
+    expect(pickedPuzzles())->toBe(array_fill(0, 3, $pictures[1]->id));
 });

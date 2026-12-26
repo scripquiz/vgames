@@ -10,6 +10,7 @@ use App\Filament\Support\GameScope;
 use App\Games\Verifiers\WordleVerifier;
 use App\Models\Quiz;
 use App\Models\Round;
+use App\Models\SlidePicture;
 use App\Services\LeaderboardManager;
 use App\Services\RoundDeleter;
 use App\Services\RoundRanker;
@@ -122,6 +123,13 @@ class RoundResource extends Resource
                         ? Quiz::query()->whereKey($record->puzzle_id)->value('title')
                         : null)
                     ->placeholder('—'),
+                TextColumn::make('picture')
+                    ->label('Picture')
+                    ->state(fn (Round $record): ?string => $record->game?->slug === 'slide-puzzle' && $record->puzzle_id !== null
+                        ? SlidePicture::query()->whereKey($record->puzzle_id)->value('title')
+                        : null)
+                    ->placeholder('—')
+                    ->toggleable(),
                 TextColumn::make('word')
                     ->label('Word')
                     ->state(fn (Round $record): ?string => $record->game?->slug === 'wordle' && auth()->user()?->can('viewWord', $record)
@@ -222,6 +230,26 @@ class RoundResource extends Resource
                     ->action(function (Round $record, array $data): void {
                         $record->update(['puzzle_id' => (int) $data['puzzle_id']]);
                         Notification::make()->success()->title('Quiz set for this round')->send();
+                    }),
+                Action::make('setPicture')
+                    ->label('Set picture')
+                    ->icon(Heroicon::OutlinedPhoto)
+                    ->color('gray')
+                    ->modalDescription('Choose the Bible Slide picture for this round. Only active pictures are listed.')
+                    ->fillForm(fn (Round $record): array => ['puzzle_id' => $record->puzzle_id])
+                    ->schema([
+                        Select::make('puzzle_id')
+                            ->label('Picture')
+                            ->options(fn (): array => SlidePicture::query()->where('active', true)->orderBy('title')->pluck('title', 'id')->all())
+                            ->required(),
+                    ])
+                    ->visible(fn (Round $record): bool => $record->game?->slug === 'slide-puzzle'
+                        && $record->starts_at->isFuture()
+                        && ! $record->playSessions()->exists()
+                        && (bool) auth()->user()?->can('setPicture', $record))
+                    ->action(function (Round $record, array $data): void {
+                        $record->update(['puzzle_id' => (int) $data['puzzle_id']]);
+                        Notification::make()->success()->title('Picture set for this round')->send();
                     }),
                 Action::make('setWord')
                     ->label('Change word')

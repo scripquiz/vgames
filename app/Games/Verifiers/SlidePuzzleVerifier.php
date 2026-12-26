@@ -5,17 +5,28 @@ namespace App\Games\Verifiers;
 use App\Games\Contracts\Verifier;
 use App\Games\VerificationResult;
 use App\Models\Round;
+use App\Models\SlidePicture;
 
 /**
- * Replays a Bible Slide run: rebuilds the three boards from the round's seed, applies the recorded
+ * Replays a Bible Slide run: rebuilds the boards from the round's seed, applies the recorded
  * moves and recomputes the score. Mirrors engine.js, so change both together.
+ *
+ * A round with a picture (puzzle_id) is one 4x4 board. Older rounds without one
+ * were three boards and still replay that way.
  *
  * A solver bot that plays at human speed cannot be told apart from a person.
  */
 class SlidePuzzleVerifier implements Verifier
 {
     /**
-     * The three live boards, in order.
+     * The live board of a round with a picture.
+     */
+    public const SINGLE_STAGE = [
+        ['cols' => 4, 'rows' => 4, 'base' => 800, 'bonus' => 400],
+    ];
+
+    /**
+     * The three live boards of a round from before pictures, in order.
      */
     public const STAGES = [
         ['cols' => 3, 'rows' => 3, 'base' => 300, 'bonus' => 150],
@@ -28,6 +39,7 @@ class SlidePuzzleVerifier implements Verifier
         '3x3' => [10, 14],
         '3x4' => [14, 18],
         '4x4' => [20, 26],
+        '5x5' => [36, 46],
     ];
 
     public const PAR_FACTOR = 3;
@@ -89,9 +101,10 @@ class SlidePuzzleVerifier implements Verifier
             return VerificationResult::flag('Too many moves.');
         }
 
+        $stages = self::stagesFor($round);
         $seed = (string) $round->seed;
         $stage = 0;
-        $board = $this->deal($seed, $stage);
+        $board = $this->deal($seed, $stage, $stages);
         $boards = 0;
         $goldenCount = 0;
         $peeks = 0;
@@ -126,7 +139,7 @@ class SlidePuzzleVerifier implements Verifier
             }
             $lastSlideAt = $t;
 
-            $cols = self::STAGES[$stage]['cols'];
+            $cols = $stages[$stage]['cols'];
             $steps = is_int($i) ? $this->slide($board['tiles'], $cols, $i) : 0;
             if ($steps === 0) {
                 return VerificationResult::flag("{$label} is not a legal slide.");
@@ -149,15 +162,15 @@ class SlidePuzzleVerifier implements Verifier
                 return VerificationResult::flag("Picture solved with {$board['slides']} slides in {$took}ms, implausibly fast.");
             }
 
-            $boards += self::boardPoints(self::STAGES[$stage], $board['moves'], $board['par']);
+            $boards += self::boardPoints($stages[$stage], $board['moves'], $board['par']);
 
-            if ($stage === count(self::STAGES) - 1) {
+            if ($stage === count($stages) - 1) {
                 $solvedAll = true;
 
                 continue;
             }
 
-            $board = $this->deal($seed, ++$stage, $t);
+            $board = $this->deal($seed, ++$stage, $stages, $t);
             $lastSlideAt = null;
         }
 
@@ -188,22 +201,35 @@ class SlidePuzzleVerifier implements Verifier
     }
 
     /**
+     * The active pictures, so each round gets one and none repeats until all are used.
+     *
      * @return list<int>
      */
     public function livePuzzleIds(): array
     {
-        return [];
+        return SlidePicture::activeIds();
     }
 
     /**
-     * The starting tiles of a live board (stage 0-2) and the gap's path while shuffling.
+     * The boards a round is played on: one 4x4 when it has a picture, else the old three.
+     *
+     * @return list<array{cols: int, rows: int, base: int, bonus: int}>
+     */
+    public static function stagesFor(Round $round): array
+    {
+        return $round->puzzle_id === null ? self::STAGES : self::SINGLE_STAGE;
+    }
+
+    /**
+     * The starting tiles of a live board and the gap's path while shuffling.
      * Mirrors scramble() in engine.js.
      *
+     * @param  list<array{cols: int, rows: int, base: int, bonus: int}>|null  $stages  defaults to the old three boards
      * @return array{tiles: list<int>, walk: list<int>}
      */
-    public function board(string $seed, int $stage): array
+    public function board(string $seed, int $stage, ?array $stages = null): array
     {
-        ['cols' => $cols, 'rows' => $rows] = self::STAGES[$stage];
+        ['cols' => $cols, 'rows' => $rows] = ($stages ?? self::STAGES)[$stage];
         [$low, $high] = self::BANDS["{$cols}x{$rows}"];
 
         $this->seedRng($seed.':stage'.($stage + 1));
@@ -264,16 +290,17 @@ class SlidePuzzleVerifier implements Verifier
     }
 
     /**
+     * @param  list<array{cols: int, rows: int, base: int, bonus: int}>  $stages
      * @return array{tiles: list<int>, start: list<int>, par: int, golden: ?int, goldenPaid: bool, moves: int, slides: int, startedAt: int}
      */
-    private function deal(string $seed, int $stage, int $startedAt = 0): array
+    private function deal(string $seed, int $stage, array $stages, int $startedAt = 0): array
     {
-        $tiles = $this->board($seed, $stage)['tiles'];
+        $tiles = $this->board($seed, $stage, $stages)['tiles'];
 
         return [
             'tiles' => $tiles,
             'start' => $tiles,
-            'par' => self::par($this->distance($tiles, self::STAGES[$stage]['cols'])),
+            'par' => self::par($this->distance($tiles, $stages[$stage]['cols'])),
             'golden' => $this->goldenTile($tiles, $seed.':gold'.($stage + 1)),
             'goldenPaid' => false,
             'moves' => 0,

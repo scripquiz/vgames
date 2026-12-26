@@ -3,7 +3,7 @@ import { soundIcon } from '../icons.js';
 import foundSound from '../name-search/sounds/found.mp3';
 import finishSound from '../name-search/sounds/finish.mp3';
 import { createBoard } from './board.js';
-import { MAX_MOVES, SCORING, SIZES, STAGES, createRun, isSolved, parFor, scramble, slide } from './engine.js';
+import { LEGACY_STAGES, LIVE_STAGES, MAX_MOVES, PRACTICE_SIZES, SCORING, SIZES, createRun, isSolved, scramble, slide } from './engine.js';
 import './slide-puzzle.css';
 
 const pictures = import.meta.glob('./sets/*/picture.svg', { eager: true, query: '?url', import: 'default' });
@@ -16,6 +16,18 @@ const SCENES = Object.fromEntries(
     }),
 );
 
+/** A picture from the server, shaped like a built-in scene. */
+const fromPicture = (picture) => ({
+    title: picture.title,
+    reference: picture.reference,
+    verseEn: picture.verse_en,
+    referenceTa: picture.reference_ta,
+    verseTa: picture.verse_ta,
+    image: picture.image,
+});
+
+const FALLBACK_SCENE = 'storm';
+
 const MUTE_KEY = 'vgames.slide-puzzle.muted';
 const PREFS_KEY = 'vgames.slide-puzzle.practice';
 const CLEAN_MS = 1200;
@@ -24,9 +36,10 @@ const MIN_GAP_MS = 60;
 
 export const rules = [
     'Slide the tiles to rebuild each Bible picture. Tap any tile in line with the gap, swipe, or use the arrow keys.',
-    'Three boards, one clock: 3×3, then 3×4, then 4×4. Finish a board to see its verse; the clock waits while you read.',
-    'Each finished board scores its points plus a bonus for using few moves. Finish all three for 2 points per second left.',
-    'Get the golden tile home within 30 seconds of a board starting for 100 extra points.',
+    'One Bible picture on a 4×4 board, against the clock. Finish it to see its verse.',
+    'A finished board scores its points plus a move bonus, and 2 points per second left on the clock. Fewer moves earn a bigger bonus.',
+    'Out of time? Each tile you moved home still scores 10 points.',
+    'Get the golden tile home within 30 seconds of the start for 100 extra points.',
     'Hold Peek to see the full picture. The first peek is free, then each costs 25 points.',
 ];
 
@@ -228,11 +241,16 @@ function peekButton(s, full, canPeek, onPeek) {
     return { button, hide };
 }
 
-/* Live: three boards under one clock */
+/* Live: one picture board (older rounds: three boards) under one clock */
 
 function live(s) {
     const limitMs = (Number(s.ctx.config?.time_limit) || 300) * 1000;
-    const run = createRun(String(s.ctx.seed), limitMs);
+    // Rounds from before pictures have no puzzle id and keep their three boards.
+    const legacy = !s.ctx.puzzleId;
+    const stages = legacy ? LEGACY_STAGES : LIVE_STAGES;
+    const picture = s.ctx.config?.picture ? fromPicture(s.ctx.config.picture) : SCENES[FALLBACK_SCENE];
+    const sceneOf = (index) => (legacy ? SCENES[stages[index].scene] : picture);
+    const run = createRun(String(s.ctx.seed), limitMs, stages);
     const moves = [];
     const startedAt = performance.now();
     let pausedTotal = 0;
@@ -288,14 +306,15 @@ function live(s) {
     }
 
     function paintStatus() {
-        count.textContent = `${run.stage + 1}/${STAGES.length}`;
-        movesLabel.textContent = `Moves ${run.stageMoves} · Par ${run.par}`;
+        count.textContent = stages.length > 1 ? `${run.stage + 1}/${stages.length}` : '';
+        movesLabel.textContent = `Moves ${run.stageMoves}`;
     }
 
     function deal() {
-        const stage = STAGES[run.stage];
-        full.src = SCENES[stage.scene].image;
-        board.set({ ...stage, tiles: run.tiles, golden: run.golden, image: SCENES[stage.scene].image });
+        const stage = stages[run.stage];
+        const scene = sceneOf(run.stage);
+        full.src = scene.image;
+        board.set({ ...stage, tiles: run.tiles, golden: run.golden, image: scene.image });
         paintStatus();
         paintNote();
         paintPeek();
@@ -345,7 +364,7 @@ function live(s) {
 
         play(s, 'found');
         pausedAt = performance.now();
-        const scene = SCENES[STAGES[run.stage].scene];
+        const scene = sceneOf(run.stage);
         const points = run.boardScores[run.stage];
 
         s.later(() => {
@@ -399,7 +418,7 @@ function live(s) {
         const points = h('p', 'message__points', score.total.toLocaleString());
         const breakdown = h('dl', 'sp-breakdown');
         [
-            [`Pictures finished (${run.boardScores.length}/${STAGES.length})`, score.boards],
+            [stages.length > 1 ? `Pictures finished (${run.boardScores.length}/${stages.length})` : 'Picture finished', score.boards],
             ['Tiles brought home', score.unfinished],
             ['Golden tile', score.golden],
             ['Time bonus', score.timeBonus],
@@ -411,7 +430,7 @@ function live(s) {
         });
         message.append(close, title, points, breakdown);
         if (!timedOut) {
-            message.appendChild(verseBlock(SCENES[STAGES[run.stage].scene]));
+            message.appendChild(verseBlock(sceneOf(run.stage)));
         }
         const result = h('div');
         result.dataset.resultSlot = '';
@@ -459,14 +478,17 @@ function live(s) {
 
 function practice(s) {
     const prefs = readPrefs();
-    let size = SIZES[prefs.size] ? prefs.size : '3x3';
-    let sceneId = SCENES[prefs.scene] ? prefs.scene : STAGES[0].scene;
+    const scenes = {
+        ...Object.fromEntries((s.ctx.config?.pictures ?? []).map((picture) => [`pic-${picture.id}`, fromPicture(picture)])),
+        ...SCENES,
+    };
+    let size = PRACTICE_SIZES.includes(prefs.size) ? prefs.size : '3x3';
+    let sceneId = scenes[prefs.scene] ? prefs.scene : Object.keys(scenes)[0];
     let tiles = [];
-    let par = 0;
     let moves = 0;
     let startedAt = 0;
     let done = false;
-    // The first board follows the page's seed; "New puzzle" draws fresh ones.
+    // The first board follows the page's seed; "Shuffle" draws fresh ones.
     let seed = String(s.ctx.seed || randomSeed());
 
     const playing = () => !done;
@@ -481,16 +503,16 @@ function practice(s) {
     };
 
     const settings = h('div', 'sp-settings');
-    const sizes = picker('Size', Object.keys(SIZES).map((key) => [key, key.replace('x', '×')]), size);
-    const scenes = picker('Picture', Object.entries(SCENES).map(([key, scene]) => [key, scene.title]), sceneId);
+    const sizes = picker('Size', PRACTICE_SIZES.map((key) => [key, key.replace('x', '×')]), size);
+    const scenePicker = picker('Picture', Object.entries(scenes).map(([key, scene]) => [key, scene.title]), sceneId);
     const numbersWrap = h('label', 'sp-check');
     const numbers = document.createElement('input');
     numbers.type = 'checkbox';
     numbers.checked = Boolean(prefs.numbers);
     numbersWrap.append(numbers, ' Show numbers');
-    const fresh = h('button', 'sp-button', 'New puzzle');
+    const fresh = h('button', 'sp-button', 'Shuffle');
     fresh.type = 'button';
-    settings.append(sizes.wrap, scenes.wrap, numbersWrap, fresh);
+    settings.append(sizes.wrap, scenePicker.wrap, numbersWrap, fresh);
 
     const bar = h('div', 'sp-bar');
     const count = h('div', 'sp-count');
@@ -507,14 +529,13 @@ function practice(s) {
     s.root.append(settings, bar, wrap, controls, result);
 
     const save = () => localStorage.setItem(PREFS_KEY, JSON.stringify({ size, scene: sceneId, numbers: numbers.checked }));
-    const paintMoves = () => (count.textContent = `Moves ${moves} · Par ${par}`);
+    const paintMoves = () => (count.textContent = `Moves ${moves}`);
 
     function deal() {
         const { cols, rows } = SIZES[size];
-        const scene = SCENES[sceneId];
+        const scene = scenes[sceneId];
         // Portrait sizes crop the picture with object-fit, so any scene fits any size.
         tiles = scramble(cols, rows, `practice:${seed}`).tiles;
-        par = parFor(tiles, cols);
         moves = 0;
         done = false;
         startedAt = performance.now();
@@ -553,7 +574,7 @@ function practice(s) {
         buzz(s, [40, 60, 40]);
 
         const durationMs = Math.round(performance.now() - startedAt);
-        const scene = SCENES[sceneId];
+        const scene = scenes[sceneId];
         const panel = h('div', 'sp-panel');
         panel.append(
             h('p', 'sp-panel__title', `${scene.title} solved in ${moves} moves`),
@@ -573,12 +594,12 @@ function practice(s) {
 
     const change = () => {
         size = sizes.select.value;
-        sceneId = scenes.select.value;
+        sceneId = scenePicker.select.value;
         save();
         deal();
     };
     s.on(sizes.select, 'change', change);
-    s.on(scenes.select, 'change', change);
+    s.on(scenePicker.select, 'change', change);
     s.on(numbers, 'change', () => {
         board.numbers(numbers.checked);
         save();

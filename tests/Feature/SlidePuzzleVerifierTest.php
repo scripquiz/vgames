@@ -3,6 +3,7 @@
 use App\Games\Verifiers\SlidePuzzleVerifier;
 use App\Models\Game;
 use App\Models\Round;
+use App\Models\SlidePicture;
 use Database\Seeders\GamesSeeder;
 
 function slideRound(string $seed = 'slide-seed'): Round
@@ -17,13 +18,13 @@ function slideRound(string $seed = 'slide-seed'): Round
  *
  * @return list<array{t: int, i: int}>
  */
-function slideSolution(string $seed, int $stages = 3, int $gapMs = 400): array
+function slideSolution(string $seed, int $stages = 3, int $gapMs = 400, ?array $boards = null): array
 {
     $verifier = new SlidePuzzleVerifier;
     $moves = [];
     $t = 0;
     for ($stage = 0; $stage < $stages; $stage++) {
-        foreach (array_slice(array_reverse($verifier->board($seed, $stage)['walk']), 1) as $i) {
+        foreach (array_slice(array_reverse($verifier->board($seed, $stage, $boards)['walk']), 1) as $i) {
             $moves[] = ['t' => $t += $gapMs, 'i' => $i];
         }
     }
@@ -98,6 +99,50 @@ it('flags a submission that arrives long after the clock and the verse pauses', 
     $result = (new SlidePuzzleVerifier)->verify(slideRound(), 0, 1000, [], null, 340_000);
 
     expect($result->verified)->toBeFalse()->and($result->reason)->toContain('past the time limit');
+});
+
+function pictureRound(string $seed = 'slide-seed'): Round
+{
+    $round = slideRound($seed);
+    $round->update(['puzzle_id' => SlidePicture::factory()->create()->id]);
+
+    return $round;
+}
+
+it('plays a round with a picture on one 4x4 board', function () {
+    $round = pictureRound();
+    $moves = slideSolution('slide-seed', 1, boards: SlidePuzzleVerifier::SINGLE_STAGE);
+    $score = slideMaximum($round, $moves);
+
+    $result = (new SlidePuzzleVerifier)->verify($round, $score, $moves[array_key_last($moves)]['t'], $moves);
+
+    expect(SlidePuzzleVerifier::stagesFor($round))->toBe(SlidePuzzleVerifier::SINGLE_STAGE)
+        ->and($result->verified)->toBeTrue()
+        ->and($score)->toBeGreaterThan(800)->toBeLessThanOrEqual(1200 + 100 + 2 * 300);
+});
+
+it('flags a move after the single picture is solved', function () {
+    $round = pictureRound();
+    $moves = slideSolution('slide-seed', 1, boards: SlidePuzzleVerifier::SINGLE_STAGE);
+    $last = $moves[array_key_last($moves)];
+    $moves[] = ['t' => $last['t'] + 400, 'i' => $last['i']];
+
+    $result = (new SlidePuzzleVerifier)->verify($round, 0, $last['t'] + 400, $moves);
+
+    expect($result->verified)->toBeFalse()->and($result->reason)->toContain('after the last picture');
+});
+
+it('keeps the three boards for an older round without a picture', function () {
+    expect(SlidePuzzleVerifier::stagesFor(slideRound()))->toBe(SlidePuzzleVerifier::STAGES);
+});
+
+it('scrambles a 5x5 practice board that can be solved', function () {
+    $boards = [['cols' => 5, 'rows' => 5, 'base' => 0, 'bonus' => 0]];
+    $board = (new SlidePuzzleVerifier)->board('practice:x', 0, $boards);
+
+    expect($board['tiles'])->toHaveCount(25)
+        ->and($board['tiles'])->not->toBe(range(0, 24))
+        ->and($board['walk'])->not->toBeEmpty();
 });
 
 it('is registered by the seeder', function () {

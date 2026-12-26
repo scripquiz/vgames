@@ -7,7 +7,9 @@ use App\Filament\Resources\ScheduleEntries\Pages\CreateScheduleEntry;
 use App\Filament\Resources\ScheduleEntries\Pages\EditScheduleEntry;
 use App\Filament\Resources\ScheduleEntries\Pages\ListScheduleEntries;
 use App\Filament\Support\GameScope;
+use App\Models\Game;
 use App\Models\ScheduleEntry;
+use App\Models\SlidePicture;
 use App\Services\RoundScheduler;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -70,7 +72,14 @@ class ScheduleEntryResource extends Resource
                     ->options(fn (): array => GameScope::options(GamePermission::Schedule))
                     ->rule(fn (): In => Rule::in(array_keys(GameScope::options(GamePermission::Schedule))))
                     ->required(fn (Get $get): bool => ! $isSpecial($get))
+                    ->live()
                     ->helperText(fn (Get $get): ?string => $isSpecial($get) ? 'Leave empty for "no game" on that date.' : null),
+                Select::make('slide_picture_id')
+                    ->label('Picture')
+                    ->options(fn (): array => SlidePicture::query()->where('active', true)->orderBy('title')->pluck('title', 'id')->all())
+                    ->helperText('Leave empty to rotate pictures automatically.')
+                    ->visible(fn (Get $get): bool => filled($get('game_id'))
+                        && Game::query()->whereKey($get('game_id'))->value('slug') === 'slide-puzzle'),
                 DatePicker::make('start_date')
                     ->label(fn (Get $get): string => $isSpecial($get) ? 'Date' : 'Starts on')
                     ->default(now(config('vgames.site_timezone'))->toDateString())

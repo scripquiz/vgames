@@ -178,7 +178,7 @@
                 data-mode="{{ $mode }}"
                 data-practice="{{ $practiceOpen ? '1' : '0' }}"
                 data-seed="{{ $practiceSeed }}"
-                data-config='@json($game->config ?? [])'
+                data-config='@json($gameConfig)'
                 data-start-url="{{ route('play.start') }}"
                 data-submit-url="{{ route('play.submit') }}"
                 data-questions-url="{{ route('play.questions') }}"

@@ -9,7 +9,7 @@ use App\Models\User;
 /**
  * Rounds are generated from the schedule, never created by hand.
  * "reports" or "entries" lets an admin see a game's rounds; "entries" lets
- * them finalize, recalculate, delete one with its data, or pick its quiz.
+ * them finalize, recalculate, delete one with its data, or pick its quiz or Bible Slide picture.
  * Resetting or hiding leaderboards, and seeing or changing a Wordle round's word,
  * is for Super Admins only (Gate::before).
  */
@@ -62,6 +62,11 @@ class RoundPolicy
     }
 
     public function setQuiz(User $user, Round $round): bool
+    {
+        return $user->canForGame($round->game_id, GamePermission::Entries);
+    }
+
+    public function setPicture(User $user, Round $round): bool
     {
         return $user->canForGame($round->game_id, GamePermission::Entries);
     }

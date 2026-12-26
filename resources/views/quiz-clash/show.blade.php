@@ -416,7 +416,7 @@
             shownKey = key;
             body.replaceChildren();
 
-            if (s.state === 'none') { setStatus('No game right now', 'hourglass'); body.append(el('p', 'No Quiz Clash is scheduled right now. Check back soon.', 'py-6 text-center text-slate-500')); return; }
+            if (s.state === 'none') { setStatus('No game right now', 'hourglass'); body.append(el('p', 'No Quiz Clash is scheduled right now. Check back soon.', 'pt-6 text-center text-slate-500')); const results = el('a', 'See the latest results', 'btn btn-secondary mx-auto mb-6 mt-4 flex w-fit'); results.href = @js(route('leaderboards.show', 'quiz-clash')); body.append(results); return; }
             const twoLines = (first, second, cls) => { const p = el('div', undefined, 'py-4 text-center ' + cls); p.append(el('p', first, 'text-lg'), el('p', second, 'mt-1')); return p; };
             if (s.state === 'waiting') { setStatus(s.session.title, 'hourglass'); body.append(twoLines('Lobby opens 5 minutes early', 'Please stay here', 'text-slate-500')); return; }
             if (s.state === 'lobby') {

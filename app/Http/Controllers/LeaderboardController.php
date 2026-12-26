@@ -6,6 +6,7 @@ use App\Enums\OverallPeriod;
 use App\Models\Game;
 use App\Models\Quiz;
 use App\Models\Round;
+use App\Services\QuizClashEngine;
 use App\Services\RoundRanker;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -16,6 +17,8 @@ use Illuminate\Http\Response;
 /** Leaderboards (PLAN.md §7 step 19): overall standings, past winners, per-game boards. */
 class LeaderboardController extends Controller
 {
+    public function __construct(private QuizClashEngine $quizClash) {}
+
     public function index(Request $request, RoundRanker $ranker): View
     {
         $period = OverallPeriod::tryFrom((string) $request->query('period')) ?? OverallPeriod::Week;
@@ -53,6 +56,14 @@ class LeaderboardController extends Controller
             ->orderBy('name')
             ->get(['id', 'slug', 'name'])
             ->filter(function (Game $game) use ($latestRounds, $ranker, $now): bool {
+                if ($game->slug === 'quiz-clash') {
+                    $session = $this->quizClash->latestResultsSession($now);
+
+                    return $session !== null
+                        && $session->hidden_at === null
+                        && $session->players()->whereNotNull('rank')->exists();
+                }
+
                 $round = $latestRounds->get($game->id);
 
                 return $round?->leaderboardVisible($now) && $ranker->leaderboard($round) !== [];
@@ -72,6 +83,10 @@ class LeaderboardController extends Controller
 
         $now = CarbonImmutable::instance(now())->utc();
 
+        if ($game->slug === 'quiz-clash') {
+            return $this->quizClashBoard($game, $now);
+        }
+
         $round = $game->rounds()
             ->whereNotNull('finalized_at')
             ->where('ends_at', '<=', $now)
@@ -90,6 +105,25 @@ class LeaderboardController extends Controller
             'quiz' => $visible && $game->slug === 'tamil-quiz' && $visible->puzzle_id
                 ? Quiz::query()->with('questions')->find($visible->puzzle_id)
                 : null,
+        ]);
+    }
+
+    /**
+     * Quiz Clash has sessions, not rounds: show every ranked player of the
+     * newest finished game, until the next game starts.
+     */
+    private function quizClashBoard(Game $game, CarbonImmutable $now): View
+    {
+        $session = $this->quizClash->latestResultsSession($now);
+        $hidden = $session?->hidden_at !== null;
+        $current = $this->quizClash->currentSession($now);
+
+        return view('leaderboards.quiz-clash', [
+            'game' => $game,
+            'session' => $session,
+            'hidden' => $hidden,
+            'rows' => $session !== null && ! $hidden ? $this->quizClash->rankedRows($session) : [],
+            'playable' => $current !== null && $current->endsAt()->greaterThan($now),
         ]);
     }
 }

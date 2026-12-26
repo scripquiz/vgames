@@ -42,6 +42,55 @@ class QuizClashEngine
             ?? $candidates->first();
     }
 
+    /**
+     * The newest finished game, whose results stay up until the next game
+     * starts. Hidden games are returned too: callers decide what to show.
+     */
+    public function latestResultsSession(?CarbonInterface $now = null): ?QuizClashSession
+    {
+        $now ??= now();
+
+        $session = QuizClashSession::query()
+            ->where('status', QuizClashStatus::Finished)
+            ->orderByDesc('starts_at')
+            ->first();
+
+        if ($session === null) {
+            return null;
+        }
+
+        $nextHasStarted = QuizClashSession::query()
+            ->where('status', '!=', QuizClashStatus::Cancelled)
+            ->where('starts_at', '>', $session->starts_at)
+            ->where('starts_at', '<=', $now)
+            ->exists();
+
+        return $nextHasStarted ? null : $session;
+    }
+
+    /**
+     * The ranked players of a game, best first.
+     *
+     * @return list<array{rank: int, name: string, score: int, total_ms: int}>
+     */
+    public function rankedRows(QuizClashSession $session, ?int $limit = null): array
+    {
+        return $session->players()
+            ->with('user:id,leaderboard_name')
+            ->whereNotNull('rank')
+            ->orderBy('rank')
+            ->when($limit !== null, fn ($query) => $query->limit($limit))
+            ->get()
+            ->map(fn (QuizClashPlayer $player): array => [
+                'rank' => (int) $player->rank,
+                'name' => (string) ($player->user?->leaderboard_name ?? 'Player'),
+                'score' => (int) $player->score,
+                'total_ms' => (int) $player->total_ms,
+            ])
+            ->values()
+            ->all();
+    }
+
     public function playerFor(QuizClashSession $session, User $user): ?QuizClashPlayer
     {
         return QuizClashPlayer::query()

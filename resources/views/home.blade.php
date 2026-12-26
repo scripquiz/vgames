@@ -101,7 +101,7 @@
         if ($quizClashBoard) {
             $resultBoards->push([
                 'finishedAt' => $quizClashBoard['session']->endsAt(),
-                'url' => route('quiz-clash.show'),
+                'url' => route('leaderboards.show', 'quiz-clash'),
                 'title' => 'Quiz Clash',
                 'subtitle' => $quizClashBoard['session']->title.' · '.\App\Support\Format::local($quizClashBoard['session']->starts_at),
                 'rows' => $quizClashBoard['rows'],

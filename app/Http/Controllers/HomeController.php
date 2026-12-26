@@ -2,10 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\QuizClashStatus;
 use App\Models\Game;
 use App\Models\Quiz;
-use App\Models\QuizClashPlayer;
 use App\Models\QuizClashSession;
 use App\Models\Round;
 use App\Services\QuizClashEngine;
@@ -164,7 +162,7 @@ class HomeController extends Controller
     /**
      * The newest finished Quiz Clash and its top 5, kept until the next session starts.
      *
-     * @return array{session: QuizClashSession, rows: list<array{rank: int, name: string, score: int}>}|null
+     * @return array{session: QuizClashSession, rows: list<array{rank: int, name: string, score: int, total_ms: int}>}|null
      */
     private function latestQuizClashBoard(CarbonImmutable $now): ?array
     {
@@ -172,37 +170,14 @@ class HomeController extends Controller
             return null;
         }
 
-        $session = QuizClashSession::query()
-            ->where('status', QuizClashStatus::Finished)
-            ->orderByDesc('starts_at')
-            ->first();
+        $engine = app(QuizClashEngine::class);
+        $session = $engine->latestResultsSession($now);
 
         if ($session === null || $session->hidden_at !== null) {
             return null;
         }
 
-        $nextHasStarted = QuizClashSession::query()
-            ->where('status', '!=', QuizClashStatus::Cancelled)
-            ->where('starts_at', '>', $session->starts_at)
-            ->where('starts_at', '<=', $now)
-            ->exists();
-
-        if ($nextHasStarted) {
-            return null;
-        }
-
-        $rows = $session->players()
-            ->with('user:id,leaderboard_name')
-            ->whereNotNull('rank')
-            ->orderBy('rank')
-            ->limit(5)
-            ->get()
-            ->map(fn (QuizClashPlayer $player): array => [
-                'rank' => (int) $player->rank,
-                'name' => (string) ($player->user?->leaderboard_name ?? 'Player'),
-                'score' => (int) $player->score,
-            ])
-            ->all();
+        $rows = $engine->rankedRows($session, 5);
 
         return $rows === [] ? null : ['session' => $session, 'rows' => $rows];
     }

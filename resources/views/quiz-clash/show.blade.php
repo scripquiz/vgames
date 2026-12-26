@@ -365,8 +365,10 @@
                 wrap.append(row);
             });
             if (me && !(rows || []).some(r => r.rank === me.rank)) {
+                const last = (rows || []).length ? rows[rows.length - 1].rank : 0;
+                if (me.rank > last + 1) wrap.append(el('div', '⋯', 'text-center text-lg font-extrabold leading-none text-slate-400'));
                 const row = el('div', undefined, 'flex items-center gap-3 rounded-xl border border-indigo-400 bg-indigo-50 px-3 py-2 ring-1 ring-indigo-300');
-                row.append(medal(me.rank > 3 ? me.rank : 4), el('span', 'You', 'flex-1 text-base font-semibold text-slate-800'), el('span', String(me.score), 'font-display text-xl font-extrabold tabular-nums text-slate-900'));
+                row.append(medal(me.rank), el('span', (me.name || 'You') + ' (you)', 'min-w-0 flex-1 truncate text-base font-semibold text-slate-800'), el('span', String(me.score), 'font-display text-xl font-extrabold tabular-nums text-slate-900'));
                 wrap.append(row);
             }
             return wrap;
@@ -460,7 +462,11 @@
                     chip.append(el('span', ok ? 'Correct. +' + s.my_answer.points + ' points' : (s.my_answer ? 'Wrong answer — 0 points' : 'No answer — 0 points')));
                     body.append(chip);
                 }
-                body.append(board(s.top, s.me));
+                if (s.final_next) {
+                    const next = withIcon('p', 'trophy', 18, 'flex items-center justify-center gap-2 rounded-xl bg-amber-50 px-3 py-3 text-sm font-bold text-amber-700');
+                    next.append(el('span', 'That was the last question — final standings coming up!'));
+                    body.append(next);
+                } else body.append(board(s.top, s.me));
                 return;
             }
 

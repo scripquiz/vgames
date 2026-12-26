@@ -73,8 +73,9 @@ class QuizClashSessionsTable
                             ->timezone(config('vgames.site_timezone'))
                             ->seconds(false)
                             ->required()
-                            ->helperText('The lobby opens 5 minutes earlier. The game takes about 10 minutes.')
-                            ->rule(fn (): Closure => QuizClashSessionForm::noOverlap(null)),
+                            ->helperText(fn (QuizClashSession $record): string => 'The lobby opens 5 minutes earlier. The game takes about '
+                                .QuizClashSessionForm::gameMinutes($record->question_seconds, $record->result_seconds).' minutes.')
+                            ->rule(fn (QuizClashSession $record): Closure => QuizClashSessionForm::noOverlap(null, $record->question_seconds, $record->result_seconds)),
                     ])
                     ->action(function (QuizClashSession $record, array $data) {
                         $copy = $record->duplicate($data['title'], $data['starts_at']);

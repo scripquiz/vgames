@@ -154,14 +154,7 @@ class QuizClashController extends Controller
         }
 
         $position = $phase->position;
-        $standings = $this->engine->standings($session, $position);
-        $mine = $player ? collect($standings)->firstWhere('id', $player->id) : null;
-
-        $block = [
-            'revealed' => true,
-            'top' => array_slice($standings, 0, $phase->state === 'finished' ? 20 : 10),
-            'me' => $mine ? ['rank' => $mine['rank'], 'score' => $mine['score']] : null,
-        ];
+        $block = ['revealed' => true];
 
         if ($phase->state === 'results') {
             $question = $session->questions()->where('position', $position)->first();
@@ -171,7 +164,16 @@ class QuizClashController extends Controller
             $block['my_answer'] = $mineAnswer ? ['choice' => $mineAnswer->choice, 'points' => $mineAnswer->points] : null;
         }
 
-        $block['top'] = array_map(fn (array $r) => ['name' => $r['name'], 'score' => $r['score'], 'rank' => $r['rank']], $block['top']);
+        if ($phase->state === 'results' && $position === QuizClashSession::QUESTION_COUNT) {
+            return $block + ['final_next' => true];
+        }
+
+        $standings = $this->engine->standings($session, $position);
+        $mine = $player ? collect($standings)->firstWhere('id', $player->id) : null;
+        $top = array_slice($standings, 0, $phase->state === 'finished' ? 20 : 3);
+
+        $block['top'] = array_map(fn (array $r) => ['name' => $r['name'], 'score' => $r['score'], 'rank' => $r['rank']], $top);
+        $block['me'] = $mine ? ['rank' => $mine['rank'], 'score' => $mine['score'], 'name' => $mine['name']] : null;
 
         return $block;
     }

@@ -25,18 +25,21 @@ class QuizClashEngine
 
     /**
      * The session the page should show: the running one, else the next one.
-     * A game that just ended stays visible for LINGER_MINUTES.
+     * A game that just ended stays visible for LINGER_MINUTES, unless the next game's lobby opens first.
      */
     public function currentSession(?CarbonInterface $now = null): ?QuizClashSession
     {
         $now ??= now();
 
-        return QuizClashSession::query()
+        $candidates = QuizClashSession::query()
             ->where('status', '!=', QuizClashStatus::Cancelled)
             ->where('starts_at', '>', $now->copy()->subHours(2))
             ->orderBy('starts_at')
             ->get()
-            ->first(fn (QuizClashSession $s) => $s->endsAt()->copy()->addMinutes(self::LINGER_MINUTES)->greaterThan($now));
+            ->filter(fn (QuizClashSession $s) => $s->endsAt()->copy()->addMinutes(self::LINGER_MINUTES)->greaterThan($now));
+
+        return $candidates->last(fn (QuizClashSession $s) => $now->greaterThanOrEqualTo($s->lobbyOpensAt()))
+            ?? $candidates->first();
     }
 
     public function playerFor(QuizClashSession $session, User $user): ?QuizClashPlayer

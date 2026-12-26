@@ -12,11 +12,20 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Carbon;
 
 class QuizClashSessionForm
 {
+    public const QUESTION_SECONDS_MIN = 15;
+
+    public const QUESTION_SECONDS_MAX = 120;
+
+    public const RESULT_SECONDS_MIN = 10;
+
+    public const RESULT_SECONDS_MAX = 60;
+
     public static function configure(Schema $schema): Schema
     {
         return $schema->columns(1)->components([
@@ -30,8 +39,13 @@ class QuizClashSessionForm
                         ->timezone(config('vgames.site_timezone'))
                         ->seconds(false)
                         ->required()
-                        ->helperText('The lobby opens 5 minutes earlier. The game takes about 10 minutes.')
-                        ->rule(fn (?QuizClashSession $record): Closure => self::noOverlap($record)),
+                        ->helperText(fn (Get $get): string => 'The lobby opens 5 minutes earlier. The game takes about '
+                            .self::gameMinutes((int) $get('question_seconds'), (int) $get('result_seconds')).' minutes.')
+                        ->rule(fn (?QuizClashSession $record, Get $get): Closure => self::noOverlap(
+                            $record,
+                            (int) ($get('question_seconds') ?: $record?->question_seconds),
+                            (int) ($get('result_seconds') ?: $record?->result_seconds),
+                        )),
                     FileUpload::make('music_path')
                         ->label('Lobby music')
                         ->disk('public')
@@ -47,6 +61,26 @@ class QuizClashSessionForm
                         ->maxSize(7168)
                         ->helperText('Optional. MP3 only, up to 7 MB. Plays once when the final leaderboard appears.'),
                     TextInput::make('max_players')->numeric()->required()->default(100)->minValue(2)->maxValue(100),
+                    TextInput::make('question_seconds')
+                        ->label('Seconds to answer')
+                        ->integer()
+                        ->required()
+                        ->default(50)
+                        ->minValue(self::QUESTION_SECONDS_MIN)
+                        ->maxValue(self::QUESTION_SECONDS_MAX)
+                        ->live(onBlur: true)
+                        ->disabled(fn (?QuizClashSession $record): bool => self::timingLocked($record))
+                        ->helperText('Per question. A correct answer scores 100 plus the seconds left. Locked once the lobby opens.'),
+                    TextInput::make('result_seconds')
+                        ->label('Seconds on results')
+                        ->integer()
+                        ->required()
+                        ->default(22)
+                        ->minValue(self::RESULT_SECONDS_MIN)
+                        ->maxValue(self::RESULT_SECONDS_MAX)
+                        ->live(onBlur: true)
+                        ->disabled(fn (?QuizClashSession $record): bool => self::timingLocked($record))
+                        ->helperText('How long the answer and standings show before the next question. Locked once the lobby opens.'),
                 ]),
 
             Section::make('Questions')
@@ -92,14 +126,36 @@ class QuizClashSessionForm
     }
 
     /**
-     * A game occupies its lobby (5 min before) through its end plus a short linger.
+     * Timing cannot change once players may be in the lobby or the game is no longer scheduled.
      */
-    public static function noOverlap(?QuizClashSession $record): Closure
+    public static function timingLocked(?QuizClashSession $record): bool
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+        return $record !== null
+            && ($record->status !== QuizClashStatus::Scheduled || now()->gte($record->lobbyOpensAt()));
+    }
+
+    /**
+     * Whole minutes a game runs for, rounded up, with the default timing for blank values.
+     */
+    public static function gameMinutes(int $questionSeconds, int $resultSeconds): int
+    {
+        $cycle = ($questionSeconds ?: 50) + ($resultSeconds ?: 22);
+
+        return (int) ceil(QuizClashSession::QUESTION_COUNT * $cycle / 60);
+    }
+
+    /**
+     * A game occupies its lobby (5 min before) through its end plus a short linger.
+     * Blank timing falls back to the longest allowed, so an unknown length never slips past the check.
+     */
+    public static function noOverlap(?QuizClashSession $record, int $questionSeconds = 0, int $resultSeconds = 0): Closure
+    {
+        $cycle = ($questionSeconds ?: self::QUESTION_SECONDS_MAX) + ($resultSeconds ?: self::RESULT_SECONDS_MAX);
+
+        return function (string $attribute, mixed $value, Closure $fail) use ($record, $cycle): void {
             $start = Carbon::parse($value);
             $from = $start->copy()->subMinutes(QuizClashSession::LOBBY_MINUTES);
-            $to = $start->copy()->addSeconds(QuizClashSession::QUESTION_COUNT * 120)->addMinutes(2);
+            $to = $start->copy()->addSeconds(QuizClashSession::QUESTION_COUNT * $cycle)->addMinutes(2);
 
             $clash = QuizClashSession::query()
                 ->where('status', '!=', QuizClashStatus::Cancelled)

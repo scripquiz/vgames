@@ -135,6 +135,37 @@ it('reveals results only after the grace period', function () {
     $this->getJson(route('quiz-clash.state'))->assertJsonPath('revealed', true)->assertJsonPath('reveal.correct_index', 1);
 });
 
+it('shows only the top 3 plus the playing user after a question', function () {
+    foreach ([500, 400, 300, 200] as $score) {
+        clashPlayer($this->session, ['score' => $score]);
+    }
+    $me = clashPlayer($this->session, ['score' => 100]);
+
+    $this->travelTo($this->start->copy()->addSeconds(53));
+    $this->actingAs($me->user)->getJson(route('quiz-clash.state'))
+        ->assertJsonPath('state', 'results')
+        ->assertJsonCount(3, 'top')
+        ->assertJsonPath('top.2.rank', 3)
+        ->assertJsonPath('me.rank', 5)
+        ->assertJsonPath('me.score', 100)
+        ->assertJsonPath('me.name', $me->user->leaderboard_name);
+});
+
+it('sends no standings with the last question results, even for a hidden game', function (bool $hidden) {
+    $this->session->update(['hidden_at' => $hidden ? now() : null]);
+    $player = clashPlayer($this->session, ['score' => 300]);
+    $last = $this->start->copy()->addSeconds((QuizClashSession::QUESTION_COUNT - 1) * $this->session->cycleSeconds() + 53);
+
+    $this->travelTo($last);
+    $this->actingAs($player->user)->getJson(route('quiz-clash.state'))
+        ->assertJsonPath('state', 'results')
+        ->assertJsonPath('position', QuizClashSession::QUESTION_COUNT)
+        ->assertJsonPath('final_next', true)
+        ->assertJsonPath('reveal.correct_index', 1)
+        ->assertJsonMissingPath('top')
+        ->assertJsonMissingPath('me');
+})->with(['visible' => false, 'hidden' => true]);
+
 it('serves join and answer through the endpoints and blocks guests and unapproved users', function () {
     $this->postJson(route('quiz-clash.join'))->assertUnauthorized();
 
@@ -226,6 +257,59 @@ it('lets an admin schedule a game and rejects an overlapping one', function () {
         ->fillForm(['title' => 'Clash', 'starts_at' => $this->start->copy()->addMinutes(2), 'max_players' => 100])
         ->call('create')
         ->assertHasFormErrors(['starts_at']);
+});
+
+it('shows the next game once its lobby opens, even while the last game lingers', function () {
+    $ended = $this->session->endsAt();
+    $next = QuizClashSession::factory()->withQuestions()->startingAt($ended->copy()->addMinutes(9))->create();
+
+    expect($this->engine->currentSession($ended->copy()->addMinutes(2))->id)->toBe($this->session->id)
+        ->and($this->engine->currentSession($ended->copy()->addMinutes(4))->id)->toBe($next->id);
+});
+
+it('lets an admin set the timing per game within limits', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    $game = QuizClashSession::factory()->withQuestions()->startingAt(now()->addHours(3))->create();
+
+    Livewire::test(EditQuizClashSession::class, ['record' => $game->getRouteKey()])
+        ->fillForm(['question_seconds' => 10, 'result_seconds' => 61])
+        ->call('save')
+        ->assertHasFormErrors(['question_seconds', 'result_seconds']);
+
+    Livewire::test(EditQuizClashSession::class, ['record' => $game->getRouteKey()])
+        ->fillForm(['question_seconds' => 30, 'result_seconds' => 15])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($game->fresh())->question_seconds->toBe(30)->result_seconds->toBe(15)
+        ->and($game->fresh()->cycleSeconds())->toBe(45);
+});
+
+it('locks the timing once the lobby has opened', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    Livewire::test(EditQuizClashSession::class, ['record' => $this->session->getRouteKey()])
+        ->assertFormFieldIsDisabled('question_seconds')
+        ->assertFormFieldIsDisabled('result_seconds')
+        ->fillForm(['question_seconds' => 20, 'result_seconds' => 10])
+        ->call('save');
+
+    expect($this->session->fresh())->question_seconds->toBe(50)->result_seconds->toBe(22);
+});
+
+it('checks overlaps using the game timing', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    QuizClashSession::factory()->withQuestions()->startingAt($this->start->copy()->addMinutes(40))->create();
+    $game = QuizClashSession::factory()->withQuestions()->startingAt($this->start->copy()->addHours(3))->create();
+    $save = fn (int $questionSeconds, int $resultSeconds) => Livewire::test(EditQuizClashSession::class, ['record' => $game->getRouteKey()])
+        ->fillForm(['starts_at' => $this->start->copy()->addMinutes(20), 'question_seconds' => $questionSeconds, 'result_seconds' => $resultSeconds])
+        ->call('save');
+
+    $save(120, 60)->assertHasFormErrors(['starts_at']);
+    $save(30, 15)->assertHasNoFormErrors();
 });
 
 it('duplicates a game with its questions and shared music, changing only title and start time', function () {

@@ -464,7 +464,7 @@
                 }
                 if (s.final_next) {
                     const next = withIcon('p', 'trophy', 18, 'flex items-center justify-center gap-2 rounded-xl bg-amber-50 px-3 py-3 text-sm font-bold text-amber-700');
-                    next.append(el('span', 'That was the last question — final standings coming up!'));
+                    next.append(el('span', 'Final standings coming up'));
                     body.append(next);
                 } else body.append(board(s.top, s.me));
                 return;

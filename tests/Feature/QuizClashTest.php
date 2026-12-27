@@ -399,6 +399,19 @@ it('imports the downloadable xlsx template', function () {
         ->and($this->session->questions()->count())->toBe(5);
 });
 
+it('exports the questions in a file that imports back unchanged', function () {
+    QuizClashSpreadsheet::import($this->session, clashCsv(clashRows()), 'csv');
+    $path = tempnam(sys_get_temp_dir(), 'qc').'.xlsx';
+    file_put_contents($path, QuizClashSpreadsheet::export($this->session));
+
+    $parsed = QuizClashSpreadsheet::parse($path, 'xlsx');
+
+    expect($parsed['errors'])->toBe([])
+        ->and($parsed['title'])->toBe('New title')
+        ->and(collect($parsed['questions'])->pluck('question')->all())->toBe(['Q1', 'Q2', 'Q3', 'Q4', 'Q5'])
+        ->and($parsed['questions'][0])->toMatchArray(['option_2' => 'B', 'correct' => 1, 'explanation' => 'note']);
+});
+
 it('changes nothing when the file has a wrong row count or a bad row', function () {
     $before = $this->session->questions()->pluck('question')->all();
 
@@ -422,7 +435,7 @@ it('shows the import action on the create and edit pages', function () {
     $this->actingAs(adminUser(Role::SuperAdmin));
 
     Livewire::test(CreateQuizClashSession::class)->assertActionExists('importQuestions')->assertActionExists('downloadTemplate');
-    Livewire::test(EditQuizClashSession::class, ['record' => $this->session->getKey()])->assertActionExists('importQuestions');
+    Livewire::test(EditQuizClashSession::class, ['record' => $this->session->getKey()])->assertActionExists('importQuestions')->assertActionExists('exportQuestions');
 });
 
 it('keeps the player\'s screen awake and tips them about the screen timeout', function () {

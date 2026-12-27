@@ -19,6 +19,7 @@ class EditQuizClashSession extends EditRecord
     {
         return [
             $this->downloadTemplateAction(),
+            $this->exportQuestionsAction($this->getRecord()),
             $this->importQuestionsAction(function (string $path, string $extension): void {
                 $session = $this->getRecord();
 

@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\QuizClashSessions\Pages\Concerns;
 
+use App\Models\QuizClashSession;
 use App\Support\QuizClashSpreadsheet;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 trait HasQuestionImport
 {
@@ -20,6 +22,20 @@ trait HasQuestionImport
             ->action(fn () => response()->streamDownload(
                 fn () => print (QuizClashSpreadsheet::template()),
                 'quiz-clash-template.xlsx',
+                ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+            ));
+    }
+
+    protected function exportQuestionsAction(QuizClashSession $session): Action
+    {
+        return Action::make('exportQuestions')
+            ->label('Export questions')
+            ->icon('heroicon-o-document-arrow-down')
+            ->color('gray')
+            ->disabled(fn (): bool => ! $session->questions()->exists())
+            ->action(fn () => response()->streamDownload(
+                fn () => print (QuizClashSpreadsheet::export($session)),
+                'quiz-clash-'.(Str::slug($session->title) ?: $session->getKey()).'.xlsx',
                 ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
             ));
     }

@@ -139,12 +139,6 @@ class QuizClashSpreadsheet
 
     public static function template(): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'qc');
-        $writer = new XlsxWriter;
-        $writer->openToFile($path);
-        $writer->getCurrentSheet()->setName('Questions');
-        $writer->addRow(Row::fromValues(self::COLUMNS));
-
         $samples = [
             ['Who built the ark?', 'Moses', 'Noah', 'Abraham', 'David', 2, 'Genesis 6'],
             ['Which is the first book of the Bible?', 'Exodus', 'Psalms', 'Genesis', 'Matthew', 3, null],
@@ -153,8 +147,38 @@ class QuizClashSpreadsheet
             ['Who defeated Goliath?', 'Saul', 'Samson', 'David', 'Joshua', 3, '1 Samuel 17'],
         ];
 
-        foreach ($samples as $i => [$q, $a, $b, $c, $d, $correct, $note]) {
-            $writer->addRow(Row::fromValues([$i === 0 ? 'Sunday Bible Clash' : null, $q, $a, $b, $c, $d, $correct, $note]));
+        return self::write(collect($samples)->map(
+            fn (array $sample, int $i): array => [$i === 0 ? 'Sunday Bible Clash' : null, ...$sample],
+        )->all());
+    }
+
+    /**
+     * Writes a session's questions in the import layout, so the file can be imported again.
+     */
+    public static function export(QuizClashSession $session): string
+    {
+        return self::write($session->questions()->get()->values()->map(fn ($question, int $i): array => [
+            $i === 0 ? $session->title : null,
+            $question->question,
+            ...array_pad(array_values($question->options ?? []), 4, null),
+            $question->correct_index + 1,
+            $question->explanation,
+        ])->all());
+    }
+
+    /**
+     * @param  list<list<string|int|null>>  $rows
+     */
+    private static function write(array $rows): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'qc');
+        $writer = new XlsxWriter;
+        $writer->openToFile($path);
+        $writer->getCurrentSheet()->setName('Questions');
+        $writer->addRow(Row::fromValues(self::COLUMNS));
+
+        foreach ($rows as $row) {
+            $writer->addRow(Row::fromValues($row));
         }
 
         $writer->close();

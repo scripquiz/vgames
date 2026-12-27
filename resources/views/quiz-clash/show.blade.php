@@ -106,7 +106,14 @@
 
         const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
         const withIcon = (tag, name, size, cls) => { const e = el(tag, undefined, cls); const i = el('span'); i.innerHTML = icon(name, size); i.className = 'shrink-0'; e.append(i); return e; };
-        const fmt = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)); return t >= 60 ? Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') : String(t); };
+        const fmt = (ms) => {
+            const t = Math.max(0, Math.ceil(ms / 1000));
+            const d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60);
+            const two = (n) => String(n).padStart(2, '0');
+            if (d > 0) return d + 'd ' + two(h) + ':' + two(m) + ':' + two(t % 60);
+            if (h > 0) return h + ':' + two(m) + ':' + two(t % 60);
+            return m + ':' + two(t % 60);
+        };
         const headers = { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': root.dataset.csrf };
         const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -441,7 +448,7 @@
                 }
                 setStatus('Question ' + s.position + ' of ' + s.total, 'bolt');
                 if (!s.question) return;
-                body.append(el('p', s.question.question, 'text-xl font-extrabold leading-snug text-slate-900'));
+                body.append(el('p', s.question.question, 'text-base font-bold leading-snug text-slate-900'));
                 body.append(options(s.question, 'question'));
                 const has = chosen !== undefined && chosen !== null;
                 if (has) body.append(withIcon('p', 'lock', 16, 'flex items-center gap-2 text-sm font-medium text-indigo-700'));

@@ -236,16 +236,24 @@ it('lists a scheduled game in today\'s games and the games grid, and hides it on
         ->assertSee(route('quiz-clash.show'), false)
         ->assertSee('Live starts in')
         ->assertSee('Multiplayer')
-        ->assertSee('Lobby opens '.$this->session->lobbyOpensAt()->copy()->setTimezone(config('vgames.site_timezone'))->format('g:i A'))
-        ->assertSee($this->session->starts_at->copy()->setTimezone(config('vgames.site_timezone'))->format('j M, g:i A'))
+        ->assertSee($this->session->starts_at->copy()->setTimezone(config('vgames.site_timezone'))->format('g:i A').' · join 5 min early')
+        ->assertDontSee('Lobby opens')
         ->assertDontSee($this->session->endsAt()->copy()->setTimezone(config('vgames.site_timezone'))->format('g:i A').'</p>', false)
         ->assertDontSee('Live multiplayer');
 
     $this->travelTo($this->session->fresh()->starts_at->addSeconds(5));
-    $this->get(route('home'))->assertOk()->assertSee('Ends in');
+    $this->get(route('home'))->assertOk()->assertSee('Ends in')->assertDontSee('join 5 min early');
 
     $this->travelTo($this->session->fresh()->endsAt()->addSeconds(5));
     $this->get(route('home'))->assertOk()->assertDontSee('Ends in')->assertDontSee('Live starts in');
+});
+
+it('shows the next game on the home page while the previous one is still lingering', function () {
+    $this->seed(GamesSeeder::class);
+    $this->travelTo($this->session->endsAt()->addMinutes(2));
+    QuizClashSession::factory()->withQuestions()->startingAt(now()->addMinutes(20))->create();
+
+    $this->get(route('home'))->assertOk()->assertSee('Live starts in');
 });
 
 it('lets an admin schedule a game and rejects an overlapping one', function () {
@@ -374,6 +382,29 @@ it('exposes the lobby music url only when the file exists', function () {
 
     $this->session->update(['music_path' => 'quiz-clash-music/missing.mp3']);
     $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertJsonPath('session.music_url', null);
+});
+
+it('labels the lobby and start times in IST while waiting', function () {
+    $tz = config('vgames.site_timezone');
+    $this->travelTo(Carbon\Carbon::parse('2026-12-10 12:00', $tz));
+    $user = User::factory()->approved()->create();
+
+    $this->session->update(['starts_at' => Carbon\Carbon::parse('2026-12-10 20:35', $tz)->utc()]);
+    Cache::flush();
+    $this->actingAs($user)->getJson(route('quiz-clash.state'))
+        ->assertJsonPath('state', 'waiting')
+        ->assertJsonPath('session.lobby_opens_label', '8:30 PM IST')
+        ->assertJsonPath('session.starts_label', '8:35 PM IST');
+
+    $this->session->update(['starts_at' => Carbon\Carbon::parse('2026-12-11 00:02', $tz)->utc()]);
+    Cache::flush();
+    $this->getJson(route('quiz-clash.state'))
+        ->assertJsonPath('session.lobby_opens_label', '11:57 PM IST')
+        ->assertJsonPath('session.starts_label', 'Tomorrow, 12:02 AM IST');
+
+    $this->session->update(['starts_at' => Carbon\Carbon::parse('2026-12-13 20:35', $tz)->utc()]);
+    Cache::flush();
+    $this->getJson(route('quiz-clash.state'))->assertJsonPath('session.starts_label', '13 Dec, 8:35 PM IST');
 });
 
 it('exposes the end of game music url only when the file exists', function () {

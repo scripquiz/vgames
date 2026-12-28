@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\QuizClashStatus;
 use App\Models\Game;
 use App\Models\Quiz;
 use App\Models\QuizClashSession;
@@ -123,7 +124,16 @@ class HomeController extends Controller
     {
         $session = app(QuizClashEngine::class)->currentSession($now);
 
-        return $session !== null && $session->endsAt()->greaterThan($now) ? $session : null;
+        if ($session !== null && $session->endsAt()->greaterThan($now)) {
+            return $session;
+        }
+
+        // The current session may be one that just ended and is still lingering: look past it to the next game.
+        return QuizClashSession::query()
+            ->whereNotIn('status', [QuizClashStatus::Cancelled, QuizClashStatus::Finished])
+            ->where('starts_at', '>', $now)
+            ->orderBy('starts_at')
+            ->first();
     }
 
     /**

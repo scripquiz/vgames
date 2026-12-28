@@ -48,7 +48,7 @@
                                     </span>
                                 @endif
                             </div>
-                            <p class="mt-0.5 text-slate-600">{{ $event['endsAt'] === null ? $event['startsAt']->copy()->setTimezone(config('vgames.site_timezone'))->format('j M, g:i A') : Format::range($event['startsAt'], $event['endsAt']) }}@if ($event['lobbyOpensAt'] ?? null) · Lobby opens {{ $event['lobbyOpensAt']->copy()->setTimezone(config('vgames.site_timezone'))->format('g:i A') }}@endif</p>
+                            <p class="mt-0.5 text-slate-600">{{ $event['endsAt'] === null ? $event['startsAt']->copy()->setTimezone(config('vgames.site_timezone'))->format('g:i A') : Format::range($event['startsAt'], $event['endsAt']) }}@if (($event['lobbyOpensAt'] ?? null) && ! $isLiveNow) · join {{ \App\Models\QuizClashSession::LOBBY_MINUTES }} min early @endif</p>
                         </div>
                         @if ($isLiveNow)
                             <span aria-hidden="true" class="flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">

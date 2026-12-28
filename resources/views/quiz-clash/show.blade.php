@@ -425,7 +425,18 @@
 
             if (s.state === 'none') { setStatus('No game right now', 'hourglass'); body.append(el('p', 'No Quiz Clash is scheduled right now. Check back soon.', 'pt-6 text-center text-slate-500')); const results = el('a', 'See the latest results', 'btn btn-secondary mx-auto mb-6 mt-4 flex w-fit'); results.href = @js(route('leaderboards.show', 'quiz-clash')); body.append(results); return; }
             const twoLines = (first, second, cls) => { const p = el('div', undefined, 'py-4 text-center ' + cls); p.append(el('p', first, 'text-lg'), el('p', second, 'mt-1')); return p; };
-            if (s.state === 'waiting') { setStatus(s.session.title, 'hourglass'); body.append(twoLines('Lobby opens 5 minutes early', 'Please stay here', 'text-slate-500')); return; }
+            if (s.state === 'waiting') {
+                setStatus(s.session.title, 'hourglass');
+                const box = twoLines('Lobby opens at ' + s.session.lobby_opens_label, 'Game starts at ' + s.session.starts_label, 'text-slate-500');
+                const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                if (zone && ![@js(config('vgames.site_timezone')), 'Asia/Calcutta'].includes(zone)) {
+                    const local = new Date(s.session.starts_at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+                    box.append(el('p', 'Your time: ' + local, 'mt-1 text-sm'));
+                }
+                box.append(el('p', 'This page updates automatically', 'mt-3 text-sm'));
+                body.append(box);
+                return;
+            }
             if (s.state === 'lobby') {
                 setStatus(s.session.title, 'door');
                 body.append(s.joined ? twoLines('You are in Lobby', 'The game starts automatically', 'font-medium text-slate-700') : twoLines('Lobby open', 'Press “Join game” to take your seat', 'font-medium text-slate-700'));

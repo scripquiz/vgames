@@ -8,7 +8,9 @@ use App\Models\QuizClashPlayer;
 use App\Models\QuizClashSession;
 use App\Models\User;
 use App\Services\QuizClashEngine;
+use App\Support\Format;
 use App\Support\QuizClashPhase;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -58,7 +60,7 @@ class QuizClashController extends Controller
         $payload = [
             'server_ms' => $nowMs,
             'state' => $session->status->value === 'cancelled' ? 'none' : $phase->state,
-            'session' => ['id' => $session->id, 'title' => $session->title, 'starts_at' => $session->starts_at->toIso8601String(), 'music_url' => $session->musicUrl(), 'end_music_url' => $session->endMusicUrl()],
+            'session' => ['id' => $session->id, 'title' => $session->title, 'starts_at' => $session->starts_at->toIso8601String(), 'lobby_opens_label' => $this->timeLabel($session->lobbyOpensAt()), 'starts_label' => $this->timeLabel($session->starts_at), 'music_url' => $session->musicUrl(), 'end_music_url' => $session->endMusicUrl()],
             'lobby_ms' => QuizClashSession::LOBBY_MINUTES * 60_000,
             'remaining_ms' => $phase->remainingMs,
             'ends_at_ms' => $nowMs + $phase->remainingMs,
@@ -199,5 +201,19 @@ class QuizClashController extends Controller
     private function nowMs(): int
     {
         return (int) floor(microtime(true) * 1000);
+    }
+
+    /** "8:30 PM IST" today, "Tomorrow, 8:30 PM IST", otherwise "6 Dec, 8:30 PM IST" (site timezone days). */
+    private function timeLabel(CarbonInterface $moment): string
+    {
+        $tz = config('vgames.site_timezone');
+        $day = $moment->copy()->setTimezone($tz)->startOfDay();
+        $today = now($tz)->startOfDay();
+
+        return match (true) {
+            $day->equalTo($today) => Format::local($moment, 'g:i A'),
+            $day->equalTo($today->copy()->addDay()) => 'Tomorrow, '.Format::local($moment, 'g:i A'),
+            default => Format::local($moment),
+        };
     }
 }

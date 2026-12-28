@@ -236,13 +236,13 @@ it('lists a scheduled game in today\'s games and the games grid, and hides it on
         ->assertSee(route('quiz-clash.show'), false)
         ->assertSee('Live starts in')
         ->assertSee('Multiplayer')
-        ->assertSee($this->session->starts_at->copy()->setTimezone(config('vgames.site_timezone'))->format('g:i A').' · join 5 min early')
+        ->assertSee($this->session->starts_at->copy()->setTimezone(config('vgames.site_timezone'))->format('j M, g:i A').' · Join 5 min early')
         ->assertDontSee('Lobby opens')
         ->assertDontSee($this->session->endsAt()->copy()->setTimezone(config('vgames.site_timezone'))->format('g:i A').'</p>', false)
         ->assertDontSee('Live multiplayer');
 
     $this->travelTo($this->session->fresh()->starts_at->addSeconds(5));
-    $this->get(route('home'))->assertOk()->assertSee('Ends in')->assertDontSee('join 5 min early');
+    $this->get(route('home'))->assertOk()->assertSee('Ends in')->assertDontSee('Join 5 min early');
 
     $this->travelTo($this->session->fresh()->endsAt()->addSeconds(5));
     $this->get(route('home'))->assertOk()->assertDontSee('Ends in')->assertDontSee('Live starts in');

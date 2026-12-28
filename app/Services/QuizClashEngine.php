@@ -70,7 +70,7 @@ class QuizClashEngine
     }
 
     /**
-     * The ranked players of a game, best first.
+     * The ranked players of a game who scored, best first.
      *
      * @return list<array{rank: int, name: string, score: int, total_ms: int}>
      */
@@ -79,6 +79,7 @@ class QuizClashEngine
         return $session->players()
             ->with('user:id,leaderboard_name')
             ->whereNotNull('rank')
+            ->where('score', '>', 0)
             ->orderBy('rank')
             ->when($limit !== null, fn ($query) => $query->limit($limit))
             ->get()

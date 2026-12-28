@@ -55,6 +55,23 @@ it('links the home card and the leaderboards list to the Quiz Clash board', func
     $this->get(route('leaderboards.index'))->assertOk()->assertSee($boardUrl);
 });
 
+it('hides players who scored zero', function () {
+    $session = finishedClashWithPlayers(60, 2);
+    QuizClashPlayer::query()->where('quiz_clash_session_id', $session->id)->where('rank', 2)->update(['score' => 0]);
+
+    $this->get(route('leaderboards.show', 'quiz-clash'))
+        ->assertOk()
+        ->assertSee('Player 1')
+        ->assertDontSee('Player 2');
+});
+
+it('leaves the board off the leaderboards list when every player scored zero', function () {
+    $session = finishedClashWithPlayers(60, 2);
+    QuizClashPlayer::query()->where('quiz_clash_session_id', $session->id)->update(['score' => 0]);
+
+    $this->get(route('leaderboards.index'))->assertOk()->assertDontSee(route('leaderboards.show', 'quiz-clash'));
+});
+
 it('says when the results are hidden', function () {
     finishedClashWithPlayers(60, 2)->forceFill(['hidden_at' => now()])->save();
 

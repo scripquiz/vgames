@@ -213,10 +213,24 @@ class RoundRanker
 
     /**
      * The public leaderboard of a finalized round, cached until it changes.
+     * Players who scored 0 are left off the board.
      *
      * @return list<array{rank: int, name: string, score: int, duration_ms: int, points: int, solved_at: ?string}>
      */
     public function leaderboard(Round $round): array
+    {
+        return array_values(array_filter(
+            $this->rankedResults($round),
+            fn (array $row): bool => $row['score'] > 0,
+        ));
+    }
+
+    /**
+     * Every ranked result of a round, cached until it changes.
+     *
+     * @return list<array{rank: int, name: string, score: int, duration_ms: int, points: int, solved_at: ?string}>
+     */
+    private function rankedResults(Round $round): array
     {
         return Cache::rememberForever($round->leaderboardCacheKey(), fn () => RoundResult::query()
             ->where('round_results.round_id', $round->id)
@@ -288,6 +302,7 @@ class RoundRanker
     {
         return RoundResult::query()
             ->where('rank', 1)
+            ->where('round_results.score', '>', 0)
             ->join('rounds', 'rounds.id', '=', 'round_results.round_id')
             ->join('games', 'games.id', '=', 'rounds.game_id')
             ->join('users', 'users.id', '=', 'round_results.user_id')

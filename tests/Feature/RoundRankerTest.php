@@ -146,6 +146,22 @@ it('ranks first-solve games by who solved earliest and hides unsolved plays', fu
         ->and(ranker()->pastWinners()[0]['first_solve'])->toBeTrue();
 });
 
+it('hides players who scored zero from the leaderboard and past winners', function () {
+    $round = Round::factory()->ended()->create();
+    $scored = Score::factory()->for($round)->create(['score' => 10]);
+    Score::factory()->for($round)->create(['score' => 0]);
+    ranker()->finalize($round);
+
+    $empty = Round::factory()->ended()->create();
+    Score::factory()->for($empty)->create(['score' => 0]);
+    ranker()->finalize($empty);
+
+    expect(array_column(ranker()->leaderboard($round), 'score'))->toBe([10])
+        ->and(finishingOrder($round)[0])->toBe($scored->user_id)
+        ->and(ranker()->leaderboard($empty))->toBe([])
+        ->and(ranker()->pastWinners())->toHaveCount(1);
+});
+
 it('does not recalculate a round that is not finalized', function () {
     expect(ranker()->recalculate(Round::factory()->ended()->create()))->toBeFalse();
 });

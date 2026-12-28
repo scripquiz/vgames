@@ -61,7 +61,7 @@ class LeaderboardController extends Controller
 
                     return $session !== null
                         && $session->hidden_at === null
-                        && $session->players()->whereNotNull('rank')->exists();
+                        && $session->players()->whereNotNull('rank')->where('score', '>', 0)->exists();
                 }
 
                 $round = $latestRounds->get($game->id);

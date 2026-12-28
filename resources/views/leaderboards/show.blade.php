@@ -66,7 +66,7 @@
                                 </td>
                                 <td class="break-words px-1.5 py-2.5 font-medium leading-tight text-slate-800 sm:max-w-0 sm:truncate sm:px-5 sm:py-3 sm:leading-normal">{{ $row['name'] }}</td>
                                 <td class="py-2.5 pl-1.5 pr-3 text-right tabular-nums leading-tight sm:px-5 sm:py-3">
-                                    <span class="block font-semibold text-slate-900">{{ ($row['solved_at'] ?? null) ? Format::local(\Illuminate\Support\Carbon::parse($row['solved_at']), 'g:i:s A') : '—' }}</span>
+                                    <span class="block font-semibold text-slate-900">{{ ($row['solved_at'] ?? null) ? Format::local(\Illuminate\Support\Carbon::parse($row['solved_at']), 'H:i') : '—' }}</span>
                                     <span class="mt-0.5 block text-xs text-slate-500 sm:hidden">{{ $row['score'] }} {{ $row['score'] === 1 ? 'guess' : 'guesses' }} · {{ Format::duration($row['duration_ms']) }}</span>
                                 </td>
                                 <td class="hidden px-5 py-3 text-right tabular-nums text-slate-500 sm:table-cell">{{ Format::duration($row['duration_ms']) }}</td>

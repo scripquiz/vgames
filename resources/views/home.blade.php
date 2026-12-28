@@ -141,7 +141,7 @@
                                         <span class="truncate font-medium text-slate-800">{{ $row['name'] }}</span>
                                     </span>
                                     @if (($board['firstSolve'] ?? false) && ($row['solved_at'] ?? null))
-                                        <span class="shrink-0 font-semibold tabular-nums text-slate-900">{{ \Illuminate\Support\Carbon::parse($row['solved_at'])->setTimezone(config('vgames.site_timezone'))->format('g:i:s A') }}</span>
+                                        <span class="shrink-0 font-semibold tabular-nums text-slate-900">{{ \Illuminate\Support\Carbon::parse($row['solved_at'])->setTimezone(config('vgames.site_timezone'))->format('H:i') }}</span>
                                     @else
                                         <span class="shrink-0 font-semibold tabular-nums text-slate-900">{{ $row['score'] }}</span>
                                     @endif

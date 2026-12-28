@@ -5,6 +5,7 @@ namespace App\Filament\Resources\QuizClashSessions\Pages;
 use App\Filament\Resources\QuizClashSessions\Pages\Concerns\HasQuestionImport;
 use App\Filament\Resources\QuizClashSessions\QuizClashSessionResource;
 use App\Support\QuizClashSpreadsheet;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
@@ -18,6 +19,10 @@ class EditQuizClashSession extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('saveTop')
+                ->label(__('filament-panels::resources/pages/edit-record.form.actions.save.label'))
+                ->submit('save')
+                ->formId('form'),
             $this->downloadTemplateAction(),
             $this->exportQuestionsAction($this->getRecord()),
             $this->importQuestionsAction(function (string $path, string $extension): void {

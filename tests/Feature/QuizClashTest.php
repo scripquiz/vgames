@@ -313,6 +313,43 @@ it('saves reordered questions without clashing positions', function () {
         ->and($game->questions()->pluck('position')->all())->toBe([1, 2, 3, 4, 5]);
 });
 
+it('highlights the correct option and shows the answer in the question title', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    $game = QuizClashSession::factory()->withQuestions()->startingAt(now()->addHours(3))->create();
+    $first = $game->questions()->orderBy('position')->first();
+    $answer = $first->options[$first->correct_index];
+
+    $page = Livewire::test(EditQuizClashSession::class, ['record' => $game->getRouteKey()])
+        ->assertSee('Option '.($first->correct_index + 1).' ✓ Correct')
+        ->assertSee($first->question.' — ✓ '.$answer);
+
+    $itemKey = array_key_first($page->get('data.questions'));
+    $otherIndex = ($first->correct_index + 1) % 4;
+
+    $page->set("data.questions.{$itemKey}.correct", $otherIndex)
+        ->assertSee('Option '.($otherIndex + 1).' ✓ Correct')
+        ->assertSee($first->question.' — ✓ '.$first->options[$otherIndex]);
+});
+
+it('shows a save button at the top of the edit page that submits the form', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    Livewire::test(EditQuizClashSession::class, ['record' => $this->session->getRouteKey()])
+        ->assertActionExists('saveTop')
+        ->assertSeeHtml('form="form"');
+});
+
+it('shows a create button at the top of the create page that submits the form', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(adminUser(Role::SuperAdmin));
+
+    Livewire::test(CreateQuizClashSession::class)
+        ->assertActionExists('createTop')
+        ->assertSeeHtml('form="form"');
+});
+
 it('locks the timing once the lobby has opened', function () {
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $this->actingAs(adminUser(Role::SuperAdmin));

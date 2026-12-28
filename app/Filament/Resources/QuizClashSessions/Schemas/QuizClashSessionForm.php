@@ -14,6 +14,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -103,7 +104,7 @@ class QuizClashSessionForm
                         ->orderColumn('position')
                         ->saveRelationshipsUsing(fn (Repeater $component) => self::saveQuestions($component))
                         ->collapsible()
-                        ->itemLabel(fn (array $state): ?string => $state['question'] ?? null)
+                        ->itemLabel(fn (array $state): ?string => self::questionItemLabel($state))
                         ->mutateRelationshipDataBeforeFillUsing(function (array $data): array {
                             foreach (array_values($data['options'] ?? []) as $i => $option) {
                                 $data['option_'.($i + 1)] = $option;
@@ -116,18 +117,61 @@ class QuizClashSessionForm
                         ->mutateRelationshipDataBeforeSaveUsing(fn (array $data): array => self::toRecordData($data))
                         ->schema([
                             Textarea::make('question')->required()->rows(2)->columnSpanFull(),
-                            TextInput::make('option_1')->label('Option 1')->required()->maxLength(255),
-                            TextInput::make('option_2')->label('Option 2')->required()->maxLength(255),
-                            TextInput::make('option_3')->label('Option 3')->required()->maxLength(255),
-                            TextInput::make('option_4')->label('Option 4')->required()->maxLength(255),
+                            self::optionInput(0),
+                            self::optionInput(1),
+                            self::optionInput(2),
+                            self::optionInput(3),
                             Select::make('correct')
                                 ->label('Correct option')
                                 ->options([0 => 'Option 1', 1 => 'Option 2', 2 => 'Option 3', 3 => 'Option 4'])
+                                ->live()
                                 ->required(),
                             Textarea::make('explanation')->rows(2)->helperText('Optional. Shown with the answer.'),
                         ]),
                 ]),
         ]);
+    }
+
+    /**
+     * An option input that is highlighted green with a check mark while it is the chosen correct option.
+     */
+    private static function optionInput(int $index): TextInput
+    {
+        $isCorrect = fn (Get $get): bool => self::isCorrectOption($get('correct'), $index);
+
+        return TextInput::make('option_'.($index + 1))
+            ->label(fn (Get $get): string => 'Option '.($index + 1).($isCorrect($get) ? ' ✓ Correct' : ''))
+            ->required()
+            ->maxLength(255)
+            ->suffixIcon(fn (Get $get): ?Heroicon => $isCorrect($get) ? Heroicon::CheckCircle : null)
+            ->suffixIconColor('success')
+            ->extraAttributes(fn (Get $get): array => $isCorrect($get)
+                ? ['style' => 'box-shadow: 0 0 0 2px var(--success-500); background-color: color-mix(in oklab, var(--success-500) 10%, transparent);']
+                : []);
+    }
+
+    private static function isCorrectOption(mixed $correct, int $index): bool
+    {
+        return filled($correct) && (int) $correct === $index;
+    }
+
+    /**
+     * Collapsed question title: the question followed by its correct answer.
+     *
+     * @param  array<string, mixed>  $state
+     */
+    public static function questionItemLabel(array $state): ?string
+    {
+        $question = $state['question'] ?? null;
+
+        if (blank($question)) {
+            return null;
+        }
+
+        $correct = $state['correct'] ?? null;
+        $answer = filled($correct) ? ($state['option_'.((int) $correct + 1)] ?? null) : null;
+
+        return filled($answer) ? "{$question} — ✓ {$answer}" : $question;
     }
 
     /**

@@ -65,7 +65,7 @@
                     </tbody>
                 </table>
             </div>
-            <p class="text-xs text-slate-500">Time is the total time taken on correct answers. Shown until the next Quiz Clash starts.</p>
+            <p class="text-xs text-slate-500">Time is the total time taken on correct answers.</p>
         @endif
     </div>
 @endsection

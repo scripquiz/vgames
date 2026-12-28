@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['quiz_clash_session_id', 'quiz_clash_player_id', 'position', 'choice', 'response_ms', 'points'])]
+#[Fillable(['quiz_clash_session_id', 'quiz_clash_player_id', 'position', 'choice', 'sequence', 'response_ms', 'points'])]
 class QuizClashAnswer extends Model
 {
     /** @use HasFactory<QuizClashAnswerFactory> */
@@ -19,6 +19,7 @@ class QuizClashAnswer extends Model
         return [
             'position' => 'integer',
             'choice' => 'integer',
+            'sequence' => 'array',
             'response_ms' => 'integer',
             'points' => 'integer',
         ];

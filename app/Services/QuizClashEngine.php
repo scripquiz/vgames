@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\QuizClashQuestionType;
 use App\Enums\QuizClashStatus;
 use App\Exceptions\QuizClashException;
 use App\Models\QuizClashAnswer;
@@ -143,12 +144,15 @@ class QuizClashEngine
 
     /**
      * Record a player's one answer for a question. The first answer is final.
+     * Choice and true/false questions take $choice; order questions take $order,
+     * the item indexes as tapped, and score only when every item is in place.
      *
+     * @param  list<int>|null  $order
      * @return array{points: int} Never says whether the answer was right.
      *
      * @throws QuizClashException
      */
-    public function answer(QuizClashSession $session, QuizClashPlayer $player, int $position, int $choice, ?CarbonInterface $now = null): array
+    public function answer(QuizClashSession $session, QuizClashPlayer $player, int $position, ?int $choice, ?CarbonInterface $now = null, ?array $order = null): array
     {
         $now ??= now();
         $phase = QuizClashPhase::at($session, $now);
@@ -158,20 +162,37 @@ class QuizClashEngine
         }
 
         $question = $session->questions()->where('position', $position)->first();
-        if ($question === null || $choice < 0 || $choice >= count($question->options)) {
+        if ($question === null) {
             throw new QuizClashException('invalid', 'Pick one of the options.');
         }
 
+        $isOrder = $question->type === QuizClashQuestionType::Order;
+        $itemCount = count($question->options);
+
+        if ($isOrder) {
+            $order = $order === null ? null : array_map('intval', array_values($order));
+            $sorted = $order ?? [];
+            sort($sorted);
+            if ($order === null || $sorted !== range(0, $itemCount - 1)) {
+                throw new QuizClashException('invalid', 'Put all items in order.');
+            }
+            $choice = 0;
+        } elseif ($choice === null || $choice < 0 || $choice >= $itemCount) {
+            throw new QuizClashException('invalid', 'Pick one of the options.');
+        }
+
+        $isCorrect = $isOrder ? $question->isCorrectOrder($order) : $choice === $question->correct_index;
         $responseMs = min($phase->offsetMs, $session->question_seconds * 1000);
-        $points = $choice === $question->correct_index ? QuizClashPhase::pointsFor($responseMs, $session) : 0;
+        $points = $isCorrect ? QuizClashPhase::pointsFor($responseMs, $session) : 0;
 
         try {
-            DB::transaction(function () use ($session, $player, $position, $choice, $responseMs, $points): void {
+            DB::transaction(function () use ($session, $player, $position, $choice, $order, $isOrder, $responseMs, $points): void {
                 QuizClashAnswer::create([
                     'quiz_clash_session_id' => $session->id,
                     'quiz_clash_player_id' => $player->id,
                     'position' => $position,
                     'choice' => $choice,
+                    'sequence' => $isOrder ? $order : null,
                     'response_ms' => $responseMs,
                     'points' => $points,
                 ]);

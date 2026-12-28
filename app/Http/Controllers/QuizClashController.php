@@ -79,8 +79,10 @@ class QuizClashController extends Controller
         if ($phase->state === 'question' && $player) {
             $question = $session->questions()->where('position', $position)->first();
             $payload['question'] = $question?->publicPayload();
-            $payload['my_choice'] = $player->answers()->where('position', $position)->value('choice');
-            $payload['answered'] = $payload['my_choice'] !== null;
+            $mineAnswer = $player->answers()->where('position', $position)->first(['choice', 'sequence']);
+            $payload['my_choice'] = $mineAnswer?->choice;
+            $payload['my_order'] = $mineAnswer?->sequence;
+            $payload['answered'] = $mineAnswer !== null;
         }
 
         if (in_array($phase->state, ['results', 'finished'], true)) {
@@ -122,7 +124,9 @@ class QuizClashController extends Controller
 
         $data = $request->validate([
             'position' => ['required', 'integer', 'between:1,'.QuizClashSession::QUESTION_COUNT],
-            'choice' => ['required', 'integer', 'between:0,9'],
+            'choice' => ['required_without:order', 'nullable', 'integer', 'between:0,9'],
+            'order' => ['required_without:choice', 'nullable', 'array', 'max:10'],
+            'order.*' => ['integer', 'between:0,9'],
         ]);
 
         $session = $this->engine->currentSession();
@@ -132,7 +136,13 @@ class QuizClashController extends Controller
         }
 
         try {
-            $this->engine->answer($session, $player, (int) $data['position'], (int) $data['choice']);
+            $this->engine->answer(
+                $session,
+                $player,
+                (int) $data['position'],
+                isset($data['choice']) ? (int) $data['choice'] : null,
+                order: isset($data['order']) ? array_map('intval', $data['order']) : null,
+            );
         } catch (QuizClashException $e) {
             return response()->json(['reason' => $e->reason, 'message' => $e->getMessage()], $e->status);
         }
@@ -163,7 +173,7 @@ class QuizClashController extends Controller
             $mineAnswer = $player?->answers()->where('position', $position)->first();
             $block['question'] = $question?->publicPayload();
             $block['reveal'] = $question?->revealPayload();
-            $block['my_answer'] = $mineAnswer ? ['choice' => $mineAnswer->choice, 'points' => $mineAnswer->points] : null;
+            $block['my_answer'] = $mineAnswer ? ['choice' => $mineAnswer->choice, 'order' => $mineAnswer->sequence, 'points' => $mineAnswer->points] : null;
         }
 
         if ($phase->state === 'results' && $position === QuizClashSession::QUESTION_COUNT) {

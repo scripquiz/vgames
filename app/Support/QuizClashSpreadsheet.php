@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Enums\QuizClashQuestionType;
+use App\Filament\Resources\QuizClashSessions\Schemas\QuizClashSessionForm;
 use App\Models\QuizClashSession;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Reader\CSV\Options as CsvOptions;
@@ -17,7 +19,7 @@ use Throwable;
  */
 class QuizClashSpreadsheet
 {
-    public const COLUMNS = ['title', 'question', 'option_1', 'option_2', 'option_3', 'option_4', 'correct', 'explanation'];
+    public const COLUMNS = ['title', 'question', 'option_1', 'option_2', 'option_3', 'option_4', 'correct', 'explanation', 'type'];
 
     /**
      * @return array{title: ?string, questions: list<array<string, mixed>>, errors: list<string>}
@@ -63,7 +65,20 @@ class QuizClashSpreadsheet
                 $result['title'] = mb_substr($row['title'], 0, 255);
             }
 
-            $rowErrors = self::validateRow($row, $line);
+            $type = self::typeFrom($row['type'] ?? '');
+
+            if ($type === null) {
+                $result['errors'][] = "Row {$line}: type must be blank (multiple choice), true_false or order.";
+
+                continue;
+            }
+
+            if ($type === QuizClashQuestionType::TrueFalse) {
+                $row['option_1'] = $row['option_1'] !== '' ? $row['option_1'] : 'True';
+                $row['option_2'] = $row['option_2'] !== '' ? $row['option_2'] : 'False';
+            }
+
+            $rowErrors = self::validateRow($row, $line, $type);
 
             if ($rowErrors !== []) {
                 array_push($result['errors'], ...$rowErrors);
@@ -71,13 +86,16 @@ class QuizClashSpreadsheet
                 continue;
             }
 
+            $hasFour = $type !== QuizClashQuestionType::TrueFalse;
+
             $questions[] = [
+                'type' => $type->value,
                 'question' => $row['question'],
                 'option_1' => $row['option_1'],
                 'option_2' => $row['option_2'],
-                'option_3' => $row['option_3'],
-                'option_4' => $row['option_4'],
-                'correct' => self::correctIndex($row['correct']),
+                'option_3' => $hasFour ? $row['option_3'] : null,
+                'option_4' => $hasFour ? $row['option_4'] : null,
+                'correct' => $type === QuizClashQuestionType::Order ? 0 : self::correctIndex($row['correct']),
                 'explanation' => ($row['explanation'] ?? '') !== '' ? $row['explanation'] : null,
             ];
         }
@@ -116,10 +134,7 @@ class QuizClashSpreadsheet
             foreach ($parsed['questions'] as $index => $question) {
                 $session->questions()->create([
                     'position' => $index + 1,
-                    'question' => $question['question'],
-                    'options' => [$question['option_1'], $question['option_2'], $question['option_3'], $question['option_4']],
-                    'correct_index' => $question['correct'],
-                    'explanation' => $question['explanation'],
+                    ...QuizClashSessionForm::toRecordData($question),
                 ]);
             }
         });
@@ -147,6 +162,9 @@ class QuizClashSpreadsheet
             ['Who defeated Goliath?', 'Saul', 'Samson', 'David', 'Joshua', 3, '1 Samuel 17'],
         ];
 
+        $samples[3] = ['Jonah was swallowed by a great fish.', 'True', 'False', null, null, 1, 'Jonah 1:17', 'true_false'];
+        $samples[4] = ['Put these in Bible order (first to last).', 'Genesis', 'Exodus', 'Leviticus', 'Numbers', null, 'Enter items in the correct order; correct is ignored.', 'order'];
+
         return self::write(collect($samples)->map(
             fn (array $sample, int $i): array => [$i === 0 ? 'Sunday Bible Clash' : null, ...$sample],
         )->all());
@@ -161,8 +179,9 @@ class QuizClashSpreadsheet
             $i === 0 ? $session->title : null,
             $question->question,
             ...array_pad(array_values($question->options ?? []), 4, null),
-            $question->correct_index + 1,
+            $question->type === QuizClashQuestionType::Order ? null : $question->correct_index + 1,
             $question->explanation,
+            $question->type === QuizClashQuestionType::Choice ? null : $question->type->value,
         ])->all());
     }
 
@@ -200,7 +219,7 @@ class QuizClashSpreadsheet
      * @param  array<string, string>  $row
      * @return list<string>
      */
-    private static function validateRow(array $row, int $line): array
+    private static function validateRow(array $row, int $line, QuizClashQuestionType $type): array
     {
         $errors = [];
 
@@ -208,19 +227,36 @@ class QuizClashSpreadsheet
             $errors[] = "Row {$line}: question is empty.";
         }
 
-        foreach (range(1, 4) as $number) {
+        $count = $type->optionCount();
+        $word = $type === QuizClashQuestionType::Order ? 'item' : 'option';
+
+        foreach (range(1, $count) as $number) {
             if (($row["option_{$number}"] ?? '') === '') {
-                $errors[] = "Row {$line}: option_{$number} is empty.";
+                $errors[] = "Row {$line}: option_{$number} is empty ({$type->label()} needs {$count} {$word}s).";
             } elseif (mb_strlen($row["option_{$number}"]) > 255) {
                 $errors[] = "Row {$line}: option_{$number} is longer than 255 characters.";
             }
         }
 
-        if (! preg_match('/^[1-4]$/', preg_replace('/^option\s*/i', '', $row['correct'] ?? '') ?? '')) {
-            $errors[] = "Row {$line}: correct must be 1 to 4.";
+        if ($type !== QuizClashQuestionType::Order
+            && ! preg_match('/^[1-'.$count.']$/', preg_replace('/^option\s*/i', '', $row['correct'] ?? '') ?? '')) {
+            $errors[] = "Row {$line}: correct must be 1 to {$count}.";
         }
 
         return $errors;
+    }
+
+    /**
+     * Reads the optional type cell: blank is multiple choice. Null when it is not recognised.
+     */
+    private static function typeFrom(string $value): ?QuizClashQuestionType
+    {
+        return match (preg_replace('/[^a-z]/', '', strtolower($value))) {
+            '', 'choice', 'multiplechoice', 'mcq' => QuizClashQuestionType::Choice,
+            'truefalse', 'tf' => QuizClashQuestionType::TrueFalse,
+            'order', 'putinorder', 'sequence' => QuizClashQuestionType::Order,
+            default => null,
+        };
     }
 
     /**

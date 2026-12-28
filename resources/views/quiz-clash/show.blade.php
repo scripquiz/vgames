@@ -83,6 +83,7 @@
             body = $('qc-body'), joinBtn = $('qc-join'), msg = $('qc-msg'), soundBtn = $('qc-sound');
         let primed = false, resultSoundedFor = -1, finishSounded = false, timeUpSoundedFor = -1, lastTick = '';
         let s = null, clockOffset = 0, bestRtt = Infinity, lastText = '', lastSecs = Infinity, phaseKey = '', deadline = 0, poll = null, shownKey = '', timeUp = false;
+        const drafts = {};
         const picked = {};
 
         const svg = (d, size = 20, extra = '') => '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ' + extra + '>' + d + '</svg>';
@@ -290,8 +291,9 @@
             if (s.state !== 'lobby') stopMusic();
             playEndMusic();
             timeUp = s.state === 'question' && (s.remaining_ms || 0) <= 0;
-            if (s.state === 'question') { if (s.my_choice !== undefined && s.my_choice !== null) picked[s.position] = s.my_choice; }
-            if (s.state === 'results' && s.my_answer) picked[s.position] = s.my_answer.choice;
+            const isOrder = s.question && s.question.type === 'order';
+            if (s.state === 'question') { if (isOrder && Array.isArray(s.my_order)) picked[s.position] = s.my_order; else if (!isOrder && s.my_choice !== undefined && s.my_choice !== null) picked[s.position] = s.my_choice; }
+            if (s.state === 'results' && s.my_answer) picked[s.position] = isOrder ? s.my_answer.order : s.my_answer.choice;
             if (s.state === 'results' && s.revealed && resultSoundedFor !== s.position) {
                 resultSoundedFor = s.position;
                 if (primed && s.joined) sfx(s.my_answer ? (s.my_answer.points > 0 ? 'correct' : 'wrong') : 'none');
@@ -381,8 +383,65 @@
             return wrap;
         }
 
-        function options(q, mode) {
+        function orderRow(n, text, cls, badge, mark) {
+            const row = el('div', undefined, 'flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-3 text-left font-semibold ' + cls);
+            row.append(el('span', n, 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold ' + badge), el('span', text, 'min-w-0 flex-1'));
+            if (mark) { const t = el('span'); t.className = 'shrink-0'; t.innerHTML = icon(mark, 22); row.append(t); }
+            return row;
+        }
+
+        function orderPicker(q, mode) {
             const wrap = el('div', undefined, 'grid gap-2.5');
+            const items = q.items || [];
+            const textOf = i => { const it = items.find(x => x.index === i); return it ? it.text : ''; };
+            const sent = picked[s.position];
+            if (mode === 'results') {
+                const correct = (s.reveal && s.reveal.correct_order) || [];
+                wrap.append(el('p', 'Correct order', 'text-xs font-extrabold uppercase tracking-wide text-emerald-700'));
+                correct.forEach((idx, n) => wrap.append(orderRow(String(n + 1), textOf(idx), 'border-emerald-500 bg-emerald-50 text-emerald-950', 'bg-emerald-500 text-white')));
+                if (Array.isArray(sent) && sent.join() !== correct.join()) {
+                    wrap.append(el('p', 'Your order', 'pt-2 text-xs font-extrabold uppercase tracking-wide text-slate-500'));
+                    sent.forEach((idx, n) => {
+                        const right = correct[n] === idx;
+                        wrap.append(orderRow(String(n + 1), textOf(idx), right ? 'border-emerald-300 bg-white text-slate-700' : 'border-rose-400 bg-rose-50 text-rose-950', right ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-500 text-white', right ? 'check' : 'x'));
+                    });
+                }
+                return wrap;
+            }
+            if (Array.isArray(sent)) {
+                sent.forEach((idx, n) => wrap.append(orderRow(String(n + 1), textOf(idx), 'border-indigo-600 bg-indigo-50 text-indigo-950', 'bg-indigo-600 text-white')));
+                return wrap;
+            }
+            const draft = drafts[s.position] || (drafts[s.position] = []);
+            wrap.append(el('p', 'Tap the items in the right order, first to last.', 'text-sm text-slate-500'));
+            items.forEach(it => {
+                const at = draft.indexOf(it.index);
+                const on = at !== -1;
+                const b = el('button', undefined, 'qc-opt flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-3 text-left font-semibold disabled:cursor-default ' + (on ? 'border-indigo-600 bg-indigo-50 text-indigo-950' : 'border-slate-200 bg-white text-slate-800 hover:border-indigo-400 hover:bg-indigo-50'));
+                b.type = 'button';
+                b.disabled = on || timeUp;
+                b.append(el('span', on ? String(at + 1) : '', 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold ' + (on ? 'bg-indigo-600 text-white' : 'border-2 border-dashed border-slate-300')), el('span', it.text, 'min-w-0 flex-1'));
+                b.onclick = () => { if (timeUp || draft.includes(it.index)) return; draft.push(it.index); sfx('tap'); shownKey = ''; render(); };
+                wrap.append(b);
+            });
+            const bar = el('div', undefined, 'flex gap-2 pt-1');
+            const undo = el('button', 'Undo', 'qc-opt btn btn-secondary flex-1 disabled:opacity-50');
+            undo.type = 'button';
+            undo.disabled = draft.length === 0 || timeUp;
+            undo.onclick = () => { draft.pop(); shownKey = ''; render(); };
+            const submit = el('button', 'Submit order', 'qc-opt btn btn-primary flex-[2] disabled:opacity-50');
+            submit.type = 'button';
+            submit.disabled = draft.length !== items.length || timeUp;
+            submit.onclick = () => send(s.position, draft.slice());
+            bar.append(undo, submit);
+            wrap.append(bar);
+            return wrap;
+        }
+
+        function options(q, mode) {
+            if (q.type === 'order') return orderPicker(q, mode);
+            const tf = q.type === 'true_false';
+            const wrap = el('div', undefined, tf ? 'grid grid-cols-2 gap-2.5' : 'grid gap-2.5');
             const chosen = picked[s.position];
             const hasChoice = chosen !== undefined && chosen !== null;
             q.options.forEach((opt, i) => {
@@ -399,7 +458,8 @@
                 b.type = 'button';
                 b.disabled = mode === 'results' || hasChoice || timeUp;
                 if (isChosen && mode === 'question') b.setAttribute('aria-pressed', 'true');
-                b.append(el('span', LETTERS[i] || String(i + 1), 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold ' + badge), el('span', opt, 'min-w-0 flex-1'));
+                if (tf) { b.classList.add('justify-center', 'py-4', 'text-lg'); b.append(el('span', opt)); }
+                else b.append(el('span', LETTERS[i] || String(i + 1), 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold ' + badge), el('span', opt, 'min-w-0 flex-1'));
                 if (isCorrect || isWrong || (isChosen && mode === 'question')) { const t = el('span'); t.className = 'shrink-0'; t.innerHTML = icon(isWrong ? 'x' : 'check', 22); b.append(t); }
                 if (mode === 'question') b.onclick = () => send(s.position, i);
                 wrap.append(b);
@@ -418,7 +478,7 @@
             } else { playersEl.classList.add('hidden'); playersEl.classList.remove('flex'); }
 
             const chosen = picked[s.position];
-            const key = [s.state, s.position, s.revealed, s.joined, chosen, timeUp].join('|');
+            const key = [s.state, s.position, s.revealed, s.joined, JSON.stringify(chosen), JSON.stringify(drafts[s.position] || []), timeUp].join('|');
             if (key === shownKey && s.state !== 'lobby' && s.state !== 'waiting') return;
             shownKey = key;
             body.replaceChildren();
@@ -503,7 +563,7 @@
             shownKey = ''; render();
             let j = {}, ok = false;
             try {
-                const r = await fetch(root.dataset.answerUrl, { method: 'POST', headers, body: JSON.stringify({ position, choice }) });
+                const r = await fetch(root.dataset.answerUrl, { method: 'POST', headers, body: JSON.stringify(Array.isArray(choice) ? { position, order: choice } : { position, choice }) });
                 j = await r.json().catch(() => ({}));
                 ok = r.ok;
             } catch (e) { j = { message: 'Network problem. Try again.' }; }

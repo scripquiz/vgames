@@ -1,11 +1,13 @@
 <?php
 
+use App\Enums\QuizClashQuestionType;
 use App\Enums\QuizClashStatus;
 use App\Enums\Role;
 use App\Exceptions\QuizClashException;
 use App\Filament\Resources\QuizClashSessions\Pages\CreateQuizClashSession;
 use App\Filament\Resources\QuizClashSessions\Pages\EditQuizClashSession;
 use App\Filament\Resources\QuizClashSessions\Pages\ListQuizClashSessions;
+use App\Filament\Resources\QuizClashSessions\Schemas\QuizClashSessionForm;
 use App\Models\QuizClashPlayer;
 use App\Models\QuizClashSession;
 use App\Models\User;
@@ -80,6 +82,77 @@ it('rejects duplicate and late answers', function () {
     expect(fn () => $this->engine->answer($this->session, $player, 1, 0, $at))->toThrow(QuizClashException::class, 'already answered');
     expect(fn () => $this->engine->answer($this->session, $player, 2, 1, $at))->toThrow(QuizClashException::class);
     expect(fn () => $this->engine->answer($this->session, clashPlayer($this->session), 1, 1, $this->start->copy()->addSeconds(53)))->toThrow(QuizClashException::class);
+});
+
+function clashFirstQuestionAs(QuizClashSession $session, array $attrs): void
+{
+    $session->questions()->where('position', 1)->first()->update($attrs);
+    Cache::flush();
+}
+
+it('scores true or false questions like a normal choice', function () {
+    clashFirstQuestionAs($this->session, ['type' => QuizClashQuestionType::TrueFalse, 'options' => ['True', 'False'], 'correct_index' => 0]);
+    $at = $this->start->copy()->addSeconds(10);
+
+    expect($this->engine->answer($this->session, clashPlayer($this->session), 1, 0, $at)['points'])->toBe(140)
+        ->and($this->engine->answer($this->session, clashPlayer($this->session), 1, 1, $at)['points'])->toBe(0);
+    expect(fn () => $this->engine->answer($this->session, clashPlayer($this->session), 1, 2, $at))->toThrow(QuizClashException::class);
+});
+
+it('scores an order question only when every item is in place and rejects partial orders', function () {
+    clashFirstQuestionAs($this->session, ['type' => QuizClashQuestionType::Order, 'options' => ['Genesis', 'Exodus', 'Leviticus', 'Numbers'], 'correct_index' => 0]);
+    $at = $this->start->copy()->addSeconds(10);
+
+    expect($this->engine->answer($this->session, clashPlayer($this->session), 1, null, $at, [0, 1, 2, 3])['points'])->toBe(140)
+        ->and($this->engine->answer($this->session, clashPlayer($this->session), 1, null, $at, [1, 0, 2, 3])['points'])->toBe(0);
+    expect(fn () => $this->engine->answer($this->session, clashPlayer($this->session), 1, null, $at, [0, 0, 1, 2]))->toThrow(QuizClashException::class, 'Put all items in order.')
+        ->and(fn () => $this->engine->answer($this->session, clashPlayer($this->session), 1, null, $at, [0, 1, 2]))->toThrow(QuizClashException::class, 'Put all items in order.');
+});
+
+it('sends order items shuffled with no options and reveals the correct order after', function () {
+    clashFirstQuestionAs($this->session, ['type' => QuizClashQuestionType::Order, 'options' => ['Genesis', 'Exodus', 'Leviticus', 'Numbers'], 'correct_index' => 0]);
+    $user = User::factory()->approved()->create();
+    $this->engine->join($this->session, $user);
+
+    $this->travelTo($this->start->copy()->addSeconds(5));
+    $question = $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertJsonPath('question.type', 'order')->json('question');
+
+    expect($question['options'])->toBe([])
+        ->and(collect($question['items'])->pluck('index')->sort()->values()->all())->toBe([0, 1, 2, 3])
+        ->and(collect($question['items'])->pluck('index')->all())->not->toBe([0, 1, 2, 3]);
+
+    $this->postJson(route('quiz-clash.answer'), ['position' => 1, 'order' => [0, 1, 2, 3]])->assertOk();
+    $this->getJson(route('quiz-clash.state'))->assertJsonPath('my_order', [0, 1, 2, 3]);
+
+    $this->travelTo($this->start->copy()->addSeconds(53));
+    $this->getJson(route('quiz-clash.state'))
+        ->assertJsonPath('reveal.correct_order', [0, 1, 2, 3])
+        ->assertJsonPath('my_answer.order', [0, 1, 2, 3])
+        ->assertJsonPath('my_answer.points', 145);
+});
+
+it('maps the form fields of each question type to the stored record', function () {
+    expect(QuizClashSessionForm::toRecordData(['type' => 'true_false', 'option_1' => '', 'option_2' => '', 'correct' => 1]))
+        ->toMatchArray(['type' => 'true_false', 'options' => ['True', 'False'], 'correct_index' => 1])
+        ->and(QuizClashSessionForm::toRecordData(['type' => 'order', 'option_1' => 'A', 'option_2' => 'B', 'option_3' => 'C', 'option_4' => 'D', 'correct' => 3]))
+        ->toMatchArray(['type' => 'order', 'options' => ['A', 'B', 'C', 'D'], 'correct_index' => 0]);
+});
+
+it('imports true or false and order rows from the type column', function () {
+    $rows = [',Q1,,,,,2,,true_false', ',Q2,A,B,C,D,,,order', ...array_slice(clashRows(), 2)];
+    $header = 'title,question,option_1,option_2,option_3,option_4,correct,explanation,type';
+
+    expect(QuizClashSpreadsheet::import($this->session, clashCsv($rows, $header), 'csv'))->toBe([]);
+
+    $questions = $this->session->questions()->orderBy('position')->get();
+    expect($questions[0]->type)->toBe(QuizClashQuestionType::TrueFalse)
+        ->and($questions[0]->options)->toBe(['True', 'False'])
+        ->and($questions[0]->correct_index)->toBe(1)
+        ->and($questions[1]->type)->toBe(QuizClashQuestionType::Order)
+        ->and($questions[2]->type)->toBe(QuizClashQuestionType::Choice);
+
+    $bad = QuizClashSpreadsheet::parse(clashCsv([',Q1,A,B,C,D,1,,picture'], $header), 'csv');
+    expect(implode(' ', $bad['errors']))->toContain('Row 2: type must be');
 });
 
 it('gives full ties a unique stable rank by time, then join time, then id', function () {

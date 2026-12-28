@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\QuizClashQuestionType;
 use App\Models\QuizClashQuestion;
 use App\Models\QuizClashSession;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -24,5 +25,29 @@ class QuizClashQuestionFactory extends Factory
             'correct_index' => 1,
             'explanation' => fake()->sentence(),
         ];
+    }
+
+    /**
+     * A True / False question whose correct answer is "True".
+     */
+    public function trueFalse(): static
+    {
+        return $this->state(fn (): array => [
+            'type' => QuizClashQuestionType::TrueFalse,
+            'options' => ['True', 'False'],
+            'correct_index' => 0,
+        ]);
+    }
+
+    /**
+     * A put-in-order question; options are stored in the correct order.
+     */
+    public function order(): static
+    {
+        return $this->state(fn (): array => [
+            'type' => QuizClashQuestionType::Order,
+            'options' => ['Genesis', 'Exodus', 'Leviticus', 'Numbers'],
+            'correct_index' => 0,
+        ]);
     }
 }

@@ -453,6 +453,9 @@ it('duplicates a game with its questions and shared music, changing only title a
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $this->actingAs(adminUser(Role::SuperAdmin));
     $this->session->update(['music_path' => 'quiz-clash-music/theme.mp3', 'end_music_path' => 'quiz-clash-music/end.mp3', 'max_players' => 40]);
+    $this->session->questions()->where('position', 1)->update(['type' => QuizClashQuestionType::TrueFalse, 'options' => json_encode(['True', 'False']), 'correct_index' => 0]);
+    $this->session->questions()->where('position', 2)->update(['type' => QuizClashQuestionType::Order, 'options' => json_encode(['Genesis', 'Exodus', 'Leviticus', 'Numbers']), 'correct_index' => 0]);
+    $this->session->unsetRelation('questions');
     $newStart = $this->start->copy()->addHours(2);
 
     Livewire::test(ListQuizClashSessions::class)
@@ -466,6 +469,8 @@ it('duplicates a game with its questions and shared music, changing only title a
         ->and($copy->max_players)->toBe(40)
         ->and($copy->questions)->toHaveCount(QuizClashSession::QUESTION_COUNT)
         ->and($copy->questions->pluck('question')->all())->toBe($this->session->questions->pluck('question')->all())
+        ->and($copy->questions->pluck('type')->all())->toBe($this->session->questions->pluck('type')->all())
+        ->and($copy->questions->firstWhere('position', 2)->options)->toBe(['Genesis', 'Exodus', 'Leviticus', 'Numbers'])
         ->and($copy->players)->toHaveCount(0);
 });
 

@@ -109,7 +109,7 @@ class QuizClashSession extends Model
             ]);
 
             foreach ($this->questions as $question) {
-                $copy->questions()->create($question->only(['position', 'question', 'options', 'correct_index', 'explanation']));
+                $copy->questions()->create($question->only(['position', 'type', 'question', 'options', 'correct_index', 'explanation']));
             }
 
             return $copy;

@@ -570,6 +570,14 @@
     --color-slate-800: #1e293b;
 }
 
+[data-theme='dark'] .qc-opt.border-slate-400 {
+    --color-slate-400: #5f706a;
+}
+
+[data-theme='dark'] .qc-badge {
+    --color-slate-200: #35453f;
+}
+
 [data-theme='dark'] .bg-orange-300 {
     --color-orange-950: #431407;
 }

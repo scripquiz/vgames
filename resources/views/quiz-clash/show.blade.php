@@ -417,7 +417,7 @@
             items.forEach(it => {
                 const at = draft.indexOf(it.index);
                 const on = at !== -1;
-                const b = el('button', undefined, 'qc-opt flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-3 text-left font-semibold disabled:cursor-default ' + (on ? 'border-indigo-600 bg-indigo-50 text-indigo-950' : 'border-slate-200 bg-white text-slate-800 hover:border-indigo-400 hover:bg-indigo-50'));
+                const b = el('button', undefined, 'qc-opt flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-3 text-left font-semibold disabled:cursor-default ' + (on ? 'border-indigo-600 bg-indigo-50 text-indigo-950' : 'border-slate-400 bg-white text-slate-800 hover:border-indigo-400 hover:bg-indigo-50'));
                 b.type = 'button';
                 b.disabled = on || timeUp;
                 b.append(el('span', on ? String(at + 1) : '', 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold ' + (on ? 'bg-indigo-600 text-white' : 'border-2 border-dashed border-slate-300')), el('span', it.text, 'min-w-0 flex-1'));
@@ -448,9 +448,9 @@
                 const isChosen = hasChoice && chosen === i;
                 const isCorrect = mode === 'results' && s.reveal && s.reveal.correct_index === i;
                 const isWrong = mode === 'results' && isChosen && !isCorrect;
-                let cls = 'border-slate-200 bg-white text-slate-800 hover:border-indigo-400 hover:bg-indigo-50';
-                let badge = 'bg-slate-100 text-slate-600';
-                if (mode === 'results') { cls = 'border-slate-200 bg-white text-slate-500 opacity-70'; }
+                let cls = 'border-slate-400 bg-white text-slate-800 hover:border-indigo-400 hover:bg-indigo-50';
+                let badge = 'qc-badge bg-slate-200 text-slate-600';
+                if (mode === 'results') { cls = 'border-slate-400 bg-white text-slate-500 opacity-70'; }
                 if (isChosen && mode === 'question') { cls = 'border-indigo-600 bg-indigo-50 text-indigo-950 ring-2 ring-indigo-500 shadow-md'; badge = 'bg-indigo-600 text-white'; }
                 if (isCorrect) { cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-400 opacity-100'; badge = 'bg-emerald-500 text-white'; }
                 if (isWrong) { cls = 'border-rose-500 bg-rose-50 text-rose-950 ring-2 ring-rose-300 opacity-100'; badge = 'bg-rose-500 text-white'; }

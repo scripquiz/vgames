@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\QuizClashEngine;
 use App\Support\QuizClashSpreadsheet;
 use Database\Seeders\GamesSeeder;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -284,6 +285,24 @@ it('lets an admin set the timing per game within limits', function () {
 
     expect($game->fresh())->question_seconds->toBe(30)->result_seconds->toBe(15)
         ->and($game->fresh()->cycleSeconds())->toBe(45);
+});
+
+it('saves reordered questions without clashing positions', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    $game = QuizClashSession::factory()->withQuestions()->startingAt(now()->addHours(3))->create();
+    $original = $game->questions()->pluck('question')->all();
+
+    $page = Livewire::test(EditQuizClashSession::class, ['record' => $game->getRouteKey()]);
+    $page->callAction(
+        TestAction::make('reorder')->schemaComponent('questions'),
+        arguments: ['items' => array_reverse(array_keys($page->get('data.questions')))],
+    )
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($game->questions()->pluck('question')->all())->toBe(array_reverse($original))
+        ->and($game->questions()->pluck('position')->all())->toBe([1, 2, 3, 4, 5]);
 });
 
 it('locks the timing once the lobby has opened', function () {

@@ -15,6 +15,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class QuizClashSessionForm
 {
@@ -25,6 +26,9 @@ class QuizClashSessionForm
     public const RESULT_SECONDS_MIN = 10;
 
     public const RESULT_SECONDS_MAX = 60;
+
+    /** Temporary shift applied to question positions while a reorder is saved (column is a tinyint). */
+    private const POSITION_OFFSET = 100;
 
     public static function configure(Schema $schema): Schema
     {
@@ -97,6 +101,7 @@ class QuizClashSessionForm
                         ->addable(false)
                         ->deletable(false)
                         ->orderColumn('position')
+                        ->saveRelationshipsUsing(fn (Repeater $component) => self::saveQuestions($component))
                         ->collapsible()
                         ->itemLabel(fn (array $state): ?string => $state['question'] ?? null)
                         ->mutateRelationshipDataBeforeFillUsing(function (array $data): array {
@@ -169,6 +174,24 @@ class QuizClashSessionForm
                 $fail('This overlaps another Quiz Clash game. Only one game can run at a time.');
             }
         };
+    }
+
+    /**
+     * Saves the questions after moving the current positions out of range, so a reorder
+     * never collides with the unique (session, position) index while rows are renumbered.
+     */
+    private static function saveQuestions(Repeater $component): void
+    {
+        DB::transaction(function () use ($component): void {
+            $component->getRelationship()->update(['position' => DB::raw('position + '.self::POSITION_OFFSET)]);
+
+            foreach ($component->getCachedExistingRecords() as $question) {
+                $question->position += self::POSITION_OFFSET;
+                $question->syncOriginalAttribute('position');
+            }
+
+            $component->saveToRelationship();
+        });
     }
 
     /**

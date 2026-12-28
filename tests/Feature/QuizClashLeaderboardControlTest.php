@@ -97,7 +97,7 @@ it('deletes the results but keeps the game and its questions', function () {
     expect($this->session->players()->count())->toBe(0)
         ->and($this->session->answers()->count())->toBe(0)
         ->and($this->session->fresh()->status)->toBe(QuizClashStatus::Finished)
-        ->and($this->session->questions()->count())->toBe(QuizClashSession::QUESTION_COUNT)
+        ->and($this->session->questions()->count())->toBe(QuizClashSession::MIN_QUESTIONS)
         ->and($this->older->players()->count())->toBe(1)
         ->and($this->older->answers()->count())->toBe(1);
 

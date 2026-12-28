@@ -48,7 +48,7 @@ class EditQuizClashSession extends EditRecord
 
                 $session->refresh();
                 $this->fillForm();
-                Notification::make()->title('5 questions imported')->success()->send();
+                Notification::make()->title($session->questions()->count().' questions imported')->success()->send();
             }),
             DeleteAction::make(),
         ];

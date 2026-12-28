@@ -228,17 +228,42 @@ it('shows only the top 3 plus the playing user after a question', function () {
 it('sends no standings with the last question results, even for a hidden game', function (bool $hidden) {
     $this->session->update(['hidden_at' => $hidden ? now() : null]);
     $player = clashPlayer($this->session, ['score' => 300]);
-    $last = $this->start->copy()->addSeconds((QuizClashSession::QUESTION_COUNT - 1) * $this->session->cycleSeconds() + 53);
+    $last = $this->start->copy()->addSeconds((QuizClashSession::MIN_QUESTIONS - 1) * $this->session->cycleSeconds() + 53);
 
     $this->travelTo($last);
     $this->actingAs($player->user)->getJson(route('quiz-clash.state'))
         ->assertJsonPath('state', 'results')
-        ->assertJsonPath('position', QuizClashSession::QUESTION_COUNT)
+        ->assertJsonPath('position', QuizClashSession::MIN_QUESTIONS)
         ->assertJsonPath('final_next', true)
         ->assertJsonPath('reveal.correct_index', 1)
         ->assertJsonMissingPath('top')
         ->assertJsonMissingPath('me');
 })->with(['visible' => false, 'hidden' => true]);
+
+it('plays a game with more than the minimum number of questions to the end', function () {
+    $this->session->delete();
+    $long = QuizClashSession::factory()->withQuestions(QuizClashSession::MAX_QUESTIONS)->startingAt($this->start)->create();
+    $player = clashPlayer($long);
+    $cycle = $long->cycleSeconds();
+
+    expect($long->endsAt()->equalTo($this->start->copy()->addSeconds(QuizClashSession::MAX_QUESTIONS * $cycle)))->toBeTrue();
+
+    $this->travelTo($this->start->copy()->addSeconds(5 * $cycle + 5));
+    $this->actingAs($player->user)->getJson(route('quiz-clash.state'))
+        ->assertJsonPath('state', 'question')
+        ->assertJsonPath('position', 6)
+        ->assertJsonPath('total', QuizClashSession::MAX_QUESTIONS);
+
+    $this->travelTo($this->start->copy()->addSeconds((QuizClashSession::MAX_QUESTIONS - 1) * $cycle + 53));
+    $this->getJson(route('quiz-clash.state'))
+        ->assertJsonPath('state', 'results')
+        ->assertJsonPath('position', QuizClashSession::MAX_QUESTIONS)
+        ->assertJsonPath('final_next', true);
+
+    $this->travelTo($long->endsAt()->addSeconds(5));
+    Cache::flush();
+    $this->getJson(route('quiz-clash.state'))->assertJsonPath('state', 'finished');
+});
 
 it('serves join and answer through the endpoints and blocks guests and unapproved users', function () {
     $this->postJson(route('quiz-clash.join'))->assertUnauthorized();
@@ -467,7 +492,7 @@ it('duplicates a game with its questions and shared music, changing only title a
         ->and($copy->music_path)->toBe('quiz-clash-music/theme.mp3')
         ->and($copy->end_music_path)->toBe('quiz-clash-music/end.mp3')
         ->and($copy->max_players)->toBe(40)
-        ->and($copy->questions)->toHaveCount(QuizClashSession::QUESTION_COUNT)
+        ->and($copy->questions)->toHaveCount(QuizClashSession::MIN_QUESTIONS)
         ->and($copy->questions->pluck('question')->all())->toBe($this->session->questions->pluck('question')->all())
         ->and($copy->questions->pluck('type')->all())->toBe($this->session->questions->pluck('type')->all())
         ->and($copy->questions->firstWhere('position', 2)->options)->toBe(['Genesis', 'Exodus', 'Leviticus', 'Numbers'])
@@ -546,7 +571,15 @@ function clashRows(int $count = 5): array
     return collect(range(1, $count))->map(fn ($n) => ($n === 1 ? 'New title' : '').','."Q{$n},A,B,C,D,2,note")->all();
 }
 
-it('imports five questions from csv and replaces the existing ones', function () {
+it('accepts up to ten questions and rejects fewer than five or more than ten', function () {
+    expect(QuizClashSpreadsheet::import($this->session, clashCsv(clashRows(10)), 'csv'))->toBe([])
+        ->and($this->session->questions()->count())->toBe(10)
+        ->and(QuizClashSpreadsheet::import($this->session, clashCsv(clashRows(4)), 'csv'))->toContain('The file must contain 5 to 10 questions (found 4).')
+        ->and(QuizClashSpreadsheet::import($this->session, clashCsv(clashRows(11)), 'csv'))->toContain('The file must contain 5 to 10 questions (found 11).')
+        ->and($this->session->questions()->count())->toBe(10);
+});
+
+it('imports questions from csv and replaces the existing ones', function () {
     $errors = QuizClashSpreadsheet::import($this->session, clashCsv(clashRows()), 'csv');
 
     expect($errors)->toBe([])

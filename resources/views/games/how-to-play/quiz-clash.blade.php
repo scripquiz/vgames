@@ -1,5 +1,5 @@
 <p>
-    A live quiz for up to 100 players. Everyone gets the same 5 questions at the same moment. The game starts and runs by itself on the clock.
+    A live quiz for up to 100 players. Everyone gets the same questions at the same moment. The game starts and runs by itself on the clock.
 </p>
 
 <h3 class="font-bold text-slate-900">Joining</h3>

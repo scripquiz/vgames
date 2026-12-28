@@ -42,8 +42,10 @@ final class QuizClashPhase
             return new self('lobby', 0, -$elapsed, 0, false);
         }
 
-        if ($elapsed >= $cycleMs * QuizClashSession::QUESTION_COUNT) {
-            return new self('finished', QuizClashSession::QUESTION_COUNT, 0, 0, true);
+        $questionCount = $session->questionCount();
+
+        if ($elapsed >= $cycleMs * $questionCount) {
+            return new self('finished', $questionCount, 0, 0, true);
         }
 
         $position = intdiv($elapsed, $cycleMs) + 1;

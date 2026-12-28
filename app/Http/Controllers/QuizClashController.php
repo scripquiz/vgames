@@ -68,7 +68,7 @@ class QuizClashController extends Controller
             'grace_ms' => QuizClashPhase::GRACE_MS,
             'pause_ms' => max(0, $session->result_seconds * 1000 - QuizClashPhase::GRACE_MS),
             'position' => $position,
-            'total' => QuizClashSession::QUESTION_COUNT,
+            'total' => $session->questionCount(),
             'players' => $this->engine->playerCount($session),
             'max_players' => $session->max_players,
             'joined' => $player !== null,
@@ -123,7 +123,7 @@ class QuizClashController extends Controller
         abort_unless($this->canPlay($request->user()), 403);
 
         $data = $request->validate([
-            'position' => ['required', 'integer', 'between:1,'.QuizClashSession::QUESTION_COUNT],
+            'position' => ['required', 'integer', 'between:1,'.QuizClashSession::MAX_QUESTIONS],
             'choice' => ['required_without:order', 'nullable', 'integer', 'between:0,9'],
             'order' => ['required_without:choice', 'nullable', 'array', 'max:10'],
             'order.*' => ['integer', 'between:0,9'],
@@ -176,7 +176,7 @@ class QuizClashController extends Controller
             $block['my_answer'] = $mineAnswer ? ['choice' => $mineAnswer->choice, 'order' => $mineAnswer->sequence, 'points' => $mineAnswer->points] : null;
         }
 
-        if ($phase->state === 'results' && $position === QuizClashSession::QUESTION_COUNT) {
+        if ($phase->state === 'results' && $position === $session->questionCount()) {
             return $block + ['final_next' => true];
         }
 

@@ -40,7 +40,7 @@ class CreateQuizClashSession extends CreateRecord
                 }
 
                 $this->form->fill($state);
-                Notification::make()->title('5 questions loaded. Review them, then create the game.')->success()->send();
+                Notification::make()->title(count($parsed['questions']).' questions loaded. Review them, then create the game.')->success()->send();
             }),
         ];
     }

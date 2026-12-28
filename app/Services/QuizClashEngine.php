@@ -35,6 +35,7 @@ class QuizClashEngine
         $candidates = QuizClashSession::query()
             ->where('status', '!=', QuizClashStatus::Cancelled)
             ->where('starts_at', '>', $now->copy()->subHours(2))
+            ->withCount('questions')
             ->orderBy('starts_at')
             ->get()
             ->filter(fn (QuizClashSession $s) => $s->endsAt()->copy()->addMinutes(self::LINGER_MINUTES)->greaterThan($now));
@@ -227,7 +228,7 @@ class QuizClashEngine
     /** Drop the cached standings of every question, after a game's results are deleted. */
     public function forgetStandings(QuizClashSession $session): void
     {
-        foreach (range(1, QuizClashSession::QUESTION_COUNT) as $position) {
+        foreach (range(1, QuizClashSession::MAX_QUESTIONS) as $position) {
             Cache::forget($this->standingsKey($session, $position));
         }
     }
@@ -285,7 +286,7 @@ class QuizClashEngine
                     $session->update(['status' => QuizClashStatus::Finished, 'finished_at' => $now]);
                 });
 
-                Cache::put($this->standingsKey($session, QuizClashSession::QUESTION_COUNT), $standings, now()->addHour());
+                Cache::put($this->standingsKey($session, $session->questionCount()), $standings, now()->addHour());
                 $count++;
             });
 

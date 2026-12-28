@@ -100,10 +100,11 @@ class QuizClashSpreadsheet
             ];
         }
 
-        $expected = QuizClashSession::QUESTION_COUNT;
+        $min = QuizClashSession::MIN_QUESTIONS;
+        $max = QuizClashSession::MAX_QUESTIONS;
 
-        if ($result['errors'] === [] && count($questions) !== $expected) {
-            $result['errors'][] = "The file must contain exactly {$expected} questions (found ".count($questions).').';
+        if ($result['errors'] === [] && (count($questions) < $min || count($questions) > $max)) {
+            $result['errors'][] = "The file must contain {$min} to {$max} questions (found ".count($questions).').';
         }
 
         $result['questions'] = $result['errors'] === [] ? $questions : [];

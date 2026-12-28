@@ -134,7 +134,7 @@ class GamesSeeder extends Seeder
             ],
             'quiz-clash' => [
                 'name' => 'Quiz Clash',
-                'description' => 'A live quiz for up to 100 players. Five questions, answered at the same moment. Faster correct answers score more.',
+                'description' => 'A live quiz for up to 100 players. The same questions, answered at the same moment. Faster correct answers score more.',
                 'active' => true,
                 'sort_direction' => SortDirection::Desc,
                 'score_rule' => ScoreRule::Best,

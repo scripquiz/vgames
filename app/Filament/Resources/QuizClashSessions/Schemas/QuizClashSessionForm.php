@@ -47,11 +47,12 @@ class QuizClashSessionForm
                         ->seconds(false)
                         ->required()
                         ->helperText(fn (Get $get): string => 'The lobby opens 5 minutes earlier. The game takes about '
-                            .self::gameMinutes((int) $get('question_seconds'), (int) $get('result_seconds')).' minutes.')
+                            .self::gameMinutes((int) $get('question_seconds'), (int) $get('result_seconds'), self::formQuestionCount($get)).' minutes.')
                         ->rule(fn (?QuizClashSession $record, Get $get): Closure => self::noOverlap(
                             $record,
                             (int) ($get('question_seconds') ?: $record?->question_seconds),
                             (int) ($get('result_seconds') ?: $record?->result_seconds),
+                            self::formQuestionCount($get) ?: (int) $record?->questionCount(),
                         )),
                     FileUpload::make('music_path')
                         ->label('Lobby music')
@@ -91,18 +92,19 @@ class QuizClashSessionForm
                 ]),
 
             Section::make('Questions')
-                ->description('Exactly 5 questions, shown in this order.')
+                ->description(QuizClashSession::MIN_QUESTIONS.' to '.QuizClashSession::MAX_QUESTIONS.' questions, shown in this order. The number is locked once the lobby opens.')
                 ->columnSpanFull()
                 ->schema([
                     Repeater::make('questions')
                         ->relationship(modifyQueryUsing: fn ($query) => $query->orderBy('position'))
                         ->hiddenLabel()
                         ->columns(2)
-                        ->defaultItems(QuizClashSession::QUESTION_COUNT)
-                        ->minItems(QuizClashSession::QUESTION_COUNT)
-                        ->maxItems(QuizClashSession::QUESTION_COUNT)
-                        ->addable(false)
-                        ->deletable(false)
+                        ->defaultItems(QuizClashSession::MIN_QUESTIONS)
+                        ->minItems(QuizClashSession::MIN_QUESTIONS)
+                        ->maxItems(QuizClashSession::MAX_QUESTIONS)
+                        ->addActionLabel('Add question')
+                        ->addable(fn (?QuizClashSession $record): bool => ! self::timingLocked($record))
+                        ->deletable(fn (?QuizClashSession $record): bool => ! self::timingLocked($record))
                         ->orderColumn('position')
                         ->saveRelationshipsUsing(fn (Repeater $component) => self::saveQuestions($component))
                         ->collapsible()
@@ -247,25 +249,36 @@ class QuizClashSessionForm
     /**
      * Whole minutes a game runs for, rounded up, with the default timing for blank values.
      */
-    public static function gameMinutes(int $questionSeconds, int $resultSeconds): int
+    public static function gameMinutes(int $questionSeconds, int $resultSeconds, int $questionCount = 0): int
     {
         $cycle = ($questionSeconds ?: 50) + ($resultSeconds ?: 22);
 
-        return (int) ceil(QuizClashSession::QUESTION_COUNT * $cycle / 60);
+        return (int) ceil(($questionCount ?: QuizClashSession::MIN_QUESTIONS) * $cycle / 60);
+    }
+
+    /**
+     * The number of questions currently in the form's repeater.
+     */
+    private static function formQuestionCount(Get $get): int
+    {
+        $questions = $get('questions');
+
+        return is_array($questions) ? count($questions) : 0;
     }
 
     /**
      * A game occupies its lobby (5 min before) through its end plus a short linger.
-     * Blank timing falls back to the longest allowed, so an unknown length never slips past the check.
+     * Blank timing or question count falls back to the longest allowed, so an unknown length never slips past the check.
      */
-    public static function noOverlap(?QuizClashSession $record, int $questionSeconds = 0, int $resultSeconds = 0): Closure
+    public static function noOverlap(?QuizClashSession $record, int $questionSeconds = 0, int $resultSeconds = 0, int $questionCount = 0): Closure
     {
         $cycle = ($questionSeconds ?: self::QUESTION_SECONDS_MAX) + ($resultSeconds ?: self::RESULT_SECONDS_MAX);
+        $totalSeconds = ($questionCount ?: QuizClashSession::MAX_QUESTIONS) * $cycle;
 
-        return function (string $attribute, mixed $value, Closure $fail) use ($record, $cycle): void {
+        return function (string $attribute, mixed $value, Closure $fail) use ($record, $totalSeconds): void {
             $start = Carbon::parse($value);
             $from = $start->copy()->subMinutes(QuizClashSession::LOBBY_MINUTES);
-            $to = $start->copy()->addSeconds(QuizClashSession::QUESTION_COUNT * $cycle)->addMinutes(2);
+            $to = $start->copy()->addSeconds($totalSeconds)->addMinutes(2);
 
             $clash = QuizClashSession::query()
                 ->where('status', '!=', QuizClashStatus::Cancelled)

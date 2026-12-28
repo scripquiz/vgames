@@ -32,10 +32,10 @@ class QuizClashSessionFactory extends Factory
         return $this->state(['starts_at' => $startsAt]);
     }
 
-    public function withQuestions(): static
+    public function withQuestions(int $count = QuizClashSession::MIN_QUESTIONS): static
     {
-        return $this->afterCreating(function (QuizClashSession $session): void {
-            foreach (range(1, QuizClashSession::QUESTION_COUNT) as $position) {
+        return $this->afterCreating(function (QuizClashSession $session) use ($count): void {
+            foreach (range(1, $count) as $position) {
                 QuizClashQuestion::factory()->create([
                     'quiz_clash_session_id' => $session->id,
                     'position' => $position,

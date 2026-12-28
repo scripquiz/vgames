@@ -24,7 +24,9 @@ class QuizClashSession extends Model
     /** @use HasFactory<QuizClashSessionFactory> */
     use HasFactory;
 
-    public const QUESTION_COUNT = 5;
+    public const MIN_QUESTIONS = 5;
+
+    public const MAX_QUESTIONS = 10;
 
     public const LOBBY_MINUTES = 5;
 
@@ -72,7 +74,22 @@ class QuizClashSession extends Model
 
     public function totalSeconds(): int
     {
-        return self::QUESTION_COUNT * $this->cycleSeconds();
+        return $this->questionCount() * $this->cycleSeconds();
+    }
+
+    /**
+     * How many questions this game plays. Uses a loaded count or relation when
+     * present; a game with no questions yet counts as the minimum.
+     */
+    public function questionCount(): int
+    {
+        $count = match (true) {
+            $this->relationLoaded('questions') => $this->questions->count(),
+            isset($this->attributes['questions_count']) => (int) $this->attributes['questions_count'],
+            default => $this->questions()->count(),
+        };
+
+        return $count > 0 ? $count : self::MIN_QUESTIONS;
     }
 
     public function musicUrl(): ?string

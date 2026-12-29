@@ -98,9 +98,14 @@
         @apply mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-slate-900 max-sm:py-3 shadow-xs transition placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/15;
     }
 
-    /* Larger password dots. The line height keeps these fields as tall as the others. */
+    /* A fixed height keeps every text box the same size, whatever font size it shows. */
+    input.input {
+        @apply h-[2.875rem] max-sm:h-[3.125rem];
+    }
+
+    /* Larger password dots. */
     .input[type='password'] {
-        @apply text-2xl leading-6 tracking-widest max-sm:leading-[1.6875rem];
+        @apply text-2xl leading-6 tracking-widest;
     }
 
     .checkbox {

@@ -13,6 +13,7 @@
 <ul class="list-disc space-y-1 pl-5">
     <li>Each question has <strong>50 seconds</strong> to answer, then a <strong>20 second</strong> pause with the answer and the leaderboard.</li>
     <li>Your first answer is final.</li>
+    <li>Stay on this page during a question. If you switch tabs or apps, that question locks and scores 0.</li>
 </ul>
 
 <h3 class="font-bold text-slate-900">Scoring</h3>

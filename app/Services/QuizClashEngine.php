@@ -6,6 +6,7 @@ use App\Enums\QuizClashQuestionType;
 use App\Enums\QuizClashStatus;
 use App\Exceptions\QuizClashException;
 use App\Models\QuizClashAnswer;
+use App\Models\QuizClashLeave;
 use App\Models\QuizClashPlayer;
 use App\Models\QuizClashSession;
 use App\Models\User;
@@ -23,6 +24,9 @@ class QuizClashEngine
 {
     /** How long after the last answer window a finished game stays on the page. */
     public const LINGER_MINUTES = 10;
+
+    /** Shown when a player answers a question they left the page during. */
+    public const LEFT_MESSAGE = 'You left the game during this question — 0 points for this one.';
 
     /**
      * The session the page should show: the running one, else the next one.
@@ -154,13 +158,21 @@ class QuizClashEngine
      *
      * @throws QuizClashException
      */
-    public function answer(QuizClashSession $session, QuizClashPlayer $player, int $position, ?int $choice, ?CarbonInterface $now = null, ?array $order = null): array
+    public function answer(QuizClashSession $session, QuizClashPlayer $player, int $position, ?int $choice, ?CarbonInterface $now = null, ?array $order = null, bool $left = false): array
     {
         $now ??= now();
         $phase = QuizClashPhase::at($session, $now);
 
         if ($session->status !== QuizClashStatus::Scheduled || ! $phase->acceptsAnswerFor($position, $session)) {
             throw new QuizClashException('late', 'This question is closed.');
+        }
+
+        if ($left) {
+            $this->leave($session, $player, $position, $now);
+        }
+
+        if ($this->hasLeft($player, $position)) {
+            throw new QuizClashException('left', self::LEFT_MESSAGE, 409);
         }
 
         $question = $session->questions()->where('position', $position)->first();
@@ -211,6 +223,52 @@ class QuizClashEngine
         }
 
         return ['points' => $points];
+    }
+
+    /**
+     * Note that a player left the page while a question was open and before
+     * answering it, which locks that question at 0 points. Ignored once the
+     * question is closed or answered, and a second leave changes nothing.
+     *
+     * @return bool Whether the question is now locked for the player.
+     */
+    public function leave(QuizClashSession $session, QuizClashPlayer $player, int $position, ?CarbonInterface $now = null): bool
+    {
+        $now ??= now();
+
+        if ($session->status !== QuizClashStatus::Scheduled || ! QuizClashPhase::at($session, $now)->acceptsAnswerFor($position, $session)) {
+            return false;
+        }
+
+        $answered = QuizClashAnswer::query()
+            ->where('quiz_clash_player_id', $player->id)
+            ->where('position', $position)
+            ->exists();
+
+        if ($answered) {
+            return false;
+        }
+
+        try {
+            QuizClashLeave::firstOrCreate([
+                'quiz_clash_player_id' => $player->id,
+                'position' => $position,
+            ], [
+                'quiz_clash_session_id' => $session->id,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            // A parallel request recorded the same leave first.
+        }
+
+        return true;
+    }
+
+    public function hasLeft(QuizClashPlayer $player, int $position): bool
+    {
+        return QuizClashLeave::query()
+            ->where('quiz_clash_player_id', $player->id)
+            ->where('position', $position)
+            ->exists();
     }
 
     /**

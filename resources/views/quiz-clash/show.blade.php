@@ -32,6 +32,7 @@
                 data-state-url="{{ route('quiz-clash.state') }}"
                 data-join-url="{{ route('quiz-clash.join') }}"
                 data-answer-url="{{ route('quiz-clash.answer') }}"
+                data-leave-url="{{ route('quiz-clash.leave') }}"
                 data-csrf="{{ csrf_token() }}">
                 <div class="flex items-center justify-between gap-3 bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3 text-white">
                     <p class="flex min-w-0 items-center gap-2 text-sm font-semibold">
@@ -69,6 +70,7 @@
         #qc-body > *:nth-child(3) { animation-delay: .06s; }
         #qc-body > *:nth-child(4) { animation-delay: .09s; }
         #qc-body > *:nth-child(5) { animation-delay: .12s; }
+        #qc { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
         .qc-opt { transition: transform .12s ease, border-color .12s ease, background-color .12s ease, box-shadow .12s ease; }
         .qc-opt:not(:disabled):active { transform: scale(.98); }
         @media (prefers-reduced-motion: reduce) { #qc-body > * { animation: none; } .qc-opt { transition: none; } }
@@ -85,6 +87,12 @@
         let s = null, clockOffset = 0, bestRtt = Infinity, lastText = '', lastSecs = Infinity, phaseKey = '', deadline = 0, poll = null, shownKey = '', timeUp = false;
         const drafts = {};
         const picked = {};
+        const leftQ = {};
+        const LEFT_MESSAGE = 'You left the game during this question — 0 points for this one.';
+        const LEAVE_BLUR_MS = 2000;
+        const isLocked = () => timeUp || !!(s && leftQ[s.position]);
+
+        ['contextmenu', 'copy', 'cut', 'selectstart', 'dragstart'].forEach(type => root.addEventListener(type, (e) => e.preventDefault()));
 
         const svg = (d, size = 20, extra = '') => '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ' + extra + '>' + d + '</svg>';
         const ICONS = {
@@ -222,6 +230,27 @@
         document.addEventListener('pointerdown', keepAwake, { capture: true });
         document.addEventListener('visibilitychange', keepAwake);
 
+        let blurTimer = null;
+        function canLeave() {
+            return !!s && s.state === 'question' && s.joined && !timeUp && (picked[s.position] === undefined || picked[s.position] === null) && !leftQ[s.position];
+        }
+        function postLeave(position) {
+            try { fetch(root.dataset.leaveUrl, { method: 'POST', keepalive: true, headers, body: JSON.stringify({ position }) }).catch(() => {}); } catch (e) {}
+        }
+        function markLeft() {
+            if (!canLeave()) return;
+            const position = s.position;
+            leftQ[position] = true;
+            postLeave(position);
+            shownKey = ''; render();
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') markLeft();
+            else if (s && s.state === 'question' && leftQ[s.position] && !s.my_left) postLeave(s.position);
+        });
+        window.addEventListener('blur', () => { clearTimeout(blurTimer); blurTimer = setTimeout(markLeft, LEAVE_BLUR_MS); });
+        window.addEventListener('focus', () => clearTimeout(blurTimer));
+
         function note(freq, at, dur, type = 'sine', vol = 0.12) {
             const t = ac.currentTime + at;
             const o = ac.createOscillator(), g = ac.createGain();
@@ -293,6 +322,7 @@
             timeUp = s.state === 'question' && (s.remaining_ms || 0) <= 0;
             const isOrder = s.question && s.question.type === 'order';
             if (s.state === 'question') { if (isOrder && Array.isArray(s.my_order)) picked[s.position] = s.my_order; else if (!isOrder && s.my_choice !== undefined && s.my_choice !== null) picked[s.position] = s.my_choice; }
+            if (s.state === 'question' && s.my_left) leftQ[s.position] = true;
             if (s.state === 'results' && s.my_answer) picked[s.position] = isOrder ? s.my_answer.order : s.my_answer.choice;
             if (s.state === 'results' && s.revealed && resultSoundedFor !== s.position) {
                 resultSoundedFor = s.position;
@@ -335,7 +365,7 @@
             if (tickKey !== lastTick) {
                 lastTick = tickKey;
                 const answered = picked[s.position] !== undefined && picked[s.position] !== null;
-                if (s.state === 'question' && s.joined && !answered && secs >= 1 && secs <= 5) sfx('tick');
+                if (s.state === 'question' && s.joined && !answered && !leftQ[s.position] && secs >= 1 && secs <= 5) sfx('tick');
                 else if (s.state === 'lobby' && s.joined && secs >= 1 && secs <= 3) sfx('beep');
             }
             lastSecs = Math.min(lastSecs, secs);
@@ -347,6 +377,7 @@
 
         function lockTimeUp() {
             body.querySelectorAll('button.qc-opt').forEach(b => b.disabled = true);
+            if (leftQ[s.position]) return;
             if (!picked[s.position] && picked[s.position] !== 0) {
                 if (timeUpSoundedFor !== s.position) { timeUpSoundedFor = s.position; sfx('timeup'); }
                 status.textContent = "Time's up";
@@ -419,19 +450,19 @@
                 const on = at !== -1;
                 const b = el('button', undefined, 'qc-opt flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-3 text-left font-semibold disabled:cursor-default ' + (on ? 'border-indigo-600 bg-indigo-50 text-indigo-950' : 'border-slate-400 bg-white text-slate-800 hover:border-indigo-400 hover:bg-indigo-50'));
                 b.type = 'button';
-                b.disabled = on || timeUp;
+                b.disabled = on || isLocked();
                 b.append(el('span', on ? String(at + 1) : '', 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold ' + (on ? 'bg-indigo-600 text-white' : 'border-2 border-dashed border-slate-300')), el('span', it.text, 'min-w-0 flex-1'));
-                b.onclick = () => { if (timeUp || draft.includes(it.index)) return; draft.push(it.index); sfx('tap'); shownKey = ''; render(); };
+                b.onclick = () => { if (isLocked() || draft.includes(it.index)) return; draft.push(it.index); sfx('tap'); shownKey = ''; render(); };
                 wrap.append(b);
             });
             const bar = el('div', undefined, 'flex gap-2 pt-1');
             const undo = el('button', 'Undo', 'qc-opt btn btn-secondary flex-1 disabled:opacity-50');
             undo.type = 'button';
-            undo.disabled = draft.length === 0 || timeUp;
+            undo.disabled = draft.length === 0 || isLocked();
             undo.onclick = () => { draft.pop(); shownKey = ''; render(); };
             const submit = el('button', 'Submit order', 'qc-opt btn btn-primary flex-[2] disabled:opacity-50');
             submit.type = 'button';
-            submit.disabled = draft.length !== items.length || timeUp;
+            submit.disabled = draft.length !== items.length || isLocked();
             submit.onclick = () => send(s.position, draft.slice());
             bar.append(undo, submit);
             wrap.append(bar);
@@ -456,7 +487,7 @@
                 if (isWrong) { cls = 'border-rose-500 bg-rose-50 text-rose-950 ring-2 ring-rose-300 opacity-100'; badge = 'bg-rose-500 text-white'; }
                 const b = el('button', undefined, 'qc-opt flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-3 text-left font-semibold disabled:cursor-default ' + cls);
                 b.type = 'button';
-                b.disabled = mode === 'results' || hasChoice || timeUp;
+                b.disabled = mode === 'results' || hasChoice || isLocked();
                 if (isChosen && mode === 'question') b.setAttribute('aria-pressed', 'true');
                 if (tf) { b.classList.add('justify-center', 'py-4', 'text-lg'); b.append(el('span', opt)); }
                 else b.append(el('span', LETTERS[i] || String(i + 1), 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold ' + badge), el('span', opt, 'min-w-0 flex-1'));
@@ -478,7 +509,7 @@
             } else { playersEl.classList.add('hidden'); playersEl.classList.remove('flex'); }
 
             const chosen = picked[s.position];
-            const key = [s.state, s.position, s.revealed, s.joined, JSON.stringify(chosen), JSON.stringify(drafts[s.position] || []), timeUp].join('|');
+            const key = [s.state, s.position, s.revealed, s.joined, JSON.stringify(chosen), JSON.stringify(drafts[s.position] || []), timeUp, !!leftQ[s.position], !!s.my_left].join('|');
             if (key === shownKey && s.state !== 'lobby' && s.state !== 'waiting') return;
             shownKey = key;
             body.replaceChildren();
@@ -524,6 +555,7 @@
                 const has = chosen !== undefined && chosen !== null;
                 if (has) body.append(withIcon('p', 'lock', 16, 'flex items-center gap-2 text-sm font-medium text-indigo-700'));
                 if (has) body.lastChild.append(el('span', 'Answer locked. Please wait...'));
+                if (!has && leftQ[s.position]) { body.append(withIcon('p', 'lock', 16, 'flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700')); body.lastChild.append(el('span', LEFT_MESSAGE)); }
                 if (timeUp) lockTimeUp();
                 return;
             }
@@ -536,8 +568,9 @@
                 if (s.reveal && s.reveal.explanation) body.append(el('p', s.reveal.explanation, 'rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600'));
                 if (s.joined) {
                     const ok = s.my_answer && s.my_answer.points > 0;
+                    const wasLeft = s.my_left || (!s.my_answer && leftQ[s.position]);
                     const chip = withIcon('p', ok ? 'check' : 'x', 18, 'flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold ' + (ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'));
-                    chip.append(el('span', ok ? 'Correct. +' + s.my_answer.points + ' points' : (s.my_answer ? 'Wrong answer — 0 points' : 'No answer — 0 points')));
+                    chip.append(el('span', ok ? 'Correct. +' + s.my_answer.points + ' points' : (s.my_answer ? 'Wrong answer — 0 points' : (wasLeft ? 'Left the game — 0 points' : 'No answer — 0 points'))));
                     body.append(chip);
                 }
                 if (s.final_next) {
@@ -557,7 +590,7 @@
         }
 
         async function send(position, choice) {
-            if (picked[position] !== undefined || timeUp) return;
+            if (picked[position] !== undefined || timeUp || leftQ[position]) return;
             picked[position] = choice;
             sfx('tap');
             shownKey = ''; render();
@@ -569,6 +602,7 @@
             } catch (e) { j = { message: 'Network problem. Try again.' }; }
             if (ok) return;
             if (j.reason === 'duplicate') { load(); return; }
+            if (j.reason === 'left') { delete picked[position]; leftQ[position] = true; msg.textContent = j.message || LEFT_MESSAGE; shownKey = ''; render(); return; }
             if (j.reason === 'late') { delete picked[position]; timeUp = true; msg.textContent = j.message || 'Too late.'; shownKey = ''; render(); return; }
             delete picked[position];
             msg.textContent = j.message || 'Could not send your answer.';

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\QuizClashStatus;
 use App\Models\QuizClashAnswer;
+use App\Models\QuizClashLeave;
 use App\Models\QuizClashPlayer;
 use App\Models\QuizClashSession;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,6 +51,7 @@ class QuizClashLeaderboardManager
             $ids = $played->modelKeys();
 
             QuizClashAnswer::query()->whereIn('quiz_clash_session_id', $ids)->delete();
+            QuizClashLeave::query()->whereIn('quiz_clash_session_id', $ids)->delete();
             $entries = QuizClashPlayer::query()->whereIn('quiz_clash_session_id', $ids)->delete();
 
             return [$played, ['games' => $played->count(), 'entries' => $entries]];
@@ -79,6 +81,7 @@ class QuizClashLeaderboardManager
             }
 
             QuizClashAnswer::query()->where('quiz_clash_player_id', $player->id)->delete();
+            QuizClashLeave::query()->where('quiz_clash_player_id', $player->id)->delete();
             $player->delete();
 
             foreach ($this->engine->computeStandings($session) as $row) {

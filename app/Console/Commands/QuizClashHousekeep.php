@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\QuizClashAnswer;
+use App\Models\QuizClashLeave;
 use App\Services\QuizClashEngine;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -19,6 +20,10 @@ class QuizClashHousekeep extends Command
         $finished = $engine->finishDueSessions();
 
         $pruned = QuizClashAnswer::query()
+            ->where('created_at', '<', now()->subDays(self::KEEP_ANSWERS_DAYS))
+            ->delete();
+
+        QuizClashLeave::query()
             ->where('created_at', '<', now()->subDays(self::KEEP_ANSWERS_DAYS))
             ->delete();
 

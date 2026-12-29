@@ -83,6 +83,7 @@ class QuizClashController extends Controller
             $payload['my_choice'] = $mineAnswer?->choice;
             $payload['my_order'] = $mineAnswer?->sequence;
             $payload['answered'] = $mineAnswer !== null;
+            $payload['my_left'] = $mineAnswer === null && $this->engine->hasLeft($player, $position);
         }
 
         if (in_array($phase->state, ['results', 'finished'], true)) {
@@ -127,6 +128,7 @@ class QuizClashController extends Controller
             'choice' => ['required_without:order', 'nullable', 'integer', 'between:0,9'],
             'order' => ['required_without:choice', 'nullable', 'array', 'max:10'],
             'order.*' => ['integer', 'between:0,9'],
+            'left' => ['sometimes', 'boolean'],
         ]);
 
         $session = $this->engine->currentSession();
@@ -142,12 +144,35 @@ class QuizClashController extends Controller
                 (int) $data['position'],
                 isset($data['choice']) ? (int) $data['choice'] : null,
                 order: isset($data['order']) ? array_map('intval', $data['order']) : null,
+                left: (bool) ($data['left'] ?? false),
             );
         } catch (QuizClashException $e) {
             return response()->json(['reason' => $e->reason, 'message' => $e->getMessage()], $e->status);
         }
 
         return response()->json(['recorded' => true]);
+    }
+
+    /** The page reports that the player left it during an open question, which locks that question at 0 points. */
+    public function leave(Request $request): JsonResponse
+    {
+        if (! $this->gameEnabled()) {
+            return response()->json(['message' => 'This game is currently unavailable.'], 404);
+        }
+
+        abort_unless($this->canPlay($request->user()), 403);
+
+        $data = $request->validate([
+            'position' => ['required', 'integer', 'between:1,'.QuizClashSession::MAX_QUESTIONS],
+        ]);
+
+        $session = $this->engine->currentSession();
+        $player = $session ? $this->engine->playerFor($session, $request->user()) : null;
+        if ($player === null) {
+            return response()->json(['reason' => 'not_joined', 'message' => 'Join the game first.'], 403);
+        }
+
+        return response()->json(['recorded' => $this->engine->leave($session, $player, (int) $data['position'])]);
     }
 
     /**
@@ -174,6 +199,7 @@ class QuizClashController extends Controller
             $block['question'] = $question?->publicPayload();
             $block['reveal'] = $question?->revealPayload();
             $block['my_answer'] = $mineAnswer ? ['choice' => $mineAnswer->choice, 'order' => $mineAnswer->sequence, 'points' => $mineAnswer->points] : null;
+            $block['my_left'] = $mineAnswer === null && $player !== null && $this->engine->hasLeft($player, $position);
         }
 
         if ($phase->state === 'results' && $position === $session->questionCount()) {

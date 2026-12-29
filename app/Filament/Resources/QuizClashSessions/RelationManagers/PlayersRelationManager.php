@@ -25,7 +25,7 @@ class PlayersRelationManager extends RelationManager
         $tz = config('vgames.site_timezone');
 
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with('user:id,leaderboard_name'))
+            ->modifyQueryUsing(fn ($query) => $query->with('user:id,leaderboard_name')->withCount('leaves'))
             ->columns([
                 TextColumn::make('rank')->placeholder('-')->sortable(),
                 TextColumn::make('user.leaderboard_name')->label('Player')->placeholder('Player')->searchable(),
@@ -34,6 +34,7 @@ class PlayersRelationManager extends RelationManager
                     ->label('Time')
                     ->formatStateUsing(fn (?int $state): string => number_format(($state ?? 0) / 1000, 1).'s')
                     ->sortable(),
+                TextColumn::make('leaves_count')->label('Left')->numeric()->sortable(),
                 TextColumn::make('joined_at')->label('Joined')->dateTime('d M H:i', $tz)->placeholder('-'),
             ])
             ->defaultSort(fn ($query) => $query->orderByDesc('score')->orderBy('total_ms')->orderBy('joined_at')->orderBy('id'))

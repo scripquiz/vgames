@@ -20,6 +20,7 @@ Route::middleware('auth')->prefix('quiz-clash')->name('quiz-clash.')->group(func
     Route::get('state', [QuizClashController::class, 'state'])->middleware('throttle:quiz-clash-state')->name('state');
     Route::post('join', [QuizClashController::class, 'join'])->middleware('throttle:quiz-clash-join')->name('join');
     Route::post('answer', [QuizClashController::class, 'answer'])->middleware('throttle:quiz-clash-answer')->name('answer');
+    Route::post('leave', [QuizClashController::class, 'leave'])->middleware('throttle:quiz-clash-leave')->name('leave');
 });
 
 Route::get('/play/{game:slug}', [GameController::class, 'show'])->name('games.show');

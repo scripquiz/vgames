@@ -67,6 +67,14 @@ class QuizClashSession extends Model
         return $this->hasMany(QuizClashAnswer::class);
     }
 
+    /**
+     * @return HasMany<QuizClashLeave, $this>
+     */
+    public function leaves(): HasMany
+    {
+        return $this->hasMany(QuizClashLeave::class);
+    }
+
     public function cycleSeconds(): int
     {
         return $this->question_seconds + $this->result_seconds;

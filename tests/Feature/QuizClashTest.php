@@ -8,6 +8,7 @@ use App\Filament\Resources\QuizClashSessions\Pages\CreateQuizClashSession;
 use App\Filament\Resources\QuizClashSessions\Pages\EditQuizClashSession;
 use App\Filament\Resources\QuizClashSessions\Pages\ListQuizClashSessions;
 use App\Filament\Resources\QuizClashSessions\Schemas\QuizClashSessionForm;
+use App\Models\QuizClashLeave;
 use App\Models\QuizClashPlayer;
 use App\Models\QuizClashSession;
 use App\Models\User;
@@ -82,6 +83,60 @@ it('rejects duplicate and late answers', function () {
     expect(fn () => $this->engine->answer($this->session, $player, 1, 0, $at))->toThrow(QuizClashException::class, 'already answered');
     expect(fn () => $this->engine->answer($this->session, $player, 2, 1, $at))->toThrow(QuizClashException::class);
     expect(fn () => $this->engine->answer($this->session, clashPlayer($this->session), 1, 1, $this->start->copy()->addSeconds(53)))->toThrow(QuizClashException::class);
+});
+
+it('locks a question at 0 points once the player leaves the page during it', function () {
+    $player = clashPlayer($this->session);
+    $at = $this->start->copy()->addSeconds(10);
+
+    expect($this->engine->leave($this->session, $player, 1, $at))->toBeTrue()
+        ->and($this->engine->leave($this->session, $player, 1, $at))->toBeTrue();
+    expect(fn () => $this->engine->answer($this->session, $player, 1, 1, $at))->toThrow(QuizClashException::class, QuizClashEngine::LEFT_MESSAGE);
+    expect($player->leaves()->count())->toBe(1)
+        ->and($player->answers()->count())->toBe(0)
+        ->and($player->fresh()->score)->toBe(0);
+
+    expect($this->engine->answer($this->session, $player, 2, 1, $this->start->copy()->addSeconds(72 + 10))['points'])->toBe(140);
+});
+
+it('locks the question when the answer itself reports a leave', function () {
+    $player = clashPlayer($this->session);
+
+    expect(fn () => $this->engine->answer($this->session, $player, 1, 1, $this->start->copy()->addSeconds(10), left: true))->toThrow(QuizClashException::class, QuizClashEngine::LEFT_MESSAGE);
+    expect($this->engine->hasLeft($player, 1))->toBeTrue()
+        ->and($player->fresh()->score)->toBe(0);
+});
+
+it('ignores a leave after answering, for another question, or once the question is closed', function () {
+    $answered = clashPlayer($this->session);
+    $other = clashPlayer($this->session);
+    $at = $this->start->copy()->addSeconds(10);
+    $this->engine->answer($this->session, $answered, 1, 1, $at);
+
+    expect($this->engine->leave($this->session, $answered, 1, $at))->toBeFalse()
+        ->and($this->engine->leave($this->session, $other, 2, $at))->toBeFalse()
+        ->and($this->engine->leave($this->session, $other, 1, $this->start->copy()->addSeconds(53)))->toBeFalse()
+        ->and($this->engine->leave($this->session, $other, 1, $this->start->copy()->subSecond()))->toBeFalse();
+    expect($answered->fresh()->score)->toBe(140)
+        ->and(QuizClashLeave::count())->toBe(0);
+});
+
+it('serves leave through the endpoint and reports it in the question and results state', function () {
+    $user = User::factory()->approved()->create();
+    $this->engine->join($this->session, $user);
+    $this->travelTo($this->start->copy()->addSeconds(10));
+
+    $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertJsonPath('my_left', false);
+    $this->postJson(route('quiz-clash.leave'), ['position' => 1])->assertOk()->assertJson(['recorded' => true]);
+    $this->getJson(route('quiz-clash.state'))->assertJsonPath('my_left', true)->assertJsonPath('answered', false);
+    $this->postJson(route('quiz-clash.answer'), ['position' => 1, 'choice' => 1])->assertStatus(409)->assertJsonPath('reason', 'left');
+
+    $this->travelTo($this->start->copy()->addSeconds(53));
+    $this->getJson(route('quiz-clash.state'))->assertJsonPath('my_left', true)->assertJsonPath('my_answer', null);
+});
+
+it('blocks guests from the leave endpoint', function () {
+    $this->postJson(route('quiz-clash.leave'), ['position' => 1])->assertUnauthorized();
 });
 
 function clashFirstQuestionAs(QuizClashSession $session, array $attrs): void

@@ -52,4 +52,12 @@ class QuizClashPlayer extends Model
     {
         return $this->hasMany(QuizClashAnswer::class);
     }
+
+    /**
+     * @return HasMany<QuizClashLeave, $this>
+     */
+    public function leaves(): HasMany
+    {
+        return $this->hasMany(QuizClashLeave::class);
+    }
 }

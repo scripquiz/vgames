@@ -4,13 +4,15 @@ namespace App\Enums;
 
 /**
  * How a Quiz Clash question is answered. Choice and TrueFalse pick one option;
- * Order asks the player to tap all four items into their correct sequence.
+ * Order asks the player to tap all four items into their correct sequence;
+ * PickAll has one to four correct options and scores only an exact match.
  */
 enum QuizClashQuestionType: string
 {
     case Choice = 'choice';
     case TrueFalse = 'true_false';
     case Order = 'order';
+    case PickAll = 'pick_all';
 
     /** Number of items an order question always has. */
     public const ORDER_ITEMS = 4;
@@ -21,6 +23,7 @@ enum QuizClashQuestionType: string
             self::Choice => 'Multiple choice',
             self::TrueFalse => 'True / False',
             self::Order => 'Put in order',
+            self::PickAll => 'Pick all that apply',
         };
     }
 

@@ -210,6 +210,60 @@ it('imports true or false and order rows from the type column', function () {
     expect(implode(' ', $bad['errors']))->toContain('Row 2: type must be');
 });
 
+it('scores a pick all question only for the exact set and rejects empty or bad picks', function () {
+    clashFirstQuestionAs($this->session, ['type' => QuizClashQuestionType::PickAll, 'options' => ['Matthew', 'Acts', 'John', 'Romans'], 'correct_index' => 0, 'correct_indexes' => [0, 2]]);
+    $at = $this->start->copy()->addSeconds(10);
+
+    expect($this->engine->answer($this->session, clashPlayer($this->session), 1, null, $at, [2, 0])['points'])->toBe(140)
+        ->and($this->engine->answer($this->session, clashPlayer($this->session), 1, null, $at, [0])['points'])->toBe(0)
+        ->and($this->engine->answer($this->session, clashPlayer($this->session), 1, null, $at, [0, 1, 2])['points'])->toBe(0);
+    expect(fn () => $this->engine->answer($this->session, clashPlayer($this->session), 1, null, $at, []))->toThrow(QuizClashException::class, 'Pick at least one option.')
+        ->and(fn () => $this->engine->answer($this->session, clashPlayer($this->session), 1, null, $at, [0, 0]))->toThrow(QuizClashException::class, 'Pick at least one option.')
+        ->and(fn () => $this->engine->answer($this->session, clashPlayer($this->session), 1, null, $at, [4]))->toThrow(QuizClashException::class, 'Pick at least one option.');
+});
+
+it('reveals every correct option of a pick all question', function () {
+    clashFirstQuestionAs($this->session, ['type' => QuizClashQuestionType::PickAll, 'options' => ['Matthew', 'Acts', 'John', 'Romans'], 'correct_index' => 0, 'correct_indexes' => [0, 2]]);
+    $user = User::factory()->approved()->create();
+    $this->engine->join($this->session, $user);
+
+    $this->travelTo($this->start->copy()->addSeconds(5));
+    $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertJsonPath('question.type', 'pick_all');
+    $this->postJson(route('quiz-clash.answer'), ['position' => 1, 'order' => [2, 0]])->assertOk();
+
+    $this->travelTo($this->start->copy()->addSeconds(53));
+    $this->getJson(route('quiz-clash.state'))
+        ->assertJsonPath('reveal.correct_indexes', [0, 2])
+        ->assertJsonPath('my_answer.order', [0, 2])
+        ->assertJsonPath('my_answer.points', 145);
+});
+
+it('maps, imports, exports and copies the correct set of a pick all question', function () {
+    expect(QuizClashSessionForm::toRecordData(['type' => 'pick_all', 'option_1' => 'A', 'option_2' => 'B', 'option_3' => 'C', 'option_4' => 'D', 'correct' => 0, 'correct_set' => ['2', '0']]))
+        ->toMatchArray(['type' => 'pick_all', 'correct_index' => 0, 'correct_indexes' => [0, 2]])
+        ->not->toHaveKey('correct_set');
+
+    $header = 'title,question,option_1,option_2,option_3,option_4,correct,explanation,type';
+    $rows = [',Q1,A,B,C,D,"1,3",,pick_all', ...array_slice(clashRows(), 1)];
+    expect(QuizClashSpreadsheet::import($this->session, clashCsv($rows, $header), 'csv'))->toBe([]);
+
+    $question = $this->session->questions()->where('position', 1)->first();
+    expect($question->type)->toBe(QuizClashQuestionType::PickAll)
+        ->and($question->correct_indexes)->toBe([0, 2])
+        ->and($question->correct_index)->toBe(0);
+
+    $path = tempnam(sys_get_temp_dir(), 'qc').'.xlsx';
+    file_put_contents($path, QuizClashSpreadsheet::export($this->session));
+    expect(QuizClashSpreadsheet::parse($path, 'xlsx')['questions'][0])->toMatchArray(['correct_set' => ['0', '2']]);
+
+    expect($this->session->duplicate('Copy', now()->addDay())->questions()->where('position', 1)->first()->correct_indexes)->toBe([0, 2]);
+
+    foreach (['1,1', '5', ''] as $correct) {
+        $bad = QuizClashSpreadsheet::parse(clashCsv([",Q1,A,B,C,D,\"{$correct}\",,pick_all"], $header), 'csv');
+        expect(implode(' ', $bad['errors']))->toContain('Row 2: correct must list 1 to 4 different options');
+    }
+});
+
 it('gives full ties a unique stable rank by time, then join time, then id', function () {
     $a = clashPlayer($this->session, ['score' => 100, 'total_ms' => 5000, 'joined_at' => now()]);
     $b = clashPlayer($this->session, ['score' => 100, 'total_ms' => 4000, 'joined_at' => now()]);

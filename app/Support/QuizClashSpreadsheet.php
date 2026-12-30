@@ -68,7 +68,7 @@ class QuizClashSpreadsheet
             $type = self::typeFrom($row['type'] ?? '');
 
             if ($type === null) {
-                $result['errors'][] = "Row {$line}: type must be blank (multiple choice), true_false or order.";
+                $result['errors'][] = "Row {$line}: type must be blank (multiple choice), true_false, order or pick_all.";
 
                 continue;
             }
@@ -95,7 +95,8 @@ class QuizClashSpreadsheet
                 'option_2' => $row['option_2'],
                 'option_3' => $hasFour ? $row['option_3'] : null,
                 'option_4' => $hasFour ? $row['option_4'] : null,
-                'correct' => $type === QuizClashQuestionType::Order ? 0 : self::correctIndex($row['correct']),
+                'correct' => $type === QuizClashQuestionType::Order ? 0 : (self::correctIndexes($row['correct'])[0] ?? 0),
+                'correct_set' => $type === QuizClashQuestionType::PickAll ? array_map('strval', self::correctIndexes($row['correct'])) : null,
                 'explanation' => ($row['explanation'] ?? '') !== '' ? $row['explanation'] : null,
             ];
         }
@@ -158,7 +159,7 @@ class QuizClashSpreadsheet
         $samples = [
             ['Who built the ark?', 'Moses', 'Noah', 'Abraham', 'David', 2, 'Genesis 6'],
             ['Which is the first book of the Bible?', 'Exodus', 'Psalms', 'Genesis', 'Matthew', 3, null],
-            ['How many disciples did Jesus choose?', '10', '12', '7', '40', 2, null],
+            ['Which of these are Gospels?', 'Matthew', 'Acts', 'John', 'Romans', '1,3', 'Pick all: list every correct option, e.g. 1,3.', 'pick_all'],
             ['Who was swallowed by a great fish?', 'Jonah', 'Elijah', 'Peter', 'Paul', 1, null],
             ['Who defeated Goliath?', 'Saul', 'Samson', 'David', 'Joshua', 3, '1 Samuel 17'],
         ];
@@ -180,7 +181,11 @@ class QuizClashSpreadsheet
             $i === 0 ? $session->title : null,
             $question->question,
             ...array_pad(array_values($question->options ?? []), 4, null),
-            $question->type === QuizClashQuestionType::Order ? null : $question->correct_index + 1,
+            match ($question->type) {
+                QuizClashQuestionType::Order => null,
+                QuizClashQuestionType::PickAll => implode(',', array_map(fn (int $i): int => $i + 1, $question->correctSet())),
+                default => $question->correct_index + 1,
+            },
             $question->explanation,
             $question->type === QuizClashQuestionType::Choice ? null : $question->type->value,
         ])->all());
@@ -209,11 +214,17 @@ class QuizClashSpreadsheet
     }
 
     /**
-     * Accepts 1-4 (or "option 2", "B") and returns the 0-based index.
+     * Accepts 1-4 (or "option 2"), or a list such as "1,3" for pick-all, and returns the sorted 0-based indexes.
+     *
+     * @return list<int>
      */
-    private static function correctIndex(string $value): int
+    private static function correctIndexes(string $value): array
     {
-        return (int) preg_replace('/\D/', '', $value) - 1;
+        preg_match_all('/\d/', $value, $matches);
+        $indexes = array_values(array_unique(array_map(fn (string $n): int => (int) $n - 1, $matches[0])));
+        sort($indexes);
+
+        return $indexes;
     }
 
     /**
@@ -239,7 +250,15 @@ class QuizClashSpreadsheet
             }
         }
 
-        if ($type !== QuizClashQuestionType::Order
+        if ($type === QuizClashQuestionType::PickAll) {
+            $list = preg_replace('/option\s*/i', '', $row['correct'] ?? '') ?? '';
+            preg_match_all('/\d+/', $list, $numbers);
+
+            if (! preg_match('/^\s*[1-4](\s*[,;.\/\s]\s*[1-4])*\s*$/', $list)
+                || count($numbers[0]) !== count(array_unique($numbers[0]))) {
+                $errors[] = "Row {$line}: correct must list 1 to 4 different options, e.g. 1,3.";
+            }
+        } elseif ($type !== QuizClashQuestionType::Order
             && ! preg_match('/^[1-'.$count.']$/', preg_replace('/^option\s*/i', '', $row['correct'] ?? '') ?? '')) {
             $errors[] = "Row {$line}: correct must be 1 to {$count}.";
         }
@@ -256,6 +275,7 @@ class QuizClashSpreadsheet
             '', 'choice', 'multiplechoice', 'mcq' => QuizClashQuestionType::Choice,
             'truefalse', 'tf' => QuizClashQuestionType::TrueFalse,
             'order', 'putinorder', 'sequence' => QuizClashQuestionType::Order,
+            'pickall', 'selectall', 'multi', 'multiple', 'pickallthatapply', 'selectallthatapply' => QuizClashQuestionType::PickAll,
             default => null,
         };
     }

@@ -7,6 +7,7 @@ use App\Enums\QuizClashStatus;
 use App\Filament\Resources\QuizClashLobbyMessages\Schemas\QuizClashLobbyMessageForm;
 use App\Models\QuizClashSession;
 use Closure;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -116,6 +117,7 @@ class QuizClashSessionForm
                                 $data['option_'.($i + 1)] = $option;
                             }
                             $data['correct'] = (int) ($data['correct_index'] ?? 0);
+                            $data['correct_set'] = array_map('strval', (array) ($data['correct_indexes'] ?? [$data['correct']]));
                             $data['type'] = self::typeOf($data['type'] ?? null)->value;
 
                             return $data;
@@ -141,6 +143,7 @@ class QuizClashSessionForm
                                 })
                                 ->helperText(fn (Get $get): string => match (self::typeOf($get('type'))) {
                                     QuizClashQuestionType::TrueFalse => 'Players pick True or False.',
+                                    QuizClashQuestionType::PickAll => 'Tick every correct option (1 to 4). Points only if a player picks exactly these.',
                                     QuizClashQuestionType::Order => 'Enter the 4 items in the correct order. Players see them shuffled and tap them in order. Points only for the exact order.',
                                     default => 'Players pick one of 4 options.',
                                 })
@@ -155,9 +158,17 @@ class QuizClashSessionForm
                                 ->options(fn (Get $get): array => self::typeOf($get('type')) === QuizClashQuestionType::TrueFalse
                                     ? [0 => filled($get('option_1')) ? $get('option_1') : 'True', 1 => filled($get('option_2')) ? $get('option_2') : 'False']
                                     : [0 => 'Option 1', 1 => 'Option 2', 2 => 'Option 3', 3 => 'Option 4'])
-                                ->hidden(fn (Get $get): bool => self::typeOf($get('type')) === QuizClashQuestionType::Order)
+                                ->hidden(fn (Get $get): bool => in_array(self::typeOf($get('type')), [QuizClashQuestionType::Order, QuizClashQuestionType::PickAll], true))
                                 ->live()
                                 ->required(),
+                            CheckboxList::make('correct_set')
+                                ->label('Correct options')
+                                ->options(['0' => 'Option 1', '1' => 'Option 2', '2' => 'Option 3', '3' => 'Option 4'])
+                                ->columns(4)
+                                ->visible(fn (Get $get): bool => self::typeOf($get('type')) === QuizClashQuestionType::PickAll)
+                                ->live()
+                                ->required()
+                                ->minItems(1),
                             Textarea::make('explanation')->rows(2)->helperText('Optional. Shown with the answer.'),
                         ]),
                 ]),
@@ -187,7 +198,11 @@ class QuizClashSessionForm
     private static function optionInput(int $index): TextInput
     {
         $isOrder = fn (Get $get): bool => self::typeOf($get('type')) === QuizClashQuestionType::Order;
-        $isCorrect = fn (Get $get): bool => ! $isOrder($get) && self::isCorrectOption($get('correct'), $index);
+        $isCorrect = fn (Get $get): bool => match (self::typeOf($get('type'))) {
+            QuizClashQuestionType::Order => false,
+            QuizClashQuestionType::PickAll => in_array($index, array_map('intval', (array) $get('correct_set')), true),
+            default => self::isCorrectOption($get('correct'), $index),
+        };
 
         return TextInput::make('option_'.($index + 1))
             ->label(function (Get $get) use ($index, $isOrder, $isCorrect): string {
@@ -236,6 +251,15 @@ class QuizClashSessionForm
             ), 'filled');
 
             return $items === [] ? $question : "{$question} — ✓ ".implode(' → ', $items);
+        }
+
+        if (self::typeOf($state['type'] ?? null) === QuizClashQuestionType::PickAll) {
+            $answers = array_filter(array_map(
+                fn (mixed $i): mixed => $state['option_'.((int) $i + 1)] ?? null,
+                (array) ($state['correct_set'] ?? []),
+            ), 'filled');
+
+            return $answers === [] ? $question : "{$question} — ✓ ".implode(', ', $answers);
         }
 
         $correct = $state['correct'] ?? null;
@@ -350,10 +374,28 @@ class QuizClashSessionForm
         $data['correct_index'] = match ($type) {
             QuizClashQuestionType::Order => 0,
             QuizClashQuestionType::TrueFalse => min(1, max(0, (int) ($data['correct'] ?? 0))),
+            QuizClashQuestionType::PickAll => self::correctSetFrom($data['correct_set'] ?? [])[0] ?? 0,
             default => (int) ($data['correct'] ?? 0),
         };
-        unset($data['option_1'], $data['option_2'], $data['option_3'], $data['option_4'], $data['correct']);
+        $data['correct_indexes'] = $type === QuizClashQuestionType::PickAll ? self::correctSetFrom($data['correct_set'] ?? []) : null;
+        unset($data['option_1'], $data['option_2'], $data['option_3'], $data['option_4'], $data['correct'], $data['correct_set']);
 
         return $data;
+    }
+
+    /**
+     * Sorted, unique option indexes (0-3) from the ticked correct options.
+     *
+     * @return list<int>
+     */
+    private static function correctSetFrom(mixed $set): array
+    {
+        $indexes = array_values(array_unique(array_filter(
+            array_map('intval', (array) $set),
+            fn (int $i): bool => $i >= 0 && $i < 4,
+        )));
+        sort($indexes);
+
+        return $indexes;
     }
 }

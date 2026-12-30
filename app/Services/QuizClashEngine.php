@@ -152,6 +152,8 @@ class QuizClashEngine
      * Record a player's one answer for a question. The first answer is final.
      * Choice and true/false questions take $choice; order questions take $order,
      * the item indexes as tapped, and score only when every item is in place.
+     * Pick-all questions also take $order, as the ticked options, and score only
+     * when they are exactly the correct set.
      *
      * @param  list<int>|null  $order
      * @return array{points: int} Never says whether the answer was right.
@@ -181,9 +183,19 @@ class QuizClashEngine
         }
 
         $isOrder = $question->type === QuizClashQuestionType::Order;
+        $isPickAll = $question->type === QuizClashQuestionType::PickAll;
         $itemCount = count($question->options);
 
-        if ($isOrder) {
+        if ($isPickAll) {
+            $picks = $order === null ? [] : array_map('intval', array_values($order));
+            $unique = array_values(array_unique($picks));
+            sort($unique);
+            if ($unique === [] || count($unique) !== count($picks) || $unique[0] < 0 || end($unique) >= $itemCount) {
+                throw new QuizClashException('invalid', 'Pick at least one option.');
+            }
+            $order = $unique;
+            $choice = 0;
+        } elseif ($isOrder) {
             $order = $order === null ? null : array_map('intval', array_values($order));
             $sorted = $order ?? [];
             sort($sorted);
@@ -195,18 +207,23 @@ class QuizClashEngine
             throw new QuizClashException('invalid', 'Pick one of the options.');
         }
 
-        $isCorrect = $isOrder ? $question->isCorrectOrder($order) : $choice === $question->correct_index;
+        $isCorrect = match (true) {
+            $isPickAll => $question->isCorrectSelection($order),
+            $isOrder => $question->isCorrectOrder($order),
+            default => $choice === $question->correct_index,
+        };
+        $sequence = $isOrder || $isPickAll ? $order : null;
         $responseMs = min($phase->offsetMs, $session->question_seconds * 1000);
         $points = $isCorrect ? QuizClashPhase::pointsFor($responseMs, $session) : 0;
 
         try {
-            DB::transaction(function () use ($session, $player, $position, $choice, $order, $isOrder, $responseMs, $points): void {
+            DB::transaction(function () use ($session, $player, $position, $choice, $sequence, $responseMs, $points): void {
                 QuizClashAnswer::create([
                     'quiz_clash_session_id' => $session->id,
                     'quiz_clash_player_id' => $player->id,
                     'position' => $position,
                     'choice' => $choice,
-                    'sequence' => $isOrder ? $order : null,
+                    'sequence' => $sequence,
                     'response_ms' => $responseMs,
                     'points' => $points,
                 ]);

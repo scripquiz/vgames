@@ -12,6 +12,8 @@
 <h3 class="font-bold text-slate-900">Rounds</h3>
 <ul class="list-disc space-y-1 pl-5">
     <li>Each question has <strong>50 seconds</strong> to answer, then a <strong>20 second</strong> pause with the answer and the leaderboard.</li>
+    <li>Questions can be pick one, true or false, put in order, or pick all that apply.</li>
+    <li>For pick all that apply, tick every right option. It scores only if you pick exactly the right ones.</li>
     <li>Your first answer is final.</li>
     <li>Stay on this page during a question. If you switch tabs or apps, that question locks and scores 0.</li>
 </ul>

@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * `correct_index` is server-only: it is sent to players only once the round's
  * answer window has closed (see publicPayload() / revealPayload()).
  */
-#[Fillable(['quiz_clash_session_id', 'position', 'type', 'question', 'options', 'correct_index', 'explanation'])]
+#[Fillable(['quiz_clash_session_id', 'position', 'type', 'question', 'options', 'correct_index', 'correct_indexes', 'explanation'])]
 class QuizClashQuestion extends Model
 {
     /** @use HasFactory<QuizClashQuestionFactory> */
@@ -31,6 +31,7 @@ class QuizClashQuestion extends Model
             'type' => QuizClashQuestionType::class,
             'options' => 'array',
             'correct_index' => 'integer',
+            'correct_indexes' => 'array',
         ];
     }
 
@@ -70,7 +71,7 @@ class QuizClashQuestion extends Model
     }
 
     /**
-     * @return array{correct_index: int, explanation: ?string, correct_order?: list<int>}
+     * @return array{correct_index: int, explanation: ?string, correct_order?: list<int>, correct_indexes?: list<int>}
      */
     public function revealPayload(): array
     {
@@ -83,7 +84,38 @@ class QuizClashQuestion extends Model
             $payload['correct_order'] = array_keys(array_values($this->options ?? []));
         }
 
+        if ($this->type === QuizClashQuestionType::PickAll) {
+            $payload['correct_indexes'] = $this->correctSet();
+        }
+
         return $payload;
+    }
+
+    /**
+     * The sorted correct options of a pick-all question.
+     *
+     * @return list<int>
+     */
+    public function correctSet(): array
+    {
+        $set = array_map('intval', $this->correct_indexes ?? [$this->correct_index]);
+        $set = array_values(array_unique($set));
+        sort($set);
+
+        return $set;
+    }
+
+    /**
+     * Whether a pick-all submission is exactly the correct set (all-or-nothing).
+     *
+     * @param  list<int>  $picks
+     */
+    public function isCorrectSelection(array $picks): bool
+    {
+        $picks = array_values(array_unique(array_map('intval', $picks)));
+        sort($picks);
+
+        return $picks === $this->correctSet();
     }
 
     /**

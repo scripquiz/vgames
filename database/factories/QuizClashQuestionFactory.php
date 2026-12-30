@@ -50,4 +50,17 @@ class QuizClashQuestionFactory extends Factory
             'correct_index' => 0,
         ]);
     }
+
+    /**
+     * A pick-all-that-apply question whose correct options are the first and third.
+     */
+    public function pickAll(): static
+    {
+        return $this->state(fn (): array => [
+            'type' => QuizClashQuestionType::PickAll,
+            'options' => ['Matthew', 'Acts', 'John', 'Romans'],
+            'correct_index' => 0,
+            'correct_indexes' => [0, 2],
+        ]);
+    }
 }

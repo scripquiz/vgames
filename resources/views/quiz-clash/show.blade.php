@@ -328,7 +328,7 @@
             if (s.messages_elapsed_ms !== undefined) messagesStartedAt = performance.now() - s.messages_elapsed_ms - rtt / 2;
             playEndMusic();
             timeUp = s.state === 'question' && (s.remaining_ms || 0) <= 0;
-            const isOrder = s.question && s.question.type === 'order';
+            const isOrder = s.question && (s.question.type === 'order' || s.question.type === 'pick_all');
             if (s.state === 'question') { if (isOrder && Array.isArray(s.my_order)) picked[s.position] = s.my_order; else if (!isOrder && s.my_choice !== undefined && s.my_choice !== null) picked[s.position] = s.my_choice; }
             if (s.state === 'question' && s.my_left) leftQ[s.position] = true;
             if (s.state === 'results' && s.my_answer) picked[s.position] = isOrder ? s.my_answer.order : s.my_answer.choice;
@@ -533,8 +533,55 @@
             return wrap;
         }
 
+        function pickAllPicker(q, mode) {
+            const wrap = el('div', undefined, 'grid gap-2.5');
+            const sent = Array.isArray(picked[s.position]) ? picked[s.position] : null;
+            const results = mode === 'results';
+            const correct = (results && s.reveal && s.reveal.correct_indexes) || [];
+            const draft = drafts[s.position] || (drafts[s.position] = []);
+            const ticked = sent || draft;
+            if (!results && !sent) wrap.append(el('p', 'Select all that apply, then submit.', 'text-sm text-slate-500'));
+            q.options.forEach((opt, i) => {
+                const on = ticked.includes(i);
+                const isCorrect = results && correct.includes(i);
+                const isWrong = results && on && !isCorrect;
+                const missed = results && !on && isCorrect && sent !== null;
+                let cls = 'border-slate-400 bg-white text-slate-800 hover:border-indigo-400 hover:bg-indigo-50';
+                let badge = 'border-2 border-slate-300 bg-white text-slate-400';
+                if (results) cls = 'border-slate-400 bg-white text-slate-500 opacity-70';
+                if (on && !results) { cls = 'border-indigo-600 bg-indigo-50 text-indigo-950 ring-2 ring-indigo-500'; badge = 'bg-indigo-600 text-white'; }
+                if (isCorrect) { cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-400 opacity-100'; badge = 'bg-emerald-500 text-white'; }
+                if (isWrong) { cls = 'border-rose-500 bg-rose-50 text-rose-950 ring-2 ring-rose-300 opacity-100'; badge = 'bg-rose-500 text-white'; }
+                const b = el('button', undefined, 'qc-opt flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-3 text-left font-semibold disabled:cursor-default ' + cls);
+                b.type = 'button';
+                b.disabled = results || sent !== null || isLocked();
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                const box = el('span', undefined, 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ' + badge);
+                if (on || isCorrect) box.innerHTML = icon(isWrong ? 'x' : 'check', 18);
+                b.append(box, el('span', opt, 'min-w-0 flex-1'));
+                if (missed) b.append(el('span', 'Missed', 'shrink-0 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700'));
+                else if (results && on) b.append(el('span', 'Your pick', 'shrink-0 text-xs font-bold ' + (isWrong ? 'text-rose-600' : 'text-emerald-700')));
+                b.onclick = () => {
+                    if (results || sent !== null || isLocked()) return;
+                    const at = draft.indexOf(i);
+                    if (at === -1) draft.push(i); else draft.splice(at, 1);
+                    sfx('tap'); shownKey = ''; render();
+                };
+                wrap.append(b);
+            });
+            if (!results && !sent) {
+                const submit = el('button', 'Submit answer', 'qc-opt btn btn-primary w-full disabled:opacity-50');
+                submit.type = 'button';
+                submit.disabled = draft.length === 0 || isLocked();
+                submit.onclick = () => send(s.position, draft.slice().sort((a, b) => a - b));
+                wrap.append(submit);
+            }
+            return wrap;
+        }
+
         function options(q, mode) {
             if (q.type === 'order') return orderPicker(q, mode);
+            if (q.type === 'pick_all') return pickAllPicker(q, mode);
             const tf = q.type === 'true_false';
             const wrap = el('div', undefined, tf ? 'grid grid-cols-2 gap-2.5' : 'grid gap-2.5');
             const chosen = picked[s.position];

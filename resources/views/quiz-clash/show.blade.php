@@ -57,6 +57,7 @@
                     <div id="qc-body" class="space-y-3"></div>
                     <button id="qc-join" type="button" class="btn btn-primary w-full" style="display:none">Join game</button>
                     <p id="qc-msg" class="text-sm font-medium text-rose-600"></p>
+                    <div id="qc-messages" class="hidden"></div>
                 </div>
             </section>
         @endguest
@@ -110,6 +111,11 @@
             speaker: '<path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
             speakerOff: '<path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>',
             sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
+            bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+            megaphone: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+            book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M12 6v6M9 9h6"/>',
+            quote: '<path d="M3 21c3 0 7-1 7-8V5c0-1.25-.76-2-2-2H4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2h3c0 4-2 6-4 6z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.76-2-2-2h-4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2h3c0 4-2 6-4 6z"/>',
+            warning: '<path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z"/><path d="M12 9v4M12 17h.01"/>',
         };
         const icon = (n, size, extra) => svg(ICONS[n], size, extra);
 
@@ -298,13 +304,14 @@
 
         async function load() {
             clearTimeout(poll);
+            let rtt = 0;
             try {
                 const sentAt = Date.now();
                 const r = await fetch(root.dataset.stateUrl, { headers });
                 if (r.status === 429) { poll = setTimeout(load, 5000); return; }
                 s = await r.json();
                 const receivedAt = Date.now();
-                const rtt = receivedAt - sentAt;
+                rtt = receivedAt - sentAt;
                 if (s.server_ms && rtt <= bestRtt) { bestRtt = rtt; clockOffset = s.server_ms - (sentAt + receivedAt) / 2; }
             } catch (e) { poll = setTimeout(load, 5000); return; }
             const nextDeadline = performance.now() + (s.ends_at_ms ? s.ends_at_ms - (Date.now() + clockOffset) : (s.remaining_ms || 0));
@@ -318,6 +325,7 @@
                 lastSecs = Infinity;
             }
             if (s.state !== 'lobby') stopMusic();
+            if (s.messages_elapsed_ms !== undefined) messagesStartedAt = performance.now() - s.messages_elapsed_ms - rtt / 2;
             playEndMusic();
             timeUp = s.state === 'question' && (s.remaining_ms || 0) <= 0;
             const isOrder = s.question && s.question.type === 'order';
@@ -350,6 +358,7 @@
             if (!s) return;
             const now = performance.now();
             musicTick(now);
+            updateMessageCard(now);
             let left = 0, total = 0, label = '', on = true;
             if (s.state === 'question' && s.joined) { left = deadline - now; if (timeUp && left > 1000) { timeUp = false; shownKey = ''; render(); } total = s.question_ms; label = 'Time left'; if (left <= 0 && !timeUp) { timeUp = true; lockTimeUp(); } }
             else if (s.state === 'question') { left = deadline - now; total = s.question_ms; label = 'Question ends in'; }
@@ -383,6 +392,60 @@
                 status.textContent = "Time's up";
                 if (!body.querySelector('[data-timeup]')) { const n = withIcon('p', 'hourglass', 18, 'flex items-center gap-2 text-sm font-semibold text-amber-600'); n.dataset.timeup = '1'; n.append(el('span', "Time's up — counting answers…")); body.append(n); }
             }
+        }
+
+        const GET_READY_MS = 30000;
+        const MESSAGE_STYLES = {
+            alert: 'border-amber-300 bg-amber-50 text-amber-900',
+            announcement: 'border-indigo-300 bg-indigo-50 text-indigo-900',
+            verse: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+            quote: 'border-slate-300 bg-slate-50 text-slate-800',
+            warning: 'border-rose-300 bg-rose-50 text-rose-800',
+        };
+        const MESSAGE_ICONS = { alert: 'bell', announcement: 'megaphone', verse: 'book', quote: 'quote', warning: 'warning' };
+        const MESSAGE_CARD_CLASS = 'flex min-h-[10rem] flex-col rounded-2xl border-2 px-4 py-3 text-center transition-opacity duration-300 ';
+        const messageSlot = $('qc-messages'), messageCard = el('div', undefined, MESSAGE_CARD_CLASS);
+        messageCard.setAttribute('aria-live', 'polite');
+        messageSlot.append(messageCard);
+        let messagesStartedAt = 0, messageShown = '';
+
+        function paintMessageCard(m, index, count) {
+            messageCard.className = MESSAGE_CARD_CLASS + (MESSAGE_STYLES[m.type] || MESSAGE_STYLES.announcement);
+            const label = withIcon('p', MESSAGE_ICONS[m.type] || 'megaphone', 14, 'flex shrink-0 items-center justify-center gap-1.5 text-xs font-extrabold uppercase tracking-wide opacity-80');
+            label.append(el('span', m.label));
+            const text = el('p', m.body, 'whitespace-pre-line text-base font-semibold leading-snug' + (m.type === 'verse' || m.type === 'quote' ? ' italic' : ''));
+            const content = el('div', undefined, 'my-2 flex flex-1 flex-col justify-center');
+            content.append(text);
+            if (m.reference) content.append(el('p', m.reference, 'mt-1 text-sm font-medium opacity-80'));
+            const parts = [label, content];
+            if (count > 1) {
+                const dots = el('div', undefined, 'flex shrink-0 justify-center gap-1.5');
+                for (let i = 0; i < count; i++) dots.append(el('span', undefined, 'h-1.5 w-1.5 rounded-full bg-current ' + (i === index ? 'opacity-80' : 'opacity-25')));
+                parts.push(dots);
+            }
+            messageCard.replaceChildren(...parts);
+        }
+
+        function updateMessageCard(now) {
+            if (!s || (s.state !== 'waiting' && s.state !== 'lobby')) { messageShown = ''; messageSlot.classList.add('hidden'); return; }
+            const list = s.lobby_messages || [];
+            let key = '', paint = null;
+            if (s.state === 'lobby' && deadline - now <= GET_READY_MS) {
+                key = 'ready';
+                paint = () => paintMessageCard({ type: 'announcement', label: 'Get ready!', body: 'The game is about to start. Keep this screen open.' }, 0, 1);
+            } else if (list.length && s.message_ms) {
+                const index = Math.floor(Math.max(0, now - messagesStartedAt) / s.message_ms) % list.length;
+                key = index + ':' + list[index].body;
+                paint = () => paintMessageCard(list[index], index, list.length);
+            }
+            messageSlot.classList.toggle('hidden', !paint);
+            if (key === messageShown) return;
+            const first = messageShown === '';
+            messageShown = key;
+            if (!paint) return;
+            if (first) { paint(); messageCard.style.opacity = '1'; return; }
+            messageCard.style.opacity = '0';
+            setTimeout(() => { if (messageShown === key) { paint(); messageCard.style.opacity = '1'; } }, 300);
         }
 
         function setStatus(text, ic) { status.textContent = text; statusIcon.innerHTML = icon(ic || 'sparkle', 18); }
@@ -501,6 +564,7 @@
         function render() {
             msg.textContent = '';
             joinBtn.style.display = s.can_join ? '' : 'none';
+            updateMessageCard(performance.now());
             if (s.players !== undefined && s.state !== 'none') {
                 playersEl.innerHTML = icon('users', 16);
                 playersEl.append(document.createTextNode(String(s.players)));
@@ -526,11 +590,13 @@
                 }
                 box.append(el('p', 'This page updates automatically', 'mt-3 text-sm'));
                 body.append(box);
+                updateMessageCard(performance.now());
                 return;
             }
             if (s.state === 'lobby') {
                 setStatus(s.session.title, 'door');
                 body.append(s.joined ? twoLines('You are in Lobby', 'The game starts automatically', 'font-medium text-slate-700') : twoLines('Lobby open', 'Press “Join game” to take your seat', 'font-medium text-slate-700'));
+                updateMessageCard(performance.now());
                 if (s.session.music_url) {
                     const tip = el('div', undefined, 'pb-3 text-center text-slate-600');
                     const tipIcon = el('div', undefined, 'mb-1 flex justify-center text-indigo-600');

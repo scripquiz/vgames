@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\QuizClashException;
 use App\Models\Game;
+use App\Models\QuizClashLobbyMessage;
 use App\Models\QuizClashPlayer;
 use App\Models\QuizClashSession;
 use App\Models\User;
@@ -75,6 +76,8 @@ class QuizClashController extends Controller
             'can_join' => $player === null && $this->canPlay($user) && $phase->acceptsJoin(),
             'can_play' => $this->canPlay($user),
         ];
+
+        $payload = array_merge($payload, $this->lobbyMessagesBlock($session));
 
         if ($phase->state === 'question' && $player) {
             $question = $session->questions()->where('position', $position)->first();
@@ -214,6 +217,28 @@ class QuizClashController extends Controller
         $block['me'] = $mine ? ['rank' => $mine['rank'], 'score' => $mine['score'], 'name' => $mine['name']] : null;
 
         return $block;
+    }
+
+    /**
+     * The rotating lobby messages, sent only while they are on screen: from
+     * messagesStartAt() until the last seconds before the start. The client
+     * picks the message from messages_elapsed_ms, so every player sees the same one.
+     *
+     * @return array{lobby_messages: array<int, array{type: string, label: string, body: string, reference: ?string}>, messages_elapsed_ms?: int, message_ms?: int}
+     */
+    private function lobbyMessagesBlock(QuizClashSession $session): array
+    {
+        $now = now();
+
+        if ($session->status->value === 'cancelled' || $now->lessThan($session->messagesStartAt()) || $now->greaterThanOrEqualTo($session->messagesStopAt())) {
+            return ['lobby_messages' => []];
+        }
+
+        return [
+            'lobby_messages' => $session->activeLobbyMessages()->map(fn (QuizClashLobbyMessage $message): array => $message->publicPayload())->values()->all(),
+            'messages_elapsed_ms' => (int) $session->messagesStartAt()->diffInMilliseconds($now),
+            'message_ms' => QuizClashSession::MESSAGE_SECONDS * 1000,
+        ];
     }
 
     private function clashGame(): ?Game

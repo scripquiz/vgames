@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\QuizClashStatus;
 use Database\Factories\QuizClashSessionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -29,6 +30,15 @@ class QuizClashSession extends Model
     public const MAX_QUESTIONS = 10;
 
     public const LOBBY_MINUTES = 5;
+
+    /** Lobby messages start this many minutes before the lobby opens. */
+    public const MESSAGES_LEAD_MINUTES = 5;
+
+    /** Each lobby message stays on screen this long. */
+    public const MESSAGE_SECONDS = 20;
+
+    /** Messages stop this many seconds before the start, for "Get ready!". */
+    public const MESSAGES_STOP_SECONDS = 30;
 
     protected function casts(): array
     {
@@ -73,6 +83,52 @@ class QuizClashSession extends Model
     public function leaves(): HasMany
     {
         return $this->hasMany(QuizClashLeave::class);
+    }
+
+    /**
+     * @return HasMany<QuizClashLobbyMessage, $this>
+     */
+    public function lobbyMessages(): HasMany
+    {
+        return $this->hasMany(QuizClashLobbyMessage::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * The active messages to rotate before this game: its own when it has any,
+     * otherwise the active default messages.
+     *
+     * @return Collection<int, QuizClashLobbyMessage>
+     */
+    public function activeLobbyMessages(): Collection
+    {
+        $own = $this->lobbyMessages()->where('is_active', true)->get();
+
+        if ($own->isNotEmpty()) {
+            return $own;
+        }
+
+        return QuizClashLobbyMessage::query()
+            ->defaults()
+            ->where('is_active', true)
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * When lobby messages start showing: a few minutes before the lobby opens.
+     */
+    public function messagesStartAt(): Carbon
+    {
+        return $this->lobbyOpensAt()->subMinutes(self::MESSAGES_LEAD_MINUTES);
+    }
+
+    /**
+     * When lobby messages stop, leaving the last seconds for "Get ready!".
+     */
+    public function messagesStopAt(): Carbon
+    {
+        return $this->starts_at->copy()->subSeconds(self::MESSAGES_STOP_SECONDS);
     }
 
     public function cycleSeconds(): int
@@ -120,7 +176,7 @@ class QuizClashSession extends Model
     }
 
     /**
-     * Copies the settings, music paths (shared files) and questions into a new
+     * Copies the settings, music paths (shared files), questions and lobby messages into a new
      * scheduled game. Players, answers and results are not copied.
      */
     public function duplicate(string $title, Carbon|string $startsAt): self
@@ -135,6 +191,10 @@ class QuizClashSession extends Model
 
             foreach ($this->questions as $question) {
                 $copy->questions()->create($question->only(['position', 'type', 'question', 'options', 'correct_index', 'explanation']));
+            }
+
+            foreach ($this->lobbyMessages as $message) {
+                $copy->lobbyMessages()->create($message->only(['type', 'body', 'reference', 'position', 'is_active']));
             }
 
             return $copy;

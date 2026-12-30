@@ -4,6 +4,7 @@ namespace App\Filament\Resources\QuizClashSessions\Schemas;
 
 use App\Enums\QuizClashQuestionType;
 use App\Enums\QuizClashStatus;
+use App\Filament\Resources\QuizClashLobbyMessages\Schemas\QuizClashLobbyMessageForm;
 use App\Models\QuizClashSession;
 use Closure;
 use Filament\Forms\Components\DateTimePicker;
@@ -19,6 +20,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class QuizClashSessionForm
 {
@@ -158,6 +160,23 @@ class QuizClashSessionForm
                                 ->required(),
                             Textarea::make('explanation')->rows(2)->helperText('Optional. Shown with the answer.'),
                         ]),
+                ]),
+
+            Section::make('Lobby messages')
+                ->description('Shown one at a time, 20 seconds each, from 10 minutes before the start. Leave empty to use the default lobby messages.')
+                ->columnSpanFull()
+                ->collapsible()
+                ->schema([
+                    Repeater::make('lobbyMessages')
+                        ->relationship(modifyQueryUsing: fn ($query) => $query->orderBy('position'))
+                        ->hiddenLabel()
+                        ->columns(2)
+                        ->defaultItems(0)
+                        ->addActionLabel('Add message')
+                        ->orderColumn('position')
+                        ->collapsible()
+                        ->itemLabel(fn (array $state): ?string => filled($state['body'] ?? null) ? Str::limit((string) $state['body'], 60) : null)
+                        ->schema(QuizClashLobbyMessageForm::fields()),
                 ]),
         ]);
     }

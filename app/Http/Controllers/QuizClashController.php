@@ -9,7 +9,6 @@ use App\Models\QuizClashPlayer;
 use App\Models\QuizClashSession;
 use App\Models\User;
 use App\Services\QuizClashEngine;
-use App\Support\Format;
 use App\Support\QuizClashPhase;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
@@ -264,17 +263,18 @@ class QuizClashController extends Controller
         return (int) floor(microtime(true) * 1000);
     }
 
-    /** "8:30 PM IST" today, "Tomorrow, 8:30 PM IST", otherwise "6 Dec, 8:30 PM IST" (site timezone days). */
+    /** "8:30 PM" today, "Tomorrow, 8:30 PM", otherwise "6 Dec, 8:30 PM" (site timezone; the page notes the zone once). */
     private function timeLabel(CarbonInterface $moment): string
     {
         $tz = config('vgames.site_timezone');
-        $day = $moment->copy()->setTimezone($tz)->startOfDay();
+        $local = $moment->copy()->setTimezone($tz);
+        $day = $local->copy()->startOfDay();
         $today = now($tz)->startOfDay();
 
         return match (true) {
-            $day->equalTo($today) => Format::local($moment, 'g:i A'),
-            $day->equalTo($today->copy()->addDay()) => 'Tomorrow, '.Format::local($moment, 'g:i A'),
-            default => Format::local($moment),
+            $day->equalTo($today) => $local->format('g:i A'),
+            $day->equalTo($today->copy()->addDay()) => 'Tomorrow, '.$local->format('g:i A'),
+            default => $local->format('j M, g:i A'),
         };
     }
 }

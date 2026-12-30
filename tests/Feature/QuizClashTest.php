@@ -588,18 +588,18 @@ it('labels the lobby and start times in IST while waiting', function () {
     Cache::flush();
     $this->actingAs($user)->getJson(route('quiz-clash.state'))
         ->assertJsonPath('state', 'waiting')
-        ->assertJsonPath('session.lobby_opens_label', '8:30 PM IST')
-        ->assertJsonPath('session.starts_label', '8:35 PM IST');
+        ->assertJsonPath('session.lobby_opens_label', '8:30 PM')
+        ->assertJsonPath('session.starts_label', '8:35 PM');
 
     $this->session->update(['starts_at' => Carbon\Carbon::parse('2026-12-11 00:02', $tz)->utc()]);
     Cache::flush();
     $this->getJson(route('quiz-clash.state'))
-        ->assertJsonPath('session.lobby_opens_label', '11:57 PM IST')
-        ->assertJsonPath('session.starts_label', 'Tomorrow, 12:02 AM IST');
+        ->assertJsonPath('session.lobby_opens_label', '11:57 PM')
+        ->assertJsonPath('session.starts_label', 'Tomorrow, 12:02 AM');
 
     $this->session->update(['starts_at' => Carbon\Carbon::parse('2026-12-13 20:35', $tz)->utc()]);
     Cache::flush();
-    $this->getJson(route('quiz-clash.state'))->assertJsonPath('session.starts_label', '13 Dec, 8:35 PM IST');
+    $this->getJson(route('quiz-clash.state'))->assertJsonPath('session.starts_label', '13 Dec, 8:35 PM');
 });
 
 it('exposes the end of game music url only when the file exists', function () {
@@ -691,12 +691,11 @@ it('shows the import action on the create and edit pages', function () {
     Livewire::test(EditQuizClashSession::class, ['record' => $this->session->getKey()])->assertActionExists('importQuestions')->assertActionExists('exportQuestions');
 });
 
-it('keeps the player\'s screen awake and tips them about the screen timeout', function () {
+it('keeps the player\'s screen awake', function () {
     $this->seed(GamesSeeder::class);
     $this->travelTo($this->start->copy()->addSeconds(10));
 
     $this->actingAs(adminUser(Role::SuperAdmin))->get(route('quiz-clash.show'))
         ->assertOk()
-        ->assertSee("navigator.wakeLock.request('screen')", false)
-        ->assertSee('screen timeout to 2 minutes or more');
+        ->assertSee("navigator.wakeLock.request('screen')", false);
 });

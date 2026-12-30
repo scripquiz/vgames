@@ -411,9 +411,10 @@
 
         function paintMessageCard(m, index, count) {
             messageCard.className = MESSAGE_CARD_CLASS + (MESSAGE_STYLES[m.type] || MESSAGE_STYLES.announcement);
-            const label = withIcon('p', MESSAGE_ICONS[m.type] || 'megaphone', 14, 'flex shrink-0 items-center justify-center gap-1.5 text-xs font-extrabold uppercase tracking-wide opacity-80');
-            label.append(el('span', m.label));
-            const text = el('p', m.body, 'whitespace-pre-line text-base font-semibold leading-snug' + (m.type === 'verse' || m.type === 'quote' ? ' italic' : ''));
+            const label = withIcon('p', MESSAGE_ICONS[m.type] || 'megaphone', 22, 'flex shrink-0 justify-center opacity-80');
+            label.setAttribute('role', 'img');
+            label.setAttribute('aria-label', m.label);
+            const text = el('p', m.body, 'whitespace-pre-line text-base font-semibold leading-snug');
             const content = el('div', undefined, 'my-2 flex flex-1 flex-col justify-center');
             content.append(text);
             if (m.reference) content.append(el('p', m.reference, 'mt-1 text-sm font-medium opacity-80'));
@@ -582,7 +583,8 @@
             const twoLines = (first, second, cls) => { const p = el('div', undefined, 'py-4 text-center ' + cls); p.append(el('p', first, 'text-lg'), el('p', second, 'mt-1')); return p; };
             if (s.state === 'waiting') {
                 setStatus(s.session.title, 'hourglass');
-                const box = twoLines('Lobby opens at ' + s.session.lobby_opens_label, 'Game starts at ' + s.session.starts_label, 'text-slate-500');
+                const box = el('div', undefined, 'py-4 text-center text-slate-500');
+                box.append(el('p', 'Lobby opens at ' + s.session.lobby_opens_label, 'text-lg'), el('p', 'Game starts at ' + s.session.starts_label, 'mt-1 text-lg'), el('p', 'Times are in IST', 'mt-1 text-[11px] opacity-80'));
                 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
                 if (zone && ![@js(config('vgames.site_timezone')), 'Asia/Calcutta'].includes(zone)) {
                     const local = new Date(s.session.starts_at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
@@ -599,12 +601,12 @@
                 updateMessageCard(performance.now());
                 if (s.session.music_url) {
                     const tip = el('div', undefined, 'pb-3 text-center text-slate-600');
-                    const tipIcon = el('div', undefined, 'mb-1 flex justify-center text-indigo-600');
-                    tipIcon.innerHTML = icon('headphones', 28);
-                    tip.append(tipIcon, el('p', 'Use Headphones', 'font-semibold'), el('p', 'Do not disturb others', 'text-sm'));
+                    const heading = withIcon('p', 'headphones', 20, 'flex items-center justify-center gap-2 font-semibold');
+                    heading.firstChild.classList.add('text-indigo-600');
+                    heading.append(el('span', 'Use Headphones'));
+                    tip.append(heading, el('p', 'Do not disturb others', 'text-xs'));
                     paintMusicBtn(); body.append(tip, musicBtn);
                 }
-                body.append(el('p', 'Tip: set your phone\u2019s screen timeout to 2 minutes or more so the screen stays on.', 'px-2 pb-3 text-center text-xs text-slate-500'));
                 return;
             }
 

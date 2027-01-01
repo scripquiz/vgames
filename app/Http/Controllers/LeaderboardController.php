@@ -29,6 +29,7 @@ class LeaderboardController extends Controller
             'rows' => $ranker->overall($period),
             'winners' => $ranker->pastWinners(),
             'games' => $this->gamesWithVisibleBoard($ranker),
+            'separateGames' => Game::query()->enabled()->where('counts_towards_overall', false)->orderBy('name')->pluck('name'),
         ]);
     }
 

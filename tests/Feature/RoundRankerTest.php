@@ -183,3 +183,54 @@ it('re-ranks finalized rounds when a player is approved or banned', function () 
     expect(finishingOrder($round))->toBe([$approved->user_id])
         ->and(OverallArchive::query()->where('user_id', $pendingUser->id)->where('points', '>', 0)->exists())->toBeFalse();
 });
+
+it('ranks a game kept out of overall without giving points or rounds played', function () {
+    Setting::set('rank_points', [7, 3]);
+    $user = User::factory()->approved()->create();
+    $separate = Round::factory()->for(Game::factory()->state(['counts_towards_overall' => false]))->ended()->create();
+    $counted = Round::factory()->ended()->create();
+    Score::factory()->for($separate)->for($user)->create();
+    Score::factory()->for($counted)->for($user)->create();
+
+    ranker()->finalize($separate);
+    ranker()->finalize($counted);
+
+    $allTime = OverallArchive::query()->where('user_id', $user->id)->where('period_type', OverallPeriod::All)->sole();
+
+    expect(finishingOrder($separate))->toBe([$user->id])
+        ->and(RoundResult::query()->where('round_id', $separate->id)->value('overall_points'))->toBe(0)
+        ->and($allTime->points)->toBe(7)
+        ->and($allTime->rounds_played)->toBe(1);
+});
+
+it('takes old points out of overall when a game is switched off, and puts them back', function () {
+    Setting::set('rank_points', [7, 3]);
+    $round = Round::factory()->ended()->create();
+    $winner = Score::factory()->for($round)->create(['score' => 90])->user_id;
+    $second = Score::factory()->for($round)->create(['score' => 10])->user_id;
+    ranker()->finalize($round);
+
+    $allTime = fn () => OverallArchive::query()->where('period_type', OverallPeriod::All)->pluck('points', 'user_id')->all();
+
+    $round->game->update(['counts_towards_overall' => false]);
+
+    expect($allTime())->toBe([])
+        ->and(finishingOrder($round))->toBe([$winner, $second]);
+
+    $round->game->update(['counts_towards_overall' => true]);
+
+    expect($allTime())->toEqual([$winner => 7, $second => 3])
+        ->and(finishingOrder($round))->toBe([$winner, $second]);
+});
+
+it('shows the board of a game kept out of overall without a points column', function () {
+    $round = Round::factory()->for(Game::factory()->state(['counts_towards_overall' => false]))->ended()->create();
+    $winner = Score::factory()->for($round)->create(['score' => 90])->user;
+    ranker()->finalize($round);
+
+    $this->get(route('leaderboards.show', $round->game))->assertOk()->assertSee($winner->name)->assertDontSee('Pts');
+
+    $round->game->update(['counts_towards_overall' => true]);
+
+    $this->get(route('leaderboards.show', $round->game))->assertOk()->assertSee('Pts');
+});

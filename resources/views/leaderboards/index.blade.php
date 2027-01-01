@@ -8,6 +8,9 @@
             <p class="eyebrow">Hall of fame</p>
             <h1 id="overall-heading" class="mt-2 text-3xl font-extrabold text-slate-900 sm:text-4xl">Leaderboards</h1>
             <p class="mt-2 text-slate-600">Overall points earned from finishing ranks in each round.</p>
+            @if ($separateGames->isNotEmpty())
+                <p class="mt-1 text-sm text-slate-500">Not included here (separate leaderboard): {{ $separateGames->join(', ', ' and ') }}.</p>
+            @endif
 
             <nav class="mt-6 flex gap-1 rounded-full border border-slate-200/80 bg-white/70 p-1 text-sm shadow-xs sm:w-fit" aria-label="Period">
                 @foreach ($periods as $p)

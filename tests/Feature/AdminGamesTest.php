@@ -4,6 +4,7 @@ use App\Enums\GamePermission;
 use App\Enums\PracticeAvailability;
 use App\Enums\Role;
 use App\Filament\Pages\Settings;
+use App\Filament\Resources\Games\Pages\EditGame;
 use App\Filament\Resources\Games\Pages\ListGames;
 use App\Filament\Resources\Rounds\Pages\ListRounds;
 use App\Filament\Resources\ScheduleEntries\Pages\ListScheduleEntries;
@@ -306,3 +307,16 @@ it('leaves Practice alone for a game that has a practice mode', function (string
 
     expect($game->fresh()->practice_availability)->toBe(PracticeAvailability::Always);
 })->with(['flip-and-pair', 'book-swipe', 'book-tap', 'book-order', 'book-order-english', 'wordle']);
+
+it('lets an admin keep a game out of the overall leaderboard', function () {
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    $game = Game::factory()->create(['name' => 'Separate Game']);
+
+    Livewire::test(EditGame::class, ['record' => $game->getRouteKey()])
+        ->fillForm(['counts_towards_overall' => false])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($game->fresh()->counts_towards_overall)->toBeFalse();
+    $this->get(route('leaderboards.index'))->assertSee('Not included here (separate leaderboard): Separate Game');
+});

@@ -170,6 +170,7 @@ class GamesSeeder extends Seeder
                 'sort_direction' => SortDirection::Asc,
                 'score_rule' => ScoreRule::First,
                 'attempts_per_round' => 1,
+                'counts_towards_overall' => false,
                 'config' => ['ranking' => 'first_solve'],
                 'verifier' => WordleVerifier::class,
             ],

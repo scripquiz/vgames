@@ -82,6 +82,12 @@ class GameForm
                             ->maxValue(50)
                             ->default(1)
                             ->required(),
+                        Toggle::make('counts_towards_overall')
+                            ->label('Counts towards overall leaderboard')
+                            ->helperText('When off, the game keeps its own leaderboard and winners, but its ranks earn no overall points. Changing this also updates past rounds.')
+                            ->default(true)
+                            ->hidden(fn (?Game $record): bool => $record?->slug === 'quiz-clash')
+                            ->columnSpanFull(),
                         TextInput::make('verifier')
                             ->label('Verifier class')
                             ->placeholder('App\\Games\\Verifiers\\ExampleVerifier')

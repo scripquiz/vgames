@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\OverallPeriod;
 use App\Enums\ScoreRule;
 use App\Enums\SortDirection;
+use App\Models\Game;
 use App\Models\OverallArchive;
 use App\Models\Round;
 use App\Models\RoundResult;
@@ -82,7 +83,8 @@ class RoundRanker
     /**
      * Write round_results, refresh the overall points of everyone affected and
      * mark the round finalized. Safe to re-run: this is also "recalculate".
-     * A round hidden from leaderboards ranks nobody and awards no points.
+     * A round hidden from leaderboards ranks nobody and awards no points. A game
+     * that does not count towards overall is ranked as usual, without points.
      */
     public function finalize(Round $round): void
     {
@@ -92,6 +94,7 @@ class RoundRanker
             RoundResult::query()->where('round_id', $round->id)->delete();
 
             $now = now();
+            $awardsPoints = (bool) $round->game()->value('counts_towards_overall');
             $standings = $round->hidden_at === null ? $this->standings($round) : new Collection;
             $rows = $standings->values()->map(fn (Score $s, int $i) => [
                 'round_id' => $round->id,
@@ -100,7 +103,7 @@ class RoundRanker
                 'rank' => $i + 1,
                 'score' => $s->score,
                 'duration_ms' => $s->duration_ms,
-                'overall_points' => $this->pointsFor($i + 1),
+                'overall_points' => $awardsPoints ? $this->pointsFor($i + 1) : 0,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -170,7 +173,38 @@ class RoundRanker
     }
 
     /**
-     * Recompute each user's week/month/all-time totals from their round results.
+     * Take a game's points out of overall, or put them back, after its
+     * "counts towards overall" switch changed. Ranks are left as they are, so
+     * past winners and boards that were reset stay that way.
+     */
+    public function reapplyPoints(Game $game): void
+    {
+        $rounds = Round::query()
+            ->whereIn('id', RoundResult::query()->select('round_id'))
+            ->where('game_id', $game->id)
+            ->get();
+
+        DB::transaction(function () use ($game, $rounds): void {
+            $results = fn () => RoundResult::query()->whereIn('round_id', $rounds->pluck('id'));
+
+            if ($game->counts_towards_overall) {
+                foreach ($results()->distinct()->pluck('rank') as $rank) {
+                    $results()->where('rank', $rank)->update(['overall_points' => $this->pointsFor($rank)]);
+                }
+            } else {
+                $results()->update(['overall_points' => 0]);
+            }
+
+            $this->rebuildOverall($results()->distinct()->pluck('user_id'));
+        });
+
+        $rounds->each(fn (Round $round) => Cache::forget($round->leaderboardCacheKey()));
+        Cache::forget('leaderboard:overall');
+    }
+
+    /**
+     * Recompute each user's week/month/all-time totals from their round results,
+     * leaving out games that do not count towards overall.
      *
      * @param  Collection<int, int>  $userIds
      */
@@ -183,6 +217,8 @@ class RoundRanker
         $results = RoundResult::query()
             ->whereIn('user_id', $userIds)
             ->join('rounds', 'rounds.id', '=', 'round_results.round_id')
+            ->join('games', 'games.id', '=', 'rounds.game_id')
+            ->where('games.counts_towards_overall', true)
             ->get(['round_results.user_id', 'round_results.overall_points', 'rounds.starts_at']);
 
         $now = now();

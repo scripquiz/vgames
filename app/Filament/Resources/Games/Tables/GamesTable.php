@@ -35,6 +35,10 @@ class GamesTable
                     ->label('Rtd')
                     ->boolean()
                     ->toggleable(),
+                IconColumn::make('counts_towards_overall')
+                    ->label('Overall')
+                    ->boolean()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('practice_availability')
                     ->label('Mode')
                     ->badge()

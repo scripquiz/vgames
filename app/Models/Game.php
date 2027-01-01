@@ -6,6 +6,7 @@ use App\Enums\PracticeAvailability;
 use App\Enums\ScoreRule;
 use App\Enums\SortDirection;
 use App\Games\Contracts\Verifier;
+use App\Services\RoundRanker;
 use App\Services\RoundScheduler;
 use Carbon\CarbonInterface;
 use Database\Factories\GameFactory;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
-#[Fillable(['slug', 'name', 'description', 'active', 'retired', 'practice_availability', 'sort_direction', 'attempts_per_round', 'score_rule', 'config', 'verifier'])]
+#[Fillable(['slug', 'name', 'description', 'active', 'retired', 'practice_availability', 'sort_direction', 'attempts_per_round', 'score_rule', 'counts_towards_overall', 'config', 'verifier'])]
 class Game extends Model
 {
     /** @use HasFactory<GameFactory> */
@@ -38,6 +39,7 @@ class Game extends Model
         'sort_direction' => 'desc',
         'attempts_per_round' => 1,
         'score_rule' => 'first',
+        'counts_towards_overall' => true,
     ];
 
     protected function casts(): array
@@ -49,6 +51,7 @@ class Game extends Model
             'sort_direction' => SortDirection::class,
             'score_rule' => ScoreRule::class,
             'attempts_per_round' => 'integer',
+            'counts_towards_overall' => 'boolean',
             'config' => 'array',
         ];
     }
@@ -105,6 +108,10 @@ class Game extends Model
         static::updated(function (Game $game): void {
             if ($game->wasChanged('active')) {
                 app(RoundScheduler::class)->generate();
+            }
+
+            if ($game->wasChanged('counts_towards_overall')) {
+                app(RoundRanker::class)->reapplyPoints($game);
             }
         });
     }

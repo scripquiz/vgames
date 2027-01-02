@@ -116,6 +116,9 @@ class QuizClashSessionForm
                             foreach (array_values($data['options'] ?? []) as $i => $option) {
                                 $data['option_'.($i + 1)] = $option;
                             }
+                            foreach (array_values($data['matches'] ?? []) as $i => $match) {
+                                $data['match_'.($i + 1)] = $match;
+                            }
                             $data['correct'] = (int) ($data['correct_index'] ?? 0);
                             $data['correct_set'] = array_map('strval', (array) ($data['correct_indexes'] ?? [$data['correct']]));
                             $data['type'] = self::typeOf($data['type'] ?? null)->value;
@@ -145,20 +148,25 @@ class QuizClashSessionForm
                                     QuizClashQuestionType::TrueFalse => 'Players pick True or False.',
                                     QuizClashQuestionType::PickAll => 'Tick every correct option (1 to 4). Points only if a player picks exactly these.',
                                     QuizClashQuestionType::Order => 'Enter the 4 items in the correct order. Players see them shuffled and tap them in order. Points only for the exact order.',
+                                    QuizClashQuestionType::MatchPairs => 'Type each pair on the same row. Players see the right side shuffled. Points only if all 4 pairs are right.',
                                     default => 'Players pick one of 4 options.',
                                 })
                                 ->columnSpanFull(),
                             Textarea::make('question')->required()->rows(2)->columnSpanFull(),
                             self::optionInput(0),
+                            self::matchInput(0),
                             self::optionInput(1),
+                            self::matchInput(1),
                             self::optionInput(2),
+                            self::matchInput(2),
                             self::optionInput(3),
+                            self::matchInput(3),
                             Select::make('correct')
                                 ->label('Correct option')
                                 ->options(fn (Get $get): array => self::typeOf($get('type')) === QuizClashQuestionType::TrueFalse
                                     ? [0 => filled($get('option_1')) ? $get('option_1') : 'True', 1 => filled($get('option_2')) ? $get('option_2') : 'False']
                                     : [0 => 'Option 1', 1 => 'Option 2', 2 => 'Option 3', 3 => 'Option 4'])
-                                ->hidden(fn (Get $get): bool => in_array(self::typeOf($get('type')), [QuizClashQuestionType::Order, QuizClashQuestionType::PickAll], true))
+                                ->hidden(fn (Get $get): bool => in_array(self::typeOf($get('type')), [QuizClashQuestionType::Order, QuizClashQuestionType::PickAll, QuizClashQuestionType::MatchPairs], true))
                                 ->live()
                                 ->required(),
                             CheckboxList::make('correct_set')
@@ -199,7 +207,7 @@ class QuizClashSessionForm
     {
         $isOrder = fn (Get $get): bool => self::typeOf($get('type')) === QuizClashQuestionType::Order;
         $isCorrect = fn (Get $get): bool => match (self::typeOf($get('type'))) {
-            QuizClashQuestionType::Order => false,
+            QuizClashQuestionType::Order, QuizClashQuestionType::MatchPairs => false,
             QuizClashQuestionType::PickAll => in_array($index, array_map('intval', (array) $get('correct_set')), true),
             default => self::isCorrectOption($get('correct'), $index),
         };
@@ -214,16 +222,59 @@ class QuizClashSessionForm
                     };
                 }
 
+                if (self::isMatch($get)) {
+                    return 'Left side '.($index + 1);
+                }
+
                 return 'Option '.($index + 1).($isCorrect($get) ? ' ✓ Correct' : '');
             })
             ->hidden(fn (Get $get): bool => $index >= self::typeOf($get('type'))->optionCount())
             ->required()
             ->maxLength(255)
+            ->rule('not_regex:/=/', fn (Get $get): bool => self::isMatch($get))
+            ->rule(self::differentRule('option_', $index), fn (Get $get): bool => self::isMatch($get))
+            ->validationMessages(['not_regex' => 'The left side cannot contain "=".'])
             ->suffixIcon(fn (Get $get): ?Heroicon => $isCorrect($get) ? Heroicon::CheckCircle : null)
             ->suffixIconColor('success')
             ->extraAttributes(fn (Get $get): array => $isCorrect($get)
                 ? ['style' => 'box-shadow: 0 0 0 2px var(--success-500); background-color: color-mix(in oklab, var(--success-500) 10%, transparent);']
                 : []);
+    }
+
+    /**
+     * The right side of a match pair, beside its left side (only for match questions).
+     */
+    private static function matchInput(int $index): TextInput
+    {
+        return TextInput::make('match_'.($index + 1))
+            ->label('= Its correct match')
+            ->visible(fn (Get $get): bool => self::isMatch($get))
+            ->required()
+            ->maxLength(255)
+            ->rule(self::differentRule('match_', $index));
+    }
+
+    private static function isMatch(Get $get): bool
+    {
+        return self::typeOf($get('type')) === QuizClashQuestionType::MatchPairs;
+    }
+
+    /**
+     * Two pairs sharing a side would have no single right answer, so each side must be different.
+     */
+    private static function differentRule(string $prefix, int $index): Closure
+    {
+        return fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $prefix, $index): void {
+            $normalise = fn (mixed $text): string => mb_strtolower(trim((string) $text));
+
+            for ($i = 0; $i < $index; $i++) {
+                if ($normalise($get($prefix.($i + 1))) === $normalise($value)) {
+                    $fail('Each side of a match must be different.');
+
+                    return;
+                }
+            }
+        };
     }
 
     private static function isCorrectOption(mixed $correct, int $index): bool
@@ -260,6 +311,17 @@ class QuizClashSessionForm
             ), 'filled');
 
             return $answers === [] ? $question : "{$question} — ✓ ".implode(', ', $answers);
+        }
+
+        if (self::typeOf($state['type'] ?? null) === QuizClashQuestionType::MatchPairs) {
+            $pairs = [];
+            foreach (range(1, QuizClashQuestionType::MATCH_PAIRS) as $n) {
+                if (filled($state['option_'.$n] ?? null) && filled($state['match_'.$n] ?? null)) {
+                    $pairs[] = $state['option_'.$n].' = '.$state['match_'.$n];
+                }
+            }
+
+            return $pairs === [] ? $question : "{$question} — ✓ ".implode(', ', $pairs);
         }
 
         $correct = $state['correct'] ?? null;
@@ -372,12 +434,16 @@ class QuizClashSessionForm
             default => [$data['option_1'] ?? '', $data['option_2'] ?? '', $data['option_3'] ?? '', $data['option_4'] ?? ''],
         };
         $data['correct_index'] = match ($type) {
-            QuizClashQuestionType::Order => 0,
+            QuizClashQuestionType::Order, QuizClashQuestionType::MatchPairs => 0,
             QuizClashQuestionType::TrueFalse => min(1, max(0, (int) ($data['correct'] ?? 0))),
             QuizClashQuestionType::PickAll => self::correctSetFrom($data['correct_set'] ?? [])[0] ?? 0,
             default => (int) ($data['correct'] ?? 0),
         };
         $data['correct_indexes'] = $type === QuizClashQuestionType::PickAll ? self::correctSetFrom($data['correct_set'] ?? []) : null;
+        $data['matches'] = $type === QuizClashQuestionType::MatchPairs
+            ? array_map(fn (int $n): string => (string) ($data['match_'.$n] ?? ''), range(1, QuizClashQuestionType::MATCH_PAIRS))
+            : null;
+        unset($data['match_1'], $data['match_2'], $data['match_3'], $data['match_4']);
         unset($data['option_1'], $data['option_2'], $data['option_3'], $data['option_4'], $data['correct'], $data['correct_set']);
 
         return $data;

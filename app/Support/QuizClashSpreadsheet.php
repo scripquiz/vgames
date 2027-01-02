@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\QuizClashQuestionType;
 use App\Filament\Resources\QuizClashSessions\Schemas\QuizClashSessionForm;
+use App\Models\QuizClashQuestion;
 use App\Models\QuizClashSession;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Reader\CSV\Options as CsvOptions;
@@ -68,7 +69,7 @@ class QuizClashSpreadsheet
             $type = self::typeFrom($row['type'] ?? '');
 
             if ($type === null) {
-                $result['errors'][] = "Row {$line}: type must be blank (multiple choice), true_false, order or pick_all.";
+                $result['errors'][] = "Row {$line}: type must be blank (multiple choice), true_false, order, pick_all or match.";
 
                 continue;
             }
@@ -86,16 +87,23 @@ class QuizClashSpreadsheet
                 continue;
             }
 
+            $pairs = $type === QuizClashQuestionType::MatchPairs
+                ? array_map(fn (int $n): array => self::splitPair($row["option_{$n}"]), range(1, QuizClashQuestionType::MATCH_PAIRS))
+                : null;
             $hasFour = $type !== QuizClashQuestionType::TrueFalse;
 
             $questions[] = [
                 'type' => $type->value,
                 'question' => $row['question'],
-                'option_1' => $row['option_1'],
-                'option_2' => $row['option_2'],
-                'option_3' => $hasFour ? $row['option_3'] : null,
-                'option_4' => $hasFour ? $row['option_4'] : null,
-                'correct' => $type === QuizClashQuestionType::Order ? 0 : (self::correctIndexes($row['correct'])[0] ?? 0),
+                'option_1' => $pairs[0][0] ?? $row['option_1'],
+                'option_2' => $pairs[1][0] ?? $row['option_2'],
+                'option_3' => $pairs[2][0] ?? ($hasFour ? $row['option_3'] : null),
+                'option_4' => $pairs[3][0] ?? ($hasFour ? $row['option_4'] : null),
+                'match_1' => $pairs[0][1] ?? null,
+                'match_2' => $pairs[1][1] ?? null,
+                'match_3' => $pairs[2][1] ?? null,
+                'match_4' => $pairs[3][1] ?? null,
+                'correct' => self::ignoresCorrect($type) ? 0 : (self::correctIndexes($row['correct'])[0] ?? 0),
                 'correct_set' => $type === QuizClashQuestionType::PickAll ? array_map('strval', self::correctIndexes($row['correct'])) : null,
                 'explanation' => ($row['explanation'] ?? '') !== '' ? $row['explanation'] : null,
             ];
@@ -166,6 +174,7 @@ class QuizClashSpreadsheet
 
         $samples[3] = ['Jonah was swallowed by a great fish.', 'True', 'False', null, null, 1, 'Jonah 1:17', 'true_false'];
         $samples[4] = ['Put these in Bible order (first to last).', 'Genesis', 'Exodus', 'Leviticus', 'Numbers', null, 'Enter items in the correct order; correct is ignored.', 'order'];
+        $samples[5] = ['Match each person with what they did.', 'Noah = Built the ark', 'David = Defeated Goliath', 'Moses = Parted the Red Sea', 'Solomon = Built the temple', null, 'Type each pair as left = right; correct is ignored.', 'match'];
 
         return self::write(collect($samples)->map(
             fn (array $sample, int $i): array => [$i === 0 ? 'Sunday Bible Clash' : null, ...$sample],
@@ -177,18 +186,54 @@ class QuizClashSpreadsheet
      */
     public static function export(QuizClashSession $session): string
     {
-        return self::write($session->questions()->get()->values()->map(fn ($question, int $i): array => [
+        return self::write($session->questions()->get()->values()->map(fn (QuizClashQuestion $question, int $i): array => [
             $i === 0 ? $session->title : null,
             $question->question,
-            ...array_pad(array_values($question->options ?? []), 4, null),
+            ...array_pad(self::optionCells($question), 4, null),
             match ($question->type) {
-                QuizClashQuestionType::Order => null,
+                QuizClashQuestionType::Order, QuizClashQuestionType::MatchPairs => null,
                 QuizClashQuestionType::PickAll => implode(',', array_map(fn (int $i): int => $i + 1, $question->correctSet())),
                 default => $question->correct_index + 1,
             },
             $question->explanation,
             $question->type === QuizClashQuestionType::Choice ? null : $question->type->value,
         ])->all());
+    }
+
+    /**
+     * The option cells of a question; a match question has one "left = right" pair per cell.
+     *
+     * @return list<string>
+     */
+    private static function optionCells(QuizClashQuestion $question): array
+    {
+        $options = array_values($question->options ?? []);
+
+        if ($question->type !== QuizClashQuestionType::MatchPairs) {
+            return $options;
+        }
+
+        return array_map(fn (string $left, ?string $right): string => "{$left} = {$right}", $options, array_values($question->matches ?? []));
+    }
+
+    /**
+     * Splits a match cell on its first "=" into the left and right sides.
+     *
+     * @return array{string, string}
+     */
+    private static function splitPair(string $cell): array
+    {
+        $sides = array_map('trim', explode('=', $cell, 2));
+
+        return [$sides[0], $sides[1] ?? ''];
+    }
+
+    /**
+     * Order and match rows carry their answer in the option cells, so "correct" is not read.
+     */
+    private static function ignoresCorrect(QuizClashQuestionType $type): bool
+    {
+        return in_array($type, [QuizClashQuestionType::Order, QuizClashQuestionType::MatchPairs], true);
     }
 
     /**
@@ -240,13 +285,30 @@ class QuizClashSpreadsheet
         }
 
         $count = $type->optionCount();
-        $word = $type === QuizClashQuestionType::Order ? 'item' : 'option';
+        $word = match ($type) {
+            QuizClashQuestionType::Order => 'item',
+            QuizClashQuestionType::MatchPairs => 'pair',
+            default => 'option',
+        };
+        $isMatch = $type === QuizClashQuestionType::MatchPairs;
 
         foreach (range(1, $count) as $number) {
             if (($row["option_{$number}"] ?? '') === '') {
                 $errors[] = "Row {$line}: option_{$number} is empty ({$type->label()} needs {$count} {$word}s).";
+            } elseif ($isMatch) {
+                array_push($errors, ...self::validatePair($row["option_{$number}"], $line, $number));
             } elseif (mb_strlen($row["option_{$number}"]) > 255) {
                 $errors[] = "Row {$line}: option_{$number} is longer than 255 characters.";
+            }
+        }
+
+        if ($isMatch && $errors === []) {
+            $pairs = array_map(fn (int $n): array => self::splitPair($row["option_{$n}"]), range(1, $count));
+
+            foreach (['left', 'right'] as $side => $name) {
+                if (count(array_unique(array_map('mb_strtolower', array_column($pairs, $side)))) < $count) {
+                    $errors[] = "Row {$line}: every {$name} side of a match must be different.";
+                }
             }
         }
 
@@ -258,12 +320,30 @@ class QuizClashSpreadsheet
                 || count($numbers[0]) !== count(array_unique($numbers[0]))) {
                 $errors[] = "Row {$line}: correct must list 1 to 4 different options, e.g. 1,3.";
             }
-        } elseif ($type !== QuizClashQuestionType::Order
+        } elseif (! self::ignoresCorrect($type)
             && ! preg_match('/^[1-'.$count.']$/', preg_replace('/^option\s*/i', '', $row['correct'] ?? '') ?? '')) {
             $errors[] = "Row {$line}: correct must be 1 to {$count}.";
         }
 
         return $errors;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function validatePair(string $cell, int $line, int $number): array
+    {
+        [$left, $right] = self::splitPair($cell);
+
+        if ($left === '' || $right === '') {
+            return ["Row {$line}: option_{$number} must be a pair typed as left = right."];
+        }
+
+        if (mb_strlen($left) > 255 || mb_strlen($right) > 255) {
+            return ["Row {$line}: option_{$number} has a side longer than 255 characters."];
+        }
+
+        return [];
     }
 
     /**
@@ -276,6 +356,7 @@ class QuizClashSpreadsheet
             'truefalse', 'tf' => QuizClashQuestionType::TrueFalse,
             'order', 'putinorder', 'sequence' => QuizClashQuestionType::Order,
             'pickall', 'selectall', 'multi', 'multiple', 'pickallthatapply', 'selectallthatapply' => QuizClashQuestionType::PickAll,
+            'match', 'matching', 'matchpairs', 'matchthepairs' => QuizClashQuestionType::MatchPairs,
             default => null,
         };
     }

@@ -330,7 +330,7 @@
             if (s.messages_elapsed_ms !== undefined) messagesStartedAt = performance.now() - s.messages_elapsed_ms - rtt / 2;
             playEndMusic();
             timeUp = s.state === 'question' && (s.remaining_ms || 0) <= 0;
-            const isOrder = s.question && (s.question.type === 'order' || s.question.type === 'pick_all');
+            const isOrder = s.question && (['order', 'pick_all', 'match'].includes(s.question.type));
             if (s.state === 'question') { if (isOrder && Array.isArray(s.my_order)) picked[s.position] = s.my_order; else if (!isOrder && s.my_choice !== undefined && s.my_choice !== null) picked[s.position] = s.my_choice; }
             if (s.state === 'question' && s.my_left) leftQ[s.position] = true;
             if (s.state === 'results' && s.my_answer) picked[s.position] = isOrder ? s.my_answer.order : s.my_answer.choice;
@@ -613,9 +613,99 @@
             return wrap;
         }
 
+        function matchResults(q, items, sent) {
+            const wrap = el('div', undefined, 'grid gap-2.5');
+            const correct = (s.reveal && s.reveal.correct_matches) || [];
+            const textOf = place => { const it = items.find(x => x.index === place); return it ? it.text : ''; };
+            wrap.append(el('p', 'Correct matches', 'text-xs font-extrabold uppercase tracking-wide text-emerald-700'));
+            q.options.forEach((left, i) => {
+                const right = !sent || sent[i] === correct[i];
+                const row = el('div', undefined, 'flex w-full items-start gap-3 rounded-2xl border-2 px-3 py-3 ' + (right ? 'border-emerald-500 bg-emerald-50' : 'border-rose-400 bg-white'));
+                const badge = el('span', undefined, 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white ' + (right ? 'bg-emerald-500' : 'bg-rose-500'));
+                badge.innerHTML = icon(right ? 'check' : 'x', 18, 'style="stroke-width:3"');
+                badge.setAttribute('role', 'img');
+                badge.setAttribute('aria-label', !sent ? 'Correct match' : (right ? 'You matched this' : 'You missed this'));
+                const text = el('div', undefined, 'qc-wrap min-w-0 flex-1');
+                text.append(el('p', left, 'text-sm text-slate-500'), el('p', textOf(correct[i]), 'font-bold ' + (right ? 'text-emerald-950' : 'text-slate-900')));
+                if (!right) text.append(el('p', 'You chose: ' + textOf(sent[i]), 'mt-1 text-sm font-medium text-rose-700'));
+                row.append(badge, text);
+                wrap.append(row);
+            });
+            return wrap;
+        }
+
+        /** One left item at a time, so long phrases and Tamil text get the full width. */
+        function matchPicker(q, mode) {
+            const items = q.items || [];
+            const sent = Array.isArray(picked[s.position]) ? picked[s.position] : null;
+            if (mode === 'results') return matchResults(q, items, sent);
+
+            const draft = drafts[s.position] || (drafts[s.position] = { picks: q.options.map(() => null), active: 0 });
+            const picks = sent || draft.picks;
+            const active = sent ? null : draft.active;
+            const redraw = () => { sfx('tap'); shownKey = ''; render(); };
+            const wrap = el('div', undefined, 'grid gap-2.5');
+
+            const card = el('div', undefined, 'rounded-2xl bg-indigo-50 p-3');
+            const tabs = el('div', undefined, 'mb-3 flex gap-2');
+            q.options.forEach((left, i) => {
+                const on = active === i;
+                const done = picks[i] !== null;
+                const t = el('button', String(i + 1), 'qc-opt flex h-11 w-11 items-center justify-center rounded-xl text-base font-extrabold disabled:cursor-default ' + (on ? 'qc-tab-on' : (done ? 'qc-pair-badge qc-pair-' + i : 'bg-white text-slate-500')));
+                t.type = 'button';
+                t.disabled = sent !== null || isLocked();
+                t.setAttribute('aria-label', 'Item ' + (i + 1) + ': ' + left + (done ? ', matched' : ''));
+                if (on) t.setAttribute('aria-current', 'true');
+                t.onclick = () => { if (isLocked()) return; draft.active = i; redraw(); };
+                tabs.append(t);
+            });
+            card.append(tabs);
+            if (active !== null) card.append(el('p', 'Find the match for', 'text-xs font-extrabold uppercase tracking-wide text-indigo-700'), el('p', q.options[active], 'qc-wrap text-xl font-extrabold leading-snug text-slate-900'));
+            else {
+                card.append(el('p', 'All ' + q.options.length + ' matched', 'text-xs font-extrabold uppercase tracking-wide text-indigo-700'));
+                if (!sent) card.append(el('p', 'Tap an answer to change it, or submit.', 'text-slate-700'));
+            }
+            card.setAttribute('aria-live', 'polite');
+            wrap.append(card);
+
+            items.forEach(it => {
+                const owner = picks.indexOf(it.index);
+                const used = owner !== -1;
+                const b = el('button', undefined, 'qc-opt flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 px-3 py-2.5 text-left font-semibold disabled:cursor-default ' + (used ? 'qc-pair-row qc-pair-' + owner : 'border-slate-400 bg-white text-slate-800 hover:border-indigo-400'));
+                b.type = 'button';
+                b.disabled = sent !== null || isLocked();
+                const text = el('span', undefined, 'qc-wrap min-w-0 flex-1');
+                if (used) text.append(el('span', q.options[owner], 'qc-pair-name block text-sm font-bold'));
+                text.append(el('span', it.text, 'block'));
+                b.append(el('span', used ? String(owner + 1) : '', 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold ' + (used ? 'qc-pair-badge' : 'border-2 border-dashed border-slate-300')), text);
+                b.onclick = () => {
+                    if (isLocked()) return;
+                    if (used) { draft.picks[owner] = null; draft.active = owner; }
+                    else {
+                        if (draft.active === null) return;
+                        draft.picks[draft.active] = it.index;
+                        const next = draft.picks.indexOf(null);
+                        draft.active = next === -1 ? null : next;
+                    }
+                    redraw();
+                };
+                wrap.append(b);
+            });
+
+            if (!sent) {
+                const submit = el('button', 'Submit matches', 'qc-opt btn btn-primary w-full disabled:opacity-50');
+                submit.type = 'button';
+                submit.disabled = draft.picks.includes(null) || isLocked();
+                submit.onclick = () => send(s.position, draft.picks.slice());
+                wrap.append(submit);
+            }
+            return wrap;
+        }
+
         function options(q, mode) {
             if (q.type === 'order') return orderPicker(q, mode);
             if (q.type === 'pick_all') return pickAllPicker(q, mode);
+            if (q.type === 'match') return matchPicker(q, mode);
             const tf = q.type === 'true_false';
             const wrap = el('div', undefined, tf ? 'grid grid-cols-2 gap-2.5' : 'grid gap-2.5');
             const chosen = picked[s.position];

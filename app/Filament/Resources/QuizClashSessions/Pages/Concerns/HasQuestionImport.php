@@ -50,7 +50,7 @@ trait HasQuestionImport
             ->icon('heroicon-o-arrow-up-tray')
             ->color('gray')
             ->modalHeading('Import the questions from a spreadsheet')
-            ->modalDescription('Use the template (.xlsx) or a CSV UTF-8 file with the same columns. 5 to 10 questions are required (one per row, played in that order), and "correct" is the option number 1 to 4. The optional "type" column can be true_false (2 options, correct 1 or 2) or order (4 items in the right order, correct left blank) or pick_all (4 options, correct lists every right one, e.g. 1,3); blank means multiple choice. The title is used if the first row has one. Nothing changes if any row has a problem.')
+            ->modalDescription('Use the template (.xlsx) or a CSV UTF-8 file with the same columns. 5 to 10 questions are required (one per row, played in that order), and "correct" is the option number 1 to 4. The optional "type" column can be true_false (2 options, correct 1 or 2) or order (4 items in the right order, correct left blank) or pick_all (4 options, correct lists every right one, e.g. 1,3) or match (each option cell is a pair typed as left = right, correct left blank); blank means multiple choice. The title is used if the first row has one. Nothing changes if any row has a problem.')
             ->schema([
                 FileUpload::make('file')
                     ->label('Spreadsheet (.xlsx or .csv)')

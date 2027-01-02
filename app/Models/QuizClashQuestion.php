@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * `correct_index` is server-only: it is sent to players only once the round's
  * answer window has closed (see publicPayload() / revealPayload()).
  */
-#[Fillable(['quiz_clash_session_id', 'position', 'type', 'question', 'options', 'correct_index', 'correct_indexes', 'explanation'])]
+#[Fillable(['quiz_clash_session_id', 'position', 'type', 'question', 'options', 'matches', 'correct_index', 'correct_indexes', 'explanation'])]
 class QuizClashQuestion extends Model
 {
     /** @use HasFactory<QuizClashQuestionFactory> */
@@ -30,6 +30,7 @@ class QuizClashQuestion extends Model
             'position' => 'integer',
             'type' => QuizClashQuestionType::class,
             'options' => 'array',
+            'matches' => 'array',
             'correct_index' => 'integer',
             'correct_indexes' => 'array',
         ];
@@ -46,6 +47,8 @@ class QuizClashQuestion extends Model
     /**
      * Order questions store their items in the correct order, so players get them
      * shuffled (fixed per question, never already in order) with their stored index.
+     * Match questions send the right sides shuffled, numbered only by shuffled place,
+     * so nothing in the payload tells which left item they belong to.
      *
      * @return array{position: int, type: string, question: string, options: array<int, string>, items?: list<array{index: int, text: string}>}
      */
@@ -67,11 +70,19 @@ class QuizClashQuestion extends Model
             );
         }
 
+        if ($this->type === QuizClashQuestionType::MatchPairs) {
+            $payload['items'] = array_map(
+                fn (string $text, int $place): array => ['index' => $place, 'text' => $text],
+                $this->shuffledMatches(),
+                array_keys($this->shuffledMatches()),
+            );
+        }
+
         return $payload;
     }
 
     /**
-     * @return array{correct_index: int, explanation: ?string, correct_order?: list<int>, correct_indexes?: list<int>}
+     * @return array{correct_index: int, explanation: ?string, correct_order?: list<int>, correct_indexes?: list<int>, correct_matches?: list<int>}
      */
     public function revealPayload(): array
     {
@@ -86,6 +97,10 @@ class QuizClashQuestion extends Model
 
         if ($this->type === QuizClashQuestionType::PickAll) {
             $payload['correct_indexes'] = $this->correctSet();
+        }
+
+        if ($this->type === QuizClashQuestionType::MatchPairs) {
+            $payload['correct_matches'] = $this->correctMatching();
         }
 
         return $payload;
@@ -126,6 +141,44 @@ class QuizClashQuestion extends Model
     public function isCorrectOrder(array $order): bool
     {
         return $order === array_keys(array_values($this->options ?? []));
+    }
+
+    /**
+     * The right sides of a match question in the order players see them.
+     *
+     * @return list<string>
+     */
+    private function shuffledMatches(): array
+    {
+        $matches = array_values($this->matches ?? []);
+
+        return array_map(
+            fn (int $index): string => (string) ($matches[$index] ?? ''),
+            $this->shuffledOrder(count($matches)),
+        );
+    }
+
+    /**
+     * For each left item, the shuffled place of its right side.
+     *
+     * @return list<int>
+     */
+    public function correctMatching(): array
+    {
+        $places = array_flip($this->shuffledOrder(count($this->matches ?? [])));
+        ksort($places);
+
+        return array_values($places);
+    }
+
+    /**
+     * Whether every left item was paired with its own right side (all-or-nothing).
+     *
+     * @param  list<int>  $picks  for each left item, the shuffled place chosen
+     */
+    public function isCorrectMatching(array $picks): bool
+    {
+        return $picks === $this->correctMatching();
     }
 
     /**

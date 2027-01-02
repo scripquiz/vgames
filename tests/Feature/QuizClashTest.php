@@ -10,6 +10,7 @@ use App\Filament\Resources\QuizClashSessions\Pages\ListQuizClashSessions;
 use App\Filament\Resources\QuizClashSessions\Schemas\QuizClashSessionForm;
 use App\Models\QuizClashLeave;
 use App\Models\QuizClashPlayer;
+use App\Models\QuizClashQuestion;
 use App\Models\QuizClashSession;
 use App\Models\User;
 use App\Services\QuizClashEngine;
@@ -263,6 +264,76 @@ it('maps, imports, exports and copies the correct set of a pick all question', f
         expect(implode(' ', $bad['errors']))->toContain('Row 2: correct must list 1 to 4 different options');
     }
 });
+
+it('scores a match question only when all four pairs are right and rejects partial matches', function () {
+    clashFirstQuestionAs($this->session, QuizClashQuestion::factory()->matchPairs()->make()->only(['type', 'options', 'matches', 'correct_index']));
+    $at = $this->start->copy()->addSeconds(10);
+    $right = $this->session->questions()->where('position', 1)->first()->correctMatching();
+    $oneSwap = [$right[1], $right[0], $right[2], $right[3]];
+
+    expect($this->engine->answer($this->session, clashPlayer($this->session), 1, null, $at, $right)['points'])->toBe(140)
+        ->and($this->engine->answer($this->session, clashPlayer($this->session), 1, null, $at, $oneSwap)['points'])->toBe(0);
+
+    foreach ([[0, 1, 2], [0, 0, 1, 2], [0, 1, 2, 4]] as $picks) {
+        expect(fn () => $this->engine->answer($this->session, clashPlayer($this->session), 1, null, $at, $picks))->toThrow(QuizClashException::class, 'Match all 4 pairs.');
+    }
+});
+
+it('hides the pairs of a match question until the round closes', function () {
+    clashFirstQuestionAs($this->session, QuizClashQuestion::factory()->matchPairs()->make()->only(['type', 'options', 'matches', 'correct_index']));
+    $user = User::factory()->approved()->create();
+    $this->engine->join($this->session, $user);
+
+    $this->travelTo($this->start->copy()->addSeconds(5));
+    $response = $this->actingAs($user)->getJson(route('quiz-clash.state'))->assertJsonPath('question.type', 'match')->assertJsonMissingPath('question.matches');
+    $question = $response->json('question');
+    expect($response->getContent())->not->toContain('correct_matches')
+        ->and($question['options'])->toBe(['Noah', 'David', 'Moses', 'Solomon'])
+        ->and(array_column($question['items'], 'index'))->toBe([0, 1, 2, 3])
+        ->and(array_column($question['items'], 'text'))->not->toBe(['Built the ark', 'Defeated Goliath', 'Parted the Red Sea', 'Built the temple'])
+        ->toEqualCanonicalizing(['Built the ark', 'Defeated Goliath', 'Parted the Red Sea', 'Built the temple']);
+
+    $picks = array_map(fn (string $match): int => array_search($match, array_column($question['items'], 'text'), true), ['Built the ark', 'Defeated Goliath', 'Parted the Red Sea', 'Built the temple']);
+    $this->postJson(route('quiz-clash.answer'), ['position' => 1, 'order' => $picks])->assertOk();
+    $this->getJson(route('quiz-clash.state'))->assertJsonPath('my_order', $picks);
+
+    $this->travelTo($this->start->copy()->addSeconds(53));
+    $this->getJson(route('quiz-clash.state'))
+        ->assertJsonPath('reveal.correct_matches', $picks)
+        ->assertJsonPath('my_answer.order', $picks)
+        ->assertJsonPath('my_answer.points', 145);
+});
+
+it('maps, imports, exports and copies the pairs of a match question', function () {
+    expect(QuizClashSessionForm::toRecordData(['type' => 'match', 'option_1' => 'A', 'option_2' => 'B', 'option_3' => 'C', 'option_4' => 'D', 'match_1' => 'a', 'match_2' => 'b', 'match_3' => 'c', 'match_4' => 'd']))
+        ->toMatchArray(['type' => 'match', 'options' => ['A', 'B', 'C', 'D'], 'matches' => ['a', 'b', 'c', 'd'], 'correct_index' => 0])
+        ->not->toHaveKey('match_1');
+
+    $header = 'title,question,option_1,option_2,option_3,option_4,correct,explanation,type';
+    $rows = [',Q1,நோவா = பேழையை கட்டினார்,B=b = x,C = c,D = d,,,match', ...array_slice(clashRows(), 1)];
+    expect(QuizClashSpreadsheet::import($this->session, clashCsv($rows, $header), 'csv'))->toBe([]);
+
+    $pairs = ['type' => QuizClashQuestionType::MatchPairs, 'options' => ['நோவா', 'B', 'C', 'D'], 'matches' => ['பேழையை கட்டினார்', 'b = x', 'c', 'd']];
+    expect($this->session->questions()->where('position', 1)->first()->only(['type', 'options', 'matches']))->toBe($pairs)
+        ->and($this->session->questions()->where('position', 2)->first()->matches)->toBeNull();
+
+    $path = tempnam(sys_get_temp_dir(), 'qc').'.xlsx';
+    file_put_contents($path, QuizClashSpreadsheet::export($this->session));
+    expect(QuizClashSpreadsheet::import($this->session, $path, 'xlsx'))->toBe([])
+        ->and($this->session->questions()->where('position', 1)->first()->only(['type', 'options', 'matches']))->toBe($pairs)
+        ->and($this->session->duplicate('Copy', now()->addDay())->questions()->where('position', 1)->first()->matches)->toBe($pairs['matches']);
+});
+
+it('rejects match rows with a missing or repeated side', function (string $cells, string $message) {
+    $header = 'title,question,option_1,option_2,option_3,option_4,correct,explanation,type';
+
+    expect(implode(' ', QuizClashSpreadsheet::parse(clashCsv([",Q1,{$cells},,,match"], $header), 'csv')['errors']))->toContain($message);
+})->with([
+    'no equals sign' => ['A = a,B,C = c,D = d', 'Row 2: option_2 must be a pair typed as left = right.'],
+    'empty right side' => ['A = a,B =,C = c,D = d', 'Row 2: option_2 must be a pair typed as left = right.'],
+    'repeated left side' => ['A = a,a = b,C = c,D = d', 'Row 2: every left side of a match must be different.'],
+    'repeated right side' => ['A = a,B = A,C = c,D = d', 'Row 2: every right side of a match must be different.'],
+]);
 
 it('gives full ties a unique stable rank by time, then join time, then id', function () {
     $a = clashPlayer($this->session, ['score' => 100, 'total_ms' => 5000, 'joined_at' => now()]);
@@ -520,6 +591,31 @@ it('saves reordered questions without clashing positions', function () {
         ->and($game->questions()->pluck('position')->all())->toBe([1, 2, 3, 4, 5]);
 });
 
+it('saves a match question from the admin form and rejects repeated or unsafe sides', function () {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(adminUser(Role::SuperAdmin));
+    $game = QuizClashSession::factory()->withQuestions()->startingAt(now()->addHours(3))->create();
+    $page = Livewire::test(EditQuizClashSession::class, ['record' => $game->getRouteKey()]);
+    $item = 'data.questions.'.array_key_first($page->get('data.questions'));
+
+    $page->set("{$item}.type", 'match');
+    foreach ([['மோசே', 'பத்துக் கட்டளைகள்'], ['நோவா', 'பேழை'], ['தாவீது', 'கோலியாத்'], ['யோனா', 'பெரிய மீன்']] as $i => [$left, $right]) {
+        $page->set("{$item}.option_".($i + 1), $left)->set("{$item}.match_".($i + 1), $right);
+    }
+
+    $page->set("{$item}.match_2", 'பெரிய மீன்')->call('save')->assertHasErrors(["{$item}.match_4"]);
+    $page->set("{$item}.match_2", 'பேழை')->set("{$item}.option_1", 'a = b')->call('save')->assertHasErrors(["{$item}.option_1"]);
+    $page->set("{$item}.option_1", 'மோசே')->call('save')->assertHasNoErrors()->assertSee('நோவா = பேழை');
+
+    $question = $game->questions()->orderBy('position')->first();
+    expect($question->type)->toBe(QuizClashQuestionType::MatchPairs)
+        ->and($question->options)->toBe(['மோசே', 'நோவா', 'தாவீது', 'யோனா'])
+        ->and($question->matches)->toBe(['பத்துக் கட்டளைகள்', 'பேழை', 'கோலியாத்', 'பெரிய மீன்']);
+
+    Livewire::test(EditQuizClashSession::class, ['record' => $game->getRouteKey()])
+        ->assertSet('data.questions.record-'.$question->getKey().'.match_2', 'பேழை');
+});
+
 it('highlights the correct option and shows the answer in the question title', function () {
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $this->actingAs(adminUser(Role::SuperAdmin));
@@ -703,7 +799,7 @@ it('imports the downloadable xlsx template', function () {
 
     expect(QuizClashSpreadsheet::import($this->session, $path, 'xlsx'))->toBe([])
         ->and($this->session->fresh()->title)->toBe('Sunday Bible Clash')
-        ->and($this->session->questions()->count())->toBe(5);
+        ->and($this->session->questions()->count())->toBe(6);
 });
 
 it('exports the questions in a file that imports back unchanged', function () {

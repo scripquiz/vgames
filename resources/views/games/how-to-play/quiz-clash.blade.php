@@ -12,8 +12,9 @@
 <h3 class="font-bold text-slate-900">Rounds</h3>
 <ul class="list-disc space-y-1 pl-5">
     <li>Each question has <strong>50 seconds</strong> to answer, then a <strong>20 second</strong> pause with the answer and the leaderboard.</li>
-    <li>Questions can be pick one, true or false, put in order, or pick all that apply.</li>
+    <li>Questions can be pick one, true or false, put in order, pick all that apply, or match the pairs.</li>
     <li>For pick all that apply, tick every right option. It scores only if you pick exactly the right ones.</li>
+    <li>For match the pairs, tap the answer that goes with the item at the top, four times, then submit. It scores only if all 4 pairs are right.</li>
     <li>Your first answer is final.</li>
     <li>Stay on this page during a question. If you switch tabs or apps, that question locks and scores 0.</li>
 </ul>

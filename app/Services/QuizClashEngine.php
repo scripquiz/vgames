@@ -153,7 +153,8 @@ class QuizClashEngine
      * Choice and true/false questions take $choice; order questions take $order,
      * the item indexes as tapped, and score only when every item is in place.
      * Pick-all questions also take $order, as the ticked options, and score only
-     * when they are exactly the correct set.
+     * when they are exactly the correct set. Match questions take $order as the
+     * right side chosen for each left item, and score only when all pairs are right.
      *
      * @param  list<int>|null  $order
      * @return array{points: int} Never says whether the answer was right.
@@ -184,6 +185,7 @@ class QuizClashEngine
 
         $isOrder = $question->type === QuizClashQuestionType::Order;
         $isPickAll = $question->type === QuizClashQuestionType::PickAll;
+        $isMatch = $question->type === QuizClashQuestionType::MatchPairs;
         $itemCount = count($question->options);
 
         if ($isPickAll) {
@@ -195,12 +197,12 @@ class QuizClashEngine
             }
             $order = $unique;
             $choice = 0;
-        } elseif ($isOrder) {
+        } elseif ($isOrder || $isMatch) {
             $order = $order === null ? null : array_map('intval', array_values($order));
             $sorted = $order ?? [];
             sort($sorted);
             if ($order === null || $sorted !== range(0, $itemCount - 1)) {
-                throw new QuizClashException('invalid', 'Put all items in order.');
+                throw new QuizClashException('invalid', $isMatch ? 'Match all '.$itemCount.' pairs.' : 'Put all items in order.');
             }
             $choice = 0;
         } elseif ($choice === null || $choice < 0 || $choice >= $itemCount) {
@@ -210,9 +212,10 @@ class QuizClashEngine
         $isCorrect = match (true) {
             $isPickAll => $question->isCorrectSelection($order),
             $isOrder => $question->isCorrectOrder($order),
+            $isMatch => $question->isCorrectMatching($order),
             default => $choice === $question->correct_index,
         };
-        $sequence = $isOrder || $isPickAll ? $order : null;
+        $sequence = $isOrder || $isPickAll || $isMatch ? $order : null;
         $responseMs = min($phase->offsetMs, $session->question_seconds * 1000);
         $points = $isCorrect ? QuizClashPhase::pointsFor($responseMs, $session) : 0;
 

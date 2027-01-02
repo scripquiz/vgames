@@ -63,4 +63,17 @@ class QuizClashQuestionFactory extends Factory
             'correct_indexes' => [0, 2],
         ]);
     }
+
+    /**
+     * A match question; matches[n] is the right side of options[n].
+     */
+    public function matchPairs(): static
+    {
+        return $this->state(fn (): array => [
+            'type' => QuizClashQuestionType::MatchPairs,
+            'options' => ['Noah', 'David', 'Moses', 'Solomon'],
+            'matches' => ['Built the ark', 'Defeated Goliath', 'Parted the Red Sea', 'Built the temple'],
+            'correct_index' => 0,
+        ]);
+    }
 }

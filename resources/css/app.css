@@ -583,6 +583,86 @@
     --color-slate-200: #35453f;
 }
 
+.qc-wrap {
+    overflow-wrap: anywhere;
+}
+
+/* Quiz Clash match questions: one colour per pair, joined by its number badge. */
+.qc-pair-0 {
+    --qc-pair: #4f46e5;
+    --qc-pair-bg: #eef2ff;
+    --qc-pair-ink: #fff;
+}
+
+.qc-pair-1 {
+    --qc-pair: #b45309;
+    --qc-pair-bg: #fffbeb;
+    --qc-pair-ink: #fff;
+}
+
+.qc-pair-2 {
+    --qc-pair: #0369a1;
+    --qc-pair-bg: #f0f9ff;
+    --qc-pair-ink: #fff;
+}
+
+.qc-pair-3 {
+    --qc-pair: #a21caf;
+    --qc-pair-bg: #fdf4ff;
+    --qc-pair-ink: #fff;
+}
+
+[data-theme='dark'] .qc-pair-0 {
+    --qc-pair: #34b895;
+    --qc-pair-bg: #14352c;
+    --qc-pair-ink: #0c1a15;
+}
+
+[data-theme='dark'] .qc-pair-1 {
+    --qc-pair: #efc36a;
+    --qc-pair-bg: #30270f;
+    --qc-pair-ink: #241b05;
+}
+
+[data-theme='dark'] .qc-pair-2 {
+    --qc-pair: #7cc4f0;
+    --qc-pair-bg: #12303f;
+    --qc-pair-ink: #06202d;
+}
+
+[data-theme='dark'] .qc-pair-3 {
+    --qc-pair: #e39bf0;
+    --qc-pair-bg: #351f3b;
+    --qc-pair-ink: #2a0f30;
+}
+
+.qc-pair-row {
+    border-color: var(--qc-pair);
+    background-color: var(--qc-pair-bg);
+    color: var(--color-slate-900);
+}
+
+.qc-pair-name {
+    color: var(--qc-pair);
+}
+
+.qc-pair-badge {
+    background-color: var(--qc-pair);
+    color: var(--qc-pair-ink);
+}
+
+.qc-tab-on {
+    background-color: #1e293b;
+    color: #fff;
+    box-shadow: 0 0 0 3px #a5b4fc;
+}
+
+[data-theme='dark'] .qc-tab-on {
+    background-color: #e8efec;
+    color: #19211e;
+    box-shadow: 0 0 0 3px #34b895;
+}
+
 [data-theme='dark'] .qc-pick {
     color: #19211e;
 }

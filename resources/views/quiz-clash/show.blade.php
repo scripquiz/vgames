@@ -460,7 +460,14 @@
             return m;
         }
 
-        function board(rows, me, title) {
+        function finalBoard(rows, me) {
+            const empty = !(rows || []).length;
+            const wrap = board(rows, me, 'Final standings', empty ? @js('No scores above '.\App\Models\QuizClashSession::FINAL_BOARD_ABOVE_SCORE.' this time') : '');
+            if (!empty) wrap.append(el('p', @js('Top '.\App\Models\QuizClashSession::FINAL_BOARD_LIMIT.' players above '.\App\Models\QuizClashSession::FINAL_BOARD_ABOVE_SCORE.' points'), 'pt-1 text-center text-xs text-slate-500'));
+            return wrap;
+        }
+
+        function board(rows, me, title, emptyText) {
             const wrap = el('div', undefined, 'space-y-2');
             wrap.append(withIcon('h3', 'trophy', 18, 'flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-slate-500'));
             wrap.firstChild.append(el('span', title || 'Leaderboard'));
@@ -470,9 +477,10 @@
                 row.append(medal(r.rank), el('span', r.name + (mine ? ' (you)' : ''), 'min-w-0 flex-1 truncate text-base font-semibold text-slate-800'), el('span', String(r.score), 'font-display text-xl font-extrabold tabular-nums text-slate-900'));
                 wrap.append(row);
             });
+            if (emptyText) wrap.append(el('p', emptyText, 'py-4 text-center text-slate-500'));
             if (me && !(rows || []).some(r => r.rank === me.rank)) {
                 const last = (rows || []).length ? rows[rows.length - 1].rank : 0;
-                if (me.rank > last + 1) wrap.append(el('div', '⋯', 'text-center text-lg font-extrabold leading-none text-slate-400'));
+                if (!emptyText && me.rank > last + 1) wrap.append(el('div', '⋯', 'text-center text-lg font-extrabold leading-none text-slate-400'));
                 const row = el('div', undefined, 'flex items-center gap-3 rounded-xl border border-indigo-400 bg-indigo-50 px-3 py-2 ring-1 ring-indigo-300');
                 row.append(medal(me.rank), el('span', (me.name || 'You') + ' (you)', 'min-w-0 flex-1 truncate text-base font-semibold text-slate-800'), el('span', String(me.score), 'font-display text-xl font-extrabold tabular-nums text-slate-900'));
                 wrap.append(row);
@@ -725,7 +733,7 @@
             if (s.state === 'finished') {
                 setStatus('Leaderboard', 'trophy');
                 if (s.hidden) body.append(el('p', 'The leaderboard for this game is not available.', 'py-6 text-center text-slate-500'));
-                else if (s.revealed) body.append(board(s.top, s.me, 'Final standings'));
+                else if (s.revealed) body.append(finalBoard(s.top, s.me));
                 else body.append(el('p', 'Counting final scores…', 'py-6 text-center text-slate-500'));
             }
         }

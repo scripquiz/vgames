@@ -29,6 +29,12 @@ class QuizClashSession extends Model
 
     public const MAX_QUESTIONS = 10;
 
+    /** The end screen lists at most this many players. */
+    public const FINAL_BOARD_LIMIT = 15;
+
+    /** The end screen lists only scores above this. */
+    public const FINAL_BOARD_ABOVE_SCORE = 200;
+
     public const LOBBY_MINUTES = 5;
 
     /** Lobby messages start this many minutes before the lobby opens. */

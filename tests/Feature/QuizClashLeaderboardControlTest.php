@@ -215,3 +215,35 @@ it('keeps these controls and game deletion away from ordinary admins, who can st
     Livewire::test(EditQuizClashSession::class, ['record' => $this->session->getRouteKey()])
         ->assertActionVisible(DeleteAction::class);
 });
+
+it('lists only the top 15 scores above 200 on the end screen and still shows an outside player their own row', function () {
+    $session = finishedClash(7, [...range(900, 220, -40), 201, 200, 150]);
+    $outsider = $session->players()->where('score', 150)->sole();
+
+    $response = $this->actingAs($outsider->user)->getJson(route('quiz-clash.state'))->assertOk()
+        ->assertJsonPath('state', 'finished')
+        ->assertJsonCount(15, 'top')
+        ->assertJsonPath('me.score', 150)
+        ->assertJsonPath('me.rank', $outsider->rank);
+
+    expect($response->json('top.*.rank'))->toBe(range(1, 15));
+});
+
+it('leaves a score of exactly 200 off the end screen list', function () {
+    $session = finishedClash(7, [201, 200]);
+
+    $response = $this->actingAs($session->players()->where('score', 200)->sole()->user)
+        ->getJson(route('quiz-clash.state'))->assertOk()->assertJsonPath('me.score', 200);
+
+    expect($response->json('top.*.score'))->toBe([201]);
+});
+
+it('sends an empty end screen list with the own row when nobody is above 200', function () {
+    $session = finishedClash(7, [180, 120]);
+
+    $this->actingAs($session->players()->where('score', 120)->sole()->user)
+        ->getJson(route('quiz-clash.state'))->assertOk()
+        ->assertJsonPath('top', [])
+        ->assertJsonPath('me.rank', 2)
+        ->assertJsonPath('me.score', 120);
+});

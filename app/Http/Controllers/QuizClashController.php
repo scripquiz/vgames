@@ -210,7 +210,9 @@ class QuizClashController extends Controller
 
         $standings = $this->engine->standings($session, $position);
         $mine = $player ? collect($standings)->firstWhere('id', $player->id) : null;
-        $top = array_slice($standings, 0, $phase->state === 'finished' ? 20 : 3);
+        $top = $phase->state === 'finished'
+            ? array_slice(array_filter($standings, fn (array $r): bool => $r['score'] > QuizClashSession::FINAL_BOARD_ABOVE_SCORE), 0, QuizClashSession::FINAL_BOARD_LIMIT)
+            : array_slice($standings, 0, 3);
 
         $block['top'] = array_map(fn (array $r) => ['name' => $r['name'], 'score' => $r['score'], 'rank' => $r['rank']], $top);
         $block['me'] = $mine ? ['rank' => $mine['rank'], 'score' => $mine['score'], 'name' => $mine['name']] : null;

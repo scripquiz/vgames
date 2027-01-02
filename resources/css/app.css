@@ -583,6 +583,10 @@
     --color-slate-200: #35453f;
 }
 
+[data-theme='dark'] .qc-pick {
+    color: #19211e;
+}
+
 [data-theme='dark'] .bg-orange-300 {
     --color-orange-950: #431407;
 }

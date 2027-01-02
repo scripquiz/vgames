@@ -116,6 +116,8 @@
             book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M12 6v6M9 9h6"/>',
             quote: '<path d="M3 21c3 0 7-1 7-8V5c0-1.25-.76-2-2-2H4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2h3c0 4-2 6-4 6z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.76-2-2-2h-4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2h3c0 4-2 6-4 6z"/>',
             warning: '<path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z"/><path d="M12 9v4M12 17h.01"/>',
+            person: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+            bang: '<path d="M12 5v9M12 19h.01"/>',
         };
         const icon = (n, size, extra) => svg(ICONS[n], size, extra);
 
@@ -533,6 +535,20 @@
             return wrap;
         }
 
+        const PICK_MARKS = {
+            pick: { label: 'Your pick', icon: 'person', stroke: 2.5, cls: 'qc-pick bg-slate-800 text-white' },
+            missed: { label: 'Missed', icon: 'bang', stroke: 3, cls: 'bg-amber-200 text-amber-800' },
+        };
+
+        function pickMark(name, small) {
+            const m = PICK_MARKS[name];
+            const e = el('span', undefined, 'flex shrink-0 items-center justify-center rounded-full ' + (small ? 'h-5 w-5 ' : 'h-7 w-7 ') + m.cls);
+            e.innerHTML = icon(m.icon, small ? 12 : 17, 'style="stroke-width:' + m.stroke + '"');
+            if (small) e.setAttribute('aria-hidden', 'true');
+            else { e.setAttribute('role', 'img'); e.setAttribute('aria-label', m.label); }
+            return e;
+        }
+
         function pickAllPicker(q, mode) {
             const wrap = el('div', undefined, 'grid gap-2.5');
             const sent = Array.isArray(picked[s.position]) ? picked[s.position] : null;
@@ -540,7 +556,8 @@
             const correct = (results && s.reveal && s.reveal.correct_indexes) || [];
             const draft = drafts[s.position] || (drafts[s.position] = []);
             const ticked = sent || draft;
-            if (!results && !sent) wrap.append(el('p', 'Select all that apply, then submit.', 'text-sm text-slate-500'));
+            if (!results && !sent) wrap.append(el('p', 'Select all that apply, then submit.', 'text-slate-500'));
+            const marks = new Set();
             q.options.forEach((opt, i) => {
                 const on = ticked.includes(i);
                 const isCorrect = results && correct.includes(i);
@@ -548,7 +565,7 @@
                 const missed = results && !on && isCorrect && sent !== null;
                 let cls = 'border-slate-400 bg-white text-slate-800 hover:border-indigo-400 hover:bg-indigo-50';
                 let badge = 'border-2 border-slate-300 bg-white text-slate-400';
-                if (results) cls = 'border-slate-400 bg-white text-slate-500 opacity-70';
+                if (results) cls = 'border-slate-200 bg-white text-slate-500 opacity-70';
                 if (on && !results) { cls = 'border-indigo-600 bg-indigo-50 text-indigo-950 ring-2 ring-indigo-500'; badge = 'bg-indigo-600 text-white'; }
                 if (isCorrect) { cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-400 opacity-100'; badge = 'bg-emerald-500 text-white'; }
                 if (isWrong) { cls = 'border-rose-500 bg-rose-50 text-rose-950 ring-2 ring-rose-300 opacity-100'; badge = 'bg-rose-500 text-white'; }
@@ -557,10 +574,10 @@
                 b.disabled = results || sent !== null || isLocked();
                 b.setAttribute('aria-pressed', on ? 'true' : 'false');
                 const box = el('span', undefined, 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ' + badge);
-                if (on || isCorrect) box.innerHTML = icon(isWrong ? 'x' : 'check', 18);
+                if (on || isCorrect) box.innerHTML = icon(isWrong ? 'x' : 'check', 18, 'style="stroke-width:3"');
                 b.append(box, el('span', opt, 'min-w-0 flex-1'));
-                if (missed) b.append(el('span', 'Missed', 'shrink-0 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700'));
-                else if (results && on) b.append(el('span', 'Your pick', 'shrink-0 text-xs font-bold ' + (isWrong ? 'text-rose-600' : 'text-emerald-700')));
+                const mark = missed ? 'missed' : (results && on ? 'pick' : null);
+                if (mark) { marks.add(mark); b.append(pickMark(mark)); }
                 b.onclick = () => {
                     if (results || sent !== null || isLocked()) return;
                     const at = draft.indexOf(i);
@@ -569,6 +586,15 @@
                 };
                 wrap.append(b);
             });
+            if (marks.size > 0) {
+                const legend = el('div', undefined, 'flex items-center gap-5 text-sm font-medium text-slate-600');
+                Object.keys(PICK_MARKS).filter(name => marks.has(name)).forEach(name => {
+                    const item = el('span', undefined, 'flex items-center gap-1.5');
+                    item.append(pickMark(name, true), el('span', PICK_MARKS[name].label));
+                    legend.append(item);
+                });
+                wrap.append(legend);
+            }
             if (!results && !sent) {
                 const submit = el('button', 'Submit answer', 'qc-opt btn btn-primary w-full disabled:opacity-50');
                 submit.type = 'button';
@@ -665,10 +691,10 @@
                 }
                 setStatus('Question ' + s.position + ' of ' + s.total, 'bolt');
                 if (!s.question) return;
-                body.append(el('p', s.question.question, 'text-base font-bold leading-snug text-slate-900'));
+                body.append(el('p', s.question.question, 'text-lg font-bold leading-snug text-slate-900'));
                 body.append(options(s.question, 'question'));
                 const has = chosen !== undefined && chosen !== null;
-                if (has) body.append(withIcon('p', 'lock', 16, 'flex items-center gap-2 text-sm font-medium text-indigo-700'));
+                if (has) body.append(withIcon('p', 'lock', 16, 'flex items-center gap-2 font-medium text-indigo-700'));
                 if (has) body.lastChild.append(el('span', 'Answer locked. Please wait...'));
                 if (!has && leftQ[s.position]) { body.append(withIcon('p', 'lock', 16, 'flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700')); body.lastChild.append(el('span', LEFT_MESSAGE)); }
                 if (timeUp) lockTimeUp();
@@ -678,18 +704,18 @@
             if (s.state === 'results') {
                 setStatus('Results ' + s.position + ' of ' + s.total, 'trophy');
                 if (!s.revealed) { body.append(withIcon('p', 'hourglass', 18, 'flex items-center justify-center gap-2 py-8 font-semibold text-slate-500')); body.lastChild.append(el('span', 'Counting answers…')); return; }
-                if (s.question) body.append(el('p', s.question.question, 'text-base font-bold text-slate-900'));
-                if (s.question) body.append(options(s.question, 'results'));
-                if (s.reveal && s.reveal.explanation) body.append(el('p', s.reveal.explanation, 'rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600'));
                 if (s.joined) {
                     const ok = s.my_answer && s.my_answer.points > 0;
                     const wasLeft = s.my_left || (!s.my_answer && leftQ[s.position]);
-                    const chip = withIcon('p', ok ? 'check' : 'x', 18, 'flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold ' + (ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'));
+                    const chip = withIcon('p', ok ? 'check' : 'x', 18, 'flex items-center gap-2 rounded-2xl px-4 py-2.5 font-semibold ' + (ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'));
                     chip.append(el('span', ok ? 'Correct. +' + s.my_answer.points + ' points' : (s.my_answer ? 'Wrong answer — 0 points' : (wasLeft ? 'Left the game — 0 points' : 'No answer — 0 points'))));
                     body.append(chip);
                 }
+                if (s.question) body.append(el('p', s.question.question, 'text-lg font-bold leading-snug text-slate-900'));
+                if (s.question) body.append(options(s.question, 'results'));
+                if (s.reveal && s.reveal.explanation) body.append(el('p', s.reveal.explanation, 'rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600'));
                 if (s.final_next) {
-                    const next = withIcon('p', 'trophy', 18, 'flex items-center justify-center gap-2 rounded-xl bg-amber-50 px-3 py-3 text-sm font-bold text-amber-700');
+                    const next = withIcon('p', 'trophy', 18, 'flex items-center justify-center gap-2 rounded-2xl bg-amber-50 px-4 py-2.5 font-semibold text-amber-700');
                     next.append(el('span', 'Final standings coming up'));
                     body.append(next);
                 } else body.append(board(s.top, s.me));
